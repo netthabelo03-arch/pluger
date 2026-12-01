@@ -81,18 +81,29 @@ alter table public.order_lines enable row level security;
 
 -- Buyers see their orders; shops see the orders they must send (with the
 -- delivery address); admins see everything. All changes go through functions.
+-- The two helpers below read past the row rules, so the orders and
+-- shop_orders rules do not check each other in a loop.
+create or replace function public.order_buyer(the_order uuid)
+returns uuid language sql stable security definer set search_path = '' as $$
+  select buyer_id from public.orders where id = the_order;
+$$;
+create or replace function public.order_has_my_shop(the_order uuid)
+returns boolean language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.shop_orders so join public.shops s on s.id = so.shop_id
+                 where so.order_id = the_order and so.status <> 'awaiting_payment' and s.owner_id = auth.uid());
+$$;
+revoke all on function public.order_buyer(uuid), public.order_has_my_shop(uuid) from public, anon;
+grant execute on function public.order_buyer(uuid), public.order_has_my_shop(uuid) to authenticated;
+
 drop policy if exists "Buyers see their orders" on public.orders;
 create policy "Buyers see their orders" on public.orders for select to authenticated
-  using ((select auth.uid()) = buyer_id or (select public.is_admin())
-         or exists (select 1 from public.shop_orders so where so.order_id = orders.id and so.status <> 'awaiting_payment' and public.owns_shop(so.shop_id)));
+  using ((select auth.uid()) = buyer_id or (select public.is_admin()) or public.order_has_my_shop(id));
 drop policy if exists "Buyers and shops see shop orders" on public.shop_orders;
 create policy "Buyers and shops see shop orders" on public.shop_orders for select to authenticated
-  using ((select public.owns_shop(shop_id)) or (select public.is_admin())
-         or exists (select 1 from public.orders o where o.id = order_id and o.buyer_id = (select auth.uid())));
+  using ((select public.owns_shop(shop_id)) or (select public.is_admin()) or public.order_buyer(order_id) = (select auth.uid()));
 drop policy if exists "Buyers and shops see order lines" on public.order_lines;
 create policy "Buyers and shops see order lines" on public.order_lines for select to authenticated
-  using (exists (select 1 from public.shop_orders so join public.orders o on o.id = so.order_id
-                 where so.id = shop_order_id and (o.buyer_id = (select auth.uid()) or public.owns_shop(so.shop_id) or public.is_admin())));
+  using (exists (select 1 from public.shop_orders so where so.id = shop_order_id));
 revoke all on public.orders, public.shop_orders, public.order_lines from anon, authenticated;
 grant select on public.orders, public.shop_orders, public.order_lines to authenticated;
 
