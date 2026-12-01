@@ -296,7 +296,7 @@ export function createDemoMarket(store = pickStore()) {
       return data.products.filter((p) => p.status === 'pending').map((p) => withShop(data, p));
     },
     async reviewProduct(productId, status, note) {
-      if (status === 'rejected' && String(note ?? '').trim().length < 5) throw { code: '22023' };
+      if (status === 'rejected' && String(note ?? '').trim().length < 5) throw { code: '22023', message: 'Say what must be fixed (at least a few words).' };
       const data = load();
       const product = data.products.find((p) => p.id === productId);
       product.status = status;

@@ -181,7 +181,7 @@ export async function renderSell({ session, navigate }) {
     el('b', { text: 'New seller limits' }),
     el('ul', { class: 'plain-list' }, [
       el('li', { text: `Up to ${NEW_SELLER.maxProducts} products (you have ${room.used}).` }),
-      el('li', { text: `Up to ${formatRand(NEW_SELLER.maxSalesCents)} in sales (counted once payments open).` }),
+      el('li', { text: `Up to ${formatRand(NEW_SELLER.maxSalesCents)} in sales.` }),
       el('li', { text: 'Send every order with a tracked courier and add the tracking number.' }),
       el('li', { text: `Your money is released after your first ${NEW_SELLER.ordersToGraduate} successful orders (delivered, no complaints).` }),
     ]),
@@ -196,6 +196,10 @@ export async function renderSell({ session, navigate }) {
       el('p', { class: 'lead', text: status.text }),
       el('a', { href: '#/sell/shop', class: 'text-link', text: 'Edit shop details' }),
     ]),
+    ...(shop.status === 'approved' ? [el('div', { class: 'feature-cards' }, [
+      el('a', { href: '#/sell/orders', class: 'feature-card' }, [el('b', { class: 'feature-card__title', text: 'Orders to send' }), el('span', { class: 'feature-card__about', text: 'Add tracking numbers' })]),
+      el('a', { href: '#/sell/wallet', class: 'feature-card' }, [el('b', { class: 'feature-card__title', text: 'Wallet' }), el('span', { class: 'feature-card__about', text: 'Earnings and payouts' })]),
+    ])] : []),
     ...(shop.status === 'suspended' ? [] : room.ok
       ? [el('a', { href: '#/sell/new', class: 'button button--primary', text: 'Add a product' })]
       : [el('p', { class: 'message message--warning', text: `You have reached the ${NEW_SELLER.maxProducts}-product limit for new sellers.` })]),

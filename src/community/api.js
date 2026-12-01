@@ -273,7 +273,7 @@ export function createDemoCommunity(store = pickStore()) {
       return data.designs.filter((d) => d.status === 'pending' || d.status === 'open').map((d) => withVotes(data, d, null));
     },
     async reviewDesign(designId, status, note) {
-      if (status === 'rejected' && String(note ?? '').trim().length < 5) throw { code: '22023' };
+      if (status === 'rejected' && String(note ?? '').trim().length < 5) throw { code: '22023', message: 'Say what must be fixed (at least a few words).' };
       const data = load();
       const design = data.designs.find((d) => d.id === designId);
       design.status = status;

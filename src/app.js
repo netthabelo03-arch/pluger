@@ -20,7 +20,9 @@ import { renderBag } from './screens/bag.js';
 import { renderCheckout } from './screens/checkout.js';
 import { renderSell, renderSellShop } from './screens/sell.js';
 import { renderProductEdit } from './screens/product-edit.js';
-import { renderAdmin, renderAdminProducts, renderAdminDesigns, renderAdminReports } from './screens/admin.js';
+import { renderAdmin, renderAdminProducts, renderAdminDesigns, renderAdminReports, renderAdminMoney } from './screens/admin.js';
+import { renderOrders, renderOrder } from './screens/orders.js';
+import { renderSellOrders, renderSellWallet } from './screens/sell-money.js';
 import { renderStudio, renderStudioNew } from './screens/studio.js';
 import { renderRun, renderRunCrew, renderRunRoute } from './screens/run.js';
 import { renderLive } from './screens/live.js';
@@ -47,6 +49,11 @@ const SCREENS = {
   'admin-products': renderAdminProducts,
   'admin-designs': renderAdminDesigns,
   'admin-reports': renderAdminReports,
+  'admin-money': renderAdminMoney,
+  orders: renderOrders,
+  order: renderOrder,
+  'sell-orders': renderSellOrders,
+  'sell-wallet': renderSellWallet,
   studio: renderStudio,
   'studio-new': renderStudioNew,
   run: renderRun,

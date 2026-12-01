@@ -17,7 +17,6 @@ const BY_CODE = {
   not_configured: 'Accounts are not switched on yet. Hamba still needs to be connected to its database.',
   42501: 'You are not allowed to do that.',
   P0001: 'New sellers can list up to 20 products. Hide or remove one, or wait until you have 2 successful orders.',
-  22023: 'Say what the seller must fix (at least a few words).',
   23505: 'You already have one of these. Refresh the page to see it.',
   demo_full: 'This browser has no room left for more demo photos. Use fewer or smaller photos.',
   'storage/too-large': 'That photo is too big. Choose one under 8 MB.',
@@ -33,6 +32,8 @@ export const OFFLINE_ERROR = 'No connection. Check your internet and try again.'
 export function friendlyAuthError(error) {
   if (error && typeof error === 'object') {
     const code = error.code;
+    // Rules checked on the server (code 22023) explain themselves in plain words.
+    if (code === '22023' && typeof error.message === 'string' && error.message) return /[.!?]$/.test(error.message) ? error.message : `${error.message}.`;
     if ((typeof code === 'string' || typeof code === 'number') && Object.hasOwn(BY_CODE, code)) return BY_CODE[code];
     const message = typeof error.message === 'string' ? error.message : '';
     if (/row-level security/i.test(message)) return BY_CODE[42501];

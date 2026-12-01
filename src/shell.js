@@ -25,7 +25,7 @@ export function tabs() {
     { id: 'home', text: 'Home', href: '#/' },
     { id: 'search', text: 'Search', href: '#/search' },
     { id: 'bag', text: 'Bag', href: '#/bag' },
-    { id: 'orders', text: 'Orders', href: null, sprint: 2 },
+    { id: 'orders', text: 'Orders', href: '#/orders' },
     { id: 'sell', text: 'Sell', href: '#/sell' },
   ];
 }
@@ -50,7 +50,8 @@ export function initial(profile, session) {
 export function menuLinks(profile, admin) {
   const links = [{ href: '#/profile', text: 'Profile' }];
   // "My shop" only for people who chose "Shop and sell" in their profile.
-  if (profile?.role === 'seller') links.push({ href: '#/sell', text: 'My shop' });
+  if (profile?.role === 'seller') links.push({ href: '#/sell', text: 'My shop' }, { href: '#/sell/wallet', text: 'Wallet' });
+  links.push({ href: '#/orders', text: 'My orders' });
   links.push(
     { href: '#/studio', text: 'Studio' },
     { href: '#/run', text: 'Run safe' },

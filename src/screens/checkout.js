@@ -1,5 +1,5 @@
-// Checkout, step 1: delivery details (remembered for next time) and the order
-// summary. Paying with PayFast or Paystack arrives in Sprint 2.
+// Checkout: delivery details (remembered for next time), the order summary,
+// and paying with PayFast or Paystack (or a test payment while testing).
 
 import { getProductsById, getDelivery, saveDelivery } from '../market/api.js';
 import { readBag, priceBag } from '../market/bag.js';
@@ -11,14 +11,18 @@ import { friendlyAuthError } from '../auth/errors.js';
 import { loadViewer } from '../viewer.js';
 import { topBar } from '../shell.js';
 import { el, messageBox, whileBusy } from '../dom.js';
+import { paymentSettings, placeOrder, payTest, startPayment, postToPayFast } from '../market/orders-api.js';
+import { PAYMENT_METHODS } from '../market/orders.js';
+import { writeBag } from '../market/bag.js';
 
 export async function renderCheckout({ session }) {
   const userId = session.user.id;
   const items = readBag();
-  const [{ profile }, products, saved] = await Promise.all([
+  const [{ profile }, products, saved, settings] = await Promise.all([
     loadViewer(session),
     getProductsById(items.map((i) => i.productId)),
     getDelivery(userId).catch(() => null),
+    paymentSettings().catch(() => ({ test_payments: false, payfast_on: false, paystack_on: false })),
   ]);
   const bar = topBar({ profile, session });
   const bag = priceBag(items, products);
@@ -40,18 +44,31 @@ export async function renderCheckout({ session }) {
     postalCode: input({ id: 'd-postal', label: 'Postal code', autocomplete: 'postal-code', inputmode: 'numeric', value: start.postal_code ?? '' }),
     province: select({ id: 'd-province', label: 'Province', options: PROVINCES.map((p) => ({ id: p, name: p })), value: start.province ?? '' }),
   };
+  // How to pay: the ways switched on in Supabase (app_settings).
+  const methods = [
+    ...PAYMENT_METHODS.filter((m) => settings[`${m.id}_on`]),
+    ...(settings.test_payments ? [{ id: 'test', name: 'Test payment', about: 'For testing only: no real money moves' }] : []),
+  ];
+  let method = methods[0]?.id ?? null;
+  const methodButtons = methods.map((m) => {
+    const button = el('button', { type: 'button', class: 'role-option' }, [el('span', { class: 'role-option__name', text: m.name }), el('span', { class: 'role-option__about', text: m.about })]);
+    button.addEventListener('click', () => { method = m.id; for (const b of methodButtons) b.setAttribute('aria-pressed', String(b === button)); });
+    button.setAttribute('aria-pressed', String(m.id === method));
+    return button;
+  });
+
   const message = messageBox();
-  const save = el('button', { type: 'submit', class: 'button button--primary', text: 'Save delivery details' });
+  const pay = el('button', { type: 'submit', class: 'button button--primary', text: `Pay ${formatRand(bag.total)}` });
+  pay.disabled = !method;
   const form = el('form', { class: 'form', novalidate: '' }, [
     ...(saved ? [el('p', { class: 'message message--success', text: 'Your last delivery details are filled in. Change anything that is different.' })] : []),
     ...Object.values(fields).map((f) => f.node),
+    el('h2', { class: 'section-title', text: 'How do you want to pay?' }),
+    methods.length ? el('div', { class: 'role-options', role: 'group', 'aria-label': 'How to pay' }, methodButtons) : el('p', { class: 'message message--warning', text: 'Paying is not switched on yet. Please try again later.' }),
     message.node,
-    save,
+    pay,
+    el('p', { class: 'field__hint', text: 'You pay on PayFast’s or Paystack’s own secure page. Hamba never sees your card.' }),
   ]);
-
-  const pay = el('button', { type: 'button', class: 'button button--primary', text: 'Pay with PayFast or Paystack' });
-  pay.disabled = true;
-  const payNote = el('p', { class: 'field__hint', text: 'Save your delivery details first.' });
 
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
@@ -59,14 +76,24 @@ export async function renderCheckout({ session }) {
     const values = Object.fromEntries(Object.entries(fields).map(([k, f]) => [k, f.input.value]));
     const { ok, errors, value } = checkDelivery(values);
     showErrors(fields, errors);
-    if (!ok) return;
-    await whileBusy(save, 'Saving…', async () => {
+    if (!ok || !method) return;
+    await whileBusy(pay, 'Placing your order…', async () => {
       try {
-        await saveDelivery(userId, value);
-        message.show(`Delivering to ${value.name}, ${value.street}, ${value.suburb}, ${value.city}. Saved for next time.`, 'success');
-        payNote.textContent = 'Paying online opens in the next sprint (Sprint 2). Your bag and details are kept until then.';
+        await saveDelivery(userId, value).catch(() => {});
+        const lines = bag.groups.flatMap((g) => g.lines.map((l) => ({ productId: l.product.id, qty: l.qty })));
+        const orderId = await placeOrder(userId, lines, value, method, session.user.email);
+        writeBag([]); // the stock is held for this order now
+        if (method === 'test') {
+          await payTest(orderId);
+          window.location.hash = `#/orders/${orderId}`;
+          return;
+        }
+        pay.textContent = 'Opening the payment page…';
+        const next = await startPayment(orderId);
+        if (next.redirect) window.location.href = next.redirect;
+        else if (next.post) postToPayFast(next.post);
       } catch (error) {
-        message.show(friendlyAuthError(error));
+        message.show(error?.message && !error.code ? error.message : friendlyAuthError(error));
       }
     });
   });
@@ -82,12 +109,10 @@ export async function renderCheckout({ session }) {
   return [
     bar,
     el('h1', { class: 'title', text: 'Checkout' }),
-    el('h2', { class: 'section-title', text: 'Delivery details' }),
-    form,
     el('h2', { class: 'section-title', text: 'Your order' }),
     summary,
     el('a', { href: '#/bag', class: 'text-link', text: 'Change your bag' }),
-    pay,
-    payNote,
+    el('h2', { class: 'section-title', text: 'Delivery details' }),
+    form,
   ];
 }

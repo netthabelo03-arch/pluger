@@ -4,7 +4,25 @@ Shop South African brands and makers, vote on new designs in Studio, and run saf
 
 Phone-first web app: plain HTML, CSS and JavaScript (no build step), Supabase for accounts and data (free plan to start), GitHub Pages for hosting. Built sprint by sprint, like Street Property.
 
-## Sprint 4 (this version): Studio and Run safe
+## Sprint 3 (this version): payments, wallets and payouts
+
+- **Paying:** checkout ends with "How do you want to pay?": PayFast or Paystack (each switched on in `app_settings`), or **Test payment** while testing (no real money). Prices, stock and limits are checked on the server; stock is held while the buyer pays and released after 30 minutes if they don't.
+- **Orders tab:** every order with its number (HB-…), each shop's part, tracking numbers, and **I got it** to confirm delivery (or it counts as delivered 14 days after shipping).
+- **Sellers:** Orders to send (delivery address and cell, what they earn), **Mark as sent** with a tracked courier and tracking number, and a **Wallet**: Available, Held (new sellers, until 2 successful orders), Pending (until delivery) and Paid out; bank account saved encrypted (only the last 4 digits show); **Pay me** from R100.
+- **Money split, to the cent:** the buyer pays items + R80 per shop; Hamba keeps 14% of the items; the seller earns items − 14% + R80; Studio designers earn 5% of their design's sales out of Hamba's 14%; payment fees are Hamba's.
+- **New sellers:** R5 000 sales limit and money held until their first 2 successful orders.
+- **Admin, Money:** payouts to send (account name checked against the name on the ID, which the admin now types in when approving a shop), Send with Paystack, I paid it by EFT, Failed; refunds with a reason (stock goes back; return the money in the PayFast or Paystack dashboard).
+- **Server code** (Supabase Edge Functions in `supabase/functions`): `pay`, `payfast-itn`, `paystack-webhook`, `send-payout`, `notify` (order emails through Resend).
+- Database: `supabase/005_payments.sql`. Test cases: `docs/sprint-3-test-cases.md`. Automated checks: `npm test` (76 tests).
+
+### Switching on real payments
+1. **Edge Functions:** deploy the 5 functions (Supabase dashboard, Edge Functions, or `supabase functions deploy`). Switch **Verify JWT off** for `payfast-itn` and `paystack-webhook`.
+2. **Secrets** (Edge Functions, Secrets): `PAYSTACK_SECRET_KEY`; `PAYFAST_MERCHANT_ID`, `PAYFAST_MERCHANT_KEY`, `PAYFAST_PASSPHRASE`, `PAYFAST_SANDBOX` (`true` until launch); `RESEND_API_KEY`, `FROM_EMAIL`; `APP_URL`.
+3. **Paystack:** set the webhook URL to `https://<project>.supabase.co/functions/v1/paystack-webhook`, and turn off "Confirm transfers before sending" if payouts should go automatically.
+4. **Switch on:** `update public.app_settings set payfast_on = true, paystack_on = true;` and, before launch, `update public.app_settings set test_payments = false;`
+5. **Daily jobs:** turn on pg_cron and schedule the 3 jobs at the end of `005_payments.sql`.
+
+## Sprint 4: Studio and Run safe
 
 - **Studio:** members submit designs (picture cropped square, own-work promise), Hamba reviews them, then everyone votes. One vote per member, no voting for your own, take a vote back any time. At 500 votes the design is made and the designer earns 5% of every sale (paid once payments open in Sprint 3).
 - **Run safe:** crews (join and leave, start your own with days, time and pace), routes rated by runners ("Did you feel safe here?", one answer each, the % shows after 3 answers), and an area filter.
@@ -13,7 +31,7 @@ Phone-first web app: plain HTML, CSS and JavaScript (no build step), Supabase fo
 - **Reports:** designs, crews and routes can be reported; 3 reports hide an item until an admin decides (Admin, Reports).
 - **Admin:** new Designs and Reports tabs.
 - **Privacy:** who voted, who is in a crew and who rated a route stay private; only totals are public.
-- Database: `supabase/004_community.sql`. Test cases: `docs/sprint-4-test-cases.md`. Automated checks: `npm test` (61 tests).
+- Database: `supabase/004_community.sql`. Test cases: `docs/sprint-4-test-cases.md`.
 
 ## Sprint 2: trust before going live
 
@@ -54,7 +72,7 @@ Phone-first web app: plain HTML, CSS and JavaScript (no build step), Supabase fo
 1. **Put the code on GitHub.** Create an empty public repository called `hamba`, upload these files, then in Settings, Pages choose "Deploy from a branch", `main`, `/ (root)`. The app goes live at `https://<your-user>.github.io/hamba/`.
 2. **Connect Supabase (free plan).**
    - Create a project at supabase.com (region: closest to South Africa).
-   - SQL Editor: paste `supabase/001_profiles.sql`, Run. Then the same for `supabase/002_shops_products.sql`, `supabase/003_trust.sql` and `supabase/004_community.sql`, in that order (they also make the photo storage buckets).
+   - SQL Editor: paste `supabase/001_profiles.sql`, Run. Then the same for `supabase/002_shops_products.sql`, `supabase/003_trust.sql`, `supabase/004_community.sql` and `supabase/005_payments.sql`, in that order (they also make the photo storage buckets).
    - Authentication, URL Configuration: set the Site URL to the live address from step 1 and add it under Redirect URLs.
    - Project Settings, API Keys: copy the Project URL and the **publishable** key into `src/config.js`. Never the secret key.
    - Run `npm run stamp`, then upload the changed files.
@@ -65,5 +83,5 @@ Before every upload: `npm test`, then `npm run stamp` if any file in `src/` chan
 
 ## Coming next
 
-- **Sprint 3:** PayFast and Paystack checkout, wallets, payouts (with the bank name checked against the ID), refunds, order emails, and the R5 000 and tracked-courier limits.
+- **Sprint 5:** pilot with real sellers and real money; legal documents; security and load checks.
 - **Later:** SOS by SMS to saved emergency contacts; digital gear passport and effort credits.

@@ -29,6 +29,11 @@ test('marketplace addresses carry their category or product id', () => {
     '#/admin/products': { screen: 'admin-products' },
     '#/admin/designs': { screen: 'admin-designs' },
     '#/admin/reports': { screen: 'admin-reports' },
+    '#/admin/money': { screen: 'admin-money' },
+    '#/orders': { screen: 'orders' },
+    '#/orders/abc-1': { screen: 'order', id: 'abc-1' },
+    '#/sell/orders': { screen: 'sell-orders' },
+    '#/sell/wallet': { screen: 'sell-wallet' },
     '#/studio': { screen: 'studio' },
     '#/studio/new': { screen: 'studio-new' },
     '#/run': { screen: 'run' },
@@ -62,10 +67,9 @@ test('only addresses inside the app are remembered for after log-in', () => {
   for (const bad of ['https://evil.example', '//evil.example', '#/x?y=1', 'javascript:alert(1)', null]) assert.equal(isSafeNext(bad), false);
 });
 
-test('the tab bar matches the Hamba screens; Orders waits for Sprint 2', () => {
+test('the tab bar matches the Hamba screens; every tab works', () => {
   assert.deepEqual(tabs().map((t) => t.text), ['Home', 'Search', 'Bag', 'Orders', 'Sell']);
-  assert.deepEqual(tabs().filter((t) => !t.href).map((t) => t.id), ['orders']);
-  for (const tab of tabs().filter((t) => !t.href)) assert.ok(tab.sprint >= 1);
+  assert.deepEqual(tabs().filter((t) => !t.href).map((t) => t.id), []);
 });
 
 test('people are greeted by first name, then email name', () => {
@@ -87,7 +91,7 @@ test('Home links to Studio and Run safe, and shows the right empty state', () =>
 import { menuLinks } from '../src/shell.js';
 
 test('the menu (as in Pulsespot) lists the person’s pages; Admin only for admins', () => {
-  assert.deepEqual(menuLinks({ role: 'buyer' }, false).map((l) => l.text), ['Profile', 'Studio', 'Run safe'], 'no shop link for buyers');
-  assert.deepEqual(menuLinks({ role: 'seller' }, true).map((l) => l.text), ['Profile', 'My shop', 'Studio', 'Run safe', 'Admin']);
+  assert.deepEqual(menuLinks({ role: 'buyer' }, false).map((l) => l.text), ['Profile', 'My orders', 'Studio', 'Run safe'], 'no shop link for buyers');
+  assert.deepEqual(menuLinks({ role: 'seller' }, true).map((l) => l.text), ['Profile', 'My shop', 'Wallet', 'My orders', 'Studio', 'Run safe', 'Admin']);
   assert.equal(menuLinks(null, true).at(-1).href, '#/admin');
 });

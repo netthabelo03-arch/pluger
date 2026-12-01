@@ -14,6 +14,8 @@ import { topBar, tabBar } from '../shell.js';
 import { el, whileBusy, messageBox } from '../dom.js';
 import { designsToReview, reviewDesign, openReports, resolveReport } from '../community/api.js';
 import { VOTE_GOAL, DESIGN_KINDS } from '../community/rules.js';
+import { adminOrders, refundShopOrder, adminPayouts, accountNumber, sendPayout, finishPayout, setIdName } from '../market/orders-api.js';
+import { SHOP_ORDER_STATUS, BANKS, orderNumber, namesMatch } from '../market/orders.js';
 
 function tabs(current, counts = {}) {
   return el('nav', { class: 'chips', 'aria-label': 'Admin' }, [
@@ -21,6 +23,7 @@ function tabs(current, counts = {}) {
     ['admin-products', '#/admin/products', `Products${counts.products ? ` (${counts.products})` : ''}`],
     ['admin-designs', '#/admin/designs', 'Designs'],
     ['admin-reports', '#/admin/reports', 'Reports'],
+    ['admin-money', '#/admin/money', 'Money'],
   ].map(([id, href, text]) => {
     const link = el('a', { href, class: 'chip-link', text });
     if (id === current) link.setAttribute('aria-current', 'true');
@@ -50,9 +53,14 @@ async function pendingShopCard(shop, session, redraw) {
     ])))
     : el('p', { class: 'message message--warning', text: 'The seller has not sent their photos yet. They are asked to when they open Sell.' });
 
+  // The name on the ID: payouts only go to a bank account in this name.
+  const idName = el('input', { id: `${shop.id}-id-name`, class: 'input', autocomplete: 'off', placeholder: 'As printed on the ID' });
+  idName.value = checks?.id_name ?? '';
+  idName.disabled = !checks;
+  idName.addEventListener('input', () => updateApprove());
   const approve = el('button', { type: 'button', class: 'button button--primary button--small', text: 'Approve shop' });
   const decline = el('button', { type: 'button', class: 'button button--quiet button--small', text: 'Decline' });
-  const updateApprove = () => { approve.disabled = !checks || !checklistComplete(ticks); };
+  function updateApprove() { approve.disabled = !checks || !checklistComplete(ticks) || idName.value.trim().split(/\s+/).length < 2; }
 
   const list = el('div', { class: 'stack' }, SHOP_CHECKLIST.map((item) => {
     const box = el('input', { type: 'checkbox', id: `${shop.id}-${item.id}`, class: 'check__box' });
@@ -98,6 +106,7 @@ async function pendingShopCard(shop, session, redraw) {
     try {
       clearTimeout(timer);
       await saveCheckProgress(shop.id, { checklist: ticks, callNotes: notes.value });
+      await setIdName(shop.id, idName.value.trim().replace(/\s+/g, ' '));
       await decideShop(shop.id, 'approved', session.user.id);
       await redraw();
     } catch (error) { errorAfter(approve, error); }
@@ -123,6 +132,7 @@ async function pendingShopCard(shop, session, redraw) {
     proof,
     call,
     el('div', { class: 'stack' }, [el('b', { text: 'Before approving' }), list]),
+    el('div', { class: 'field' }, [el('label', { for: idName.id, class: 'field__label', text: 'Full name on the ID (first and last name)' }), idName, el('p', { class: 'field__hint', text: 'Payouts only go to a bank account in this name. Kept after the ID photos are deleted.' })]),
     el('div', { class: 'line__actions' }, [approve, decline]),
     el('p', { class: 'field__hint', text: 'Approving or declining deletes the ID photo, selfie and stock photo. Your checklist and call notes are kept.' }),
   ]);
@@ -301,4 +311,82 @@ export async function renderAdminReports({ session }) {
   }
   await draw();
   return [bar, el('h1', { class: 'title', text: 'Admin' }), tabs('admin-reports'), body, tabBar('profile')];
+}
+
+// ---------------------------------------------------------------- Money: refunds and payouts
+
+export async function renderAdminMoney({ session }) {
+  const { profile, admin } = await loadViewer(session);
+  const bar = topBar({ profile, session });
+  if (!admin) return locked(bar);
+  const body = el('div', { class: 'stack stack--wide' });
+
+  async function draw() {
+    const [orders, payouts] = await Promise.all([adminOrders(), adminPayouts()]);
+    const waiting = payouts.filter((p) => ['requested', 'sending'].includes(p.status));
+
+    const payoutCards = waiting.map((p) => {
+      const message = messageBox();
+      const bankName = BANKS.find((b) => b.code === p.bank?.bank_code)?.name ?? '';
+      const matches = p.bank && p.id_name ? namesMatch(p.bank.holder, p.id_name) : false;
+      const show = el('button', { type: 'button', class: 'text-button', text: 'Show account number' });
+      show.addEventListener('click', () => whileBusy(show, '…', async () => {
+        try { show.replaceWith(el('b', { text: await accountNumber(p.shop_id) })); } catch (error) { message.show(friendlyAuthError(error)); }
+      }));
+      const send = el('button', { type: 'button', class: 'button button--primary button--small', text: 'Send with Paystack' });
+      send.addEventListener('click', () => whileBusy(send, 'Sending…', async () => {
+        try { await sendPayout(p.id); await draw(); } catch (error) { message.show(error?.message ?? friendlyAuthError(error)); }
+      }));
+      const paid = el('button', { type: 'button', class: 'button button--quiet button--small', text: 'I paid it by EFT' });
+      paid.disabled = !matches;
+      paid.addEventListener('click', () => whileBusy(paid, '…', async () => {
+        try { await finishPayout(p.id, true); await draw(); } catch (error) { message.show(friendlyAuthError(error)); }
+      }));
+      const failed = el('button', { type: 'button', class: 'button button--quiet button--small', text: 'Failed' });
+      failed.addEventListener('click', () => whileBusy(failed, '…', async () => {
+        try { await finishPayout(p.id, false, 'Bank rejected the payment'); await draw(); } catch (error) { message.show(friendlyAuthError(error)); }
+      }));
+      return el('div', { class: 'admin-shop' }, [
+        el('b', { class: 'admin-shop__name', text: `${p.shop?.name ?? 'Shop'} · ${formatRand(p.amount)}` }),
+        el('span', { class: 'line__meta', text: `Asked ${p.created_at.slice(0, 10)}${p.status === 'sending' ? ' · sending' : ''}` }),
+        p.bank ? el('span', { class: 'line__meta' }, [`${bankName} \u2022\u2022\u2022\u2022 ${p.bank.last4} · ${p.bank.holder} · `, show]) : el('span', { class: 'field__error', text: 'No bank account saved.' }),
+        el('p', { class: matches ? 'message message--success' : 'message message--warning', text: p.id_name ? (matches ? `Account name matches the ID name (${p.id_name}).` : `Account name "${p.bank?.holder ?? ''}" does not match the ID name "${p.id_name}". Do not pay until it does.`) : 'No ID name on record. Add it on the shop check before paying.' }),
+        message.node,
+        el('div', { class: 'line__actions' }, [send, paid, failed]),
+      ]);
+    });
+
+    const refundable = orders.flatMap((o) => o.parts.filter((part) => ['paid', 'shipped', 'delivered'].includes(part.status)).map((part) => ({ order: o, part })));
+    const refundCards = refundable.slice(0, 50).map(({ order, part }) => {
+      const note = el('input', { class: 'input', placeholder: 'Why? e.g. parcel never arrived', 'aria-label': `Refund reason for ${orderNumber(order.id)}` });
+      const message = messageBox();
+      const refund = el('button', { type: 'button', class: 'button button--quiet button--small', text: `Refund ${formatRand(part.items_cents + part.delivery_cents)}` });
+      refund.addEventListener('click', () => whileBusy(refund, '…', async () => {
+        if (note.value.trim().length < 5) { message.show('Say why you are refunding.'); note.focus(); return; }
+        try { await refundShopOrder(part.id, note.value.trim()); await draw(); } catch (error) { message.show(friendlyAuthError(error)); }
+      }));
+      return el('div', { class: 'admin-shop' }, [
+        el('b', { class: 'admin-shop__name', text: `${orderNumber(order.id)} · ${part.shop?.name ?? ''}` }),
+        el('span', { class: 'line__meta', text: `${SHOP_ORDER_STATUS[part.status].tag} · ${order.buyer_email} · ${order.method}` }),
+        note,
+        message.node,
+        refund,
+        el('p', { class: 'field__hint', text: 'This records the refund, takes it off the seller\u2019s wallet and puts the stock back. Return the money to the buyer in the PayFast or Paystack dashboard.' }),
+      ]);
+    });
+
+    const sold = orders.filter((o) => o.status === 'paid').reduce((s, o) => s + o.total_cents, 0);
+    const commission = orders.flatMap((o) => o.parts).filter((p) => p.status !== 'refunded').reduce((s, p) => s + p.commission_cents, 0);
+    body.replaceChildren(
+      el('div', { class: 'money-tiles' }, [
+        el('div', { class: 'money-tile' }, [el('span', { class: 'money-tile__label', text: 'Paid orders' }), el('b', { class: 'money-tile__value', text: formatRand(sold) }), el('span', { class: 'money-tile__note', text: `${orders.filter((o) => o.status === 'paid').length} orders` })]),
+        el('div', { class: 'money-tile' }, [el('span', { class: 'money-tile__label', text: 'Hamba\u2019s 14%' }), el('b', { class: 'money-tile__value', text: formatRand(commission) }), el('span', { class: 'money-tile__note', text: 'Before payment fees and royalties' })]),
+      ]),
+      el('section', { class: 'stack' }, [el('h2', { class: 'section-title', text: `Payouts to send (${waiting.length})` }), ...(payoutCards.length ? payoutCards : [el('p', { class: 'lead', text: 'None.' })])]),
+      el('section', { class: 'stack' }, [el('h2', { class: 'section-title', text: 'Refunds' }), ...(refundCards.length ? refundCards : [el('p', { class: 'lead', text: 'No paid orders yet.' })])]),
+    );
+  }
+
+  await draw();
+  return [bar, el('h1', { class: 'title', text: 'Admin' }), tabs('admin-money'), body, tabBar('profile')];
 }

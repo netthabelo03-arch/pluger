@@ -1,7 +1,8 @@
 // Who is looking at the app: their profile and whether they are an admin.
 // Fetched once per signed-in person and reused by every screen.
 
-import { getProfile, isAdmin } from './auth/api.js';
+import { getProfile, isAdmin, isDemo } from './auth/api.js';
+import { markDemoAdmin } from './market/orders-api.js';
 
 let cached = { userId: null, viewer: null };
 
@@ -16,6 +17,7 @@ export async function loadViewer(session) {
   if (cached.userId === userId && cached.viewer) return cached.viewer;
   const [profile, admin] = await Promise.all([getProfile(userId).catch(() => null), isAdmin().catch(() => false)]);
   const viewer = { profile, admin };
+  if (admin && isDemo()) markDemoAdmin(userId);
   if (profile !== null) cached = { userId, viewer };
   return viewer;
 }

@@ -439,3 +439,15 @@ button.avatar { border: 0; cursor: pointer; font-family: var(--font-heading); }
 }
 
 @media (min-width: 760px) { .filters select.input--small, .filters > .input--small:only-child { flex: 0 1 280px; } }
+
+/* ---------- Sprint 3: orders and money ---------- */
+.order-row { display: flex; gap: 12px; align-items: center; padding: 12px; border-radius: var(--radius-card); background: var(--color-surface); border: 1px solid var(--color-line); text-decoration: none; color: var(--color-text); }
+.order-row:hover { color: var(--color-text); border-color: var(--color-accent); }
+.order-row > .photo { flex: 0 0 64px; border-radius: 10px; }
+.money-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.money-tile { display: flex; flex-direction: column; gap: 2px; padding: 14px; border-radius: var(--radius-card); background: var(--color-panel); border: 1px solid var(--color-line); }
+.money-tile__label { font-size: 13px; color: var(--color-text-muted); font-weight: 600; }
+.money-tile__value { font-family: var(--font-heading); font-weight: 900; font-size: 24px; white-space: nowrap; }
+.money-tile__note { font-size: 12px; color: var(--color-text-muted); }
+.money-tile:first-child .money-tile__value { color: var(--color-accent); }
+@media (min-width: 1100px) { .stack:has(> .order-row) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; } }
