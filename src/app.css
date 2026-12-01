@@ -358,3 +358,32 @@ a.feature-card:hover { color: var(--color-text); border-color: var(--color-accen
 .buddy-where--stale > span:first-of-type { color: var(--color-warning); font-size: 14px; }
 .buddy-map { width: 100%; aspect-ratio: 1; border: 0; border-radius: var(--radius-card); background: var(--color-surface); }
 .route__ask > span:first-child { flex-basis: 100%; }
+
+/* ---------- Menu button and account menu (as in Pulsespot) ---------- */
+.menu-button {
+  width: 44px; height: 44px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--color-accent); color: var(--color-on-accent);
+  border: 0; cursor: pointer;
+}
+.menu-button:hover, .menu-button[aria-expanded="true"] { background: var(--color-accent-hover); }
+.user-menu { position: relative; }
+.user-menu__list {
+  position: absolute; top: calc(100% + 8px); right: 0; z-index: 60;
+  min-width: 230px; max-width: calc(100vw - 32px); padding: 6px;
+  display: flex; flex-direction: column;
+  background: var(--color-surface); border: 1px solid var(--color-line-strong);
+  border-radius: var(--radius-control); box-shadow: 0 12px 32px rgb(0 0 0 / 0.6);
+}
+.user-menu__head { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px 12px; margin-bottom: 4px; border-bottom: 1px solid var(--color-line-strong); }
+.user-menu__head span { font-size: 13px; color: var(--color-text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.user-menu__items { display: flex; flex-direction: column; }
+.user-menu__item {
+  display: flex; align-items: center; width: 100%; min-height: var(--touch-target); padding: 0 12px;
+  font: inherit; font-weight: 600; font-size: 15px; text-align: left; text-decoration: none;
+  color: var(--color-text); background: none; border: 0; border-radius: 10px; cursor: pointer;
+}
+.user-menu__item:hover, .user-menu__item:focus-visible { background: var(--color-line-strong); color: var(--color-text); }
+.user-menu__item[aria-current="page"] { color: var(--color-accent); }
+.user-menu__item--danger, .user-menu__item--danger:hover { color: var(--color-danger); }
+.user-menu__error { padding: 8px 12px; font-size: 13px; color: var(--color-danger); }

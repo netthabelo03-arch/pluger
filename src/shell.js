@@ -1,8 +1,10 @@
 // The frame around every screen: the bar at the top (logo, and Log in or the
-// person's initial) and the tab bar at the bottom, as in the Hamba screens.
+// menu button) and the tab bar at the bottom, as in the Hamba screens.
 
-import { el, icon, brand } from './dom.js';
-import { isDemo } from './auth/api.js';
+import { el, icon, brand, whileBusy } from './dom.js';
+import { isDemo, signOut } from './auth/api.js';
+import { friendlyAuthError } from './auth/errors.js';
+import { loadViewer } from './viewer.js';
 import { readBag, bagCount } from './market/bag.js';
 
 const ICONS = {
@@ -41,12 +43,96 @@ export function initial(profile, session) {
   return displayName(profile, session).charAt(0).toUpperCase() || '?';
 }
 
-/** The top bar. Signed out: Log in. Signed in: a round button with the person's initial. */
-export function topBar({ profile, session }) {
-  const right = session
-    ? el('a', { href: '#/profile', class: 'avatar', 'aria-label': `Profile for ${displayName(profile, session)}`, text: initial(profile, session) })
-    : el('a', { href: '#/signin', class: 'button button--primary button--small', text: 'Log in' });
-  return el('header', { class: 'topbar' }, [brand(), right]);
+const MENU_ICON = '<path d="M4 7h16M4 12h16M4 17h16"></path>';
+
+/**
+ * The links in the account menu, above Log out. Admins also get Admin.
+ * @returns {{ href: string, text: string }[]}
+ */
+export function menuLinks(profile, admin) {
+  const links = [
+    { href: '#/profile', text: 'Profile' },
+    { href: '#/sell', text: profile?.role === 'seller' ? 'My shop' : 'Sell on Hamba' },
+    { href: '#/studio', text: 'Studio' },
+    { href: '#/run', text: 'Run safe' },
+  ];
+  if (admin === true) links.push({ href: '#/admin', text: 'Admin' });
+  return links;
+}
+
+/**
+ * The top bar. Signed out: Log in. Signed in: a menu button (as in Pulsespot)
+ * that opens a small menu with the person's pages and Log out.
+ */
+export function topBar({ profile, session, admin = null }) {
+  if (!session) {
+    return el('header', { class: 'topbar' }, [brand(), el('a', { href: '#/signin', class: 'button button--primary button--small', text: 'Log in' })]);
+  }
+  const name = displayName(profile, session);
+  const button = el('button', {
+    type: 'button',
+    class: 'menu-button',
+    'aria-haspopup': 'menu',
+    'aria-expanded': 'false',
+    'aria-label': `Menu for ${name}`,
+  }, [icon(MENU_ICON, 24)]);
+
+  const head = el('div', { class: 'user-menu__head' }, [
+    el('b', { text: profile?.full_name?.trim() || name }),
+    el('span', { text: session.user?.email ?? '' }),
+  ]);
+  const items = el('div', { class: 'user-menu__items' });
+  const logOut = el('button', { type: 'button', class: 'user-menu__item user-menu__item--danger', role: 'menuitem', text: 'Log out' });
+  const error = el('p', { class: 'user-menu__error', role: 'alert' });
+  error.hidden = true;
+  const list = el('div', { class: 'user-menu__list', role: 'menu' }, [head, items, logOut, error]);
+  list.hidden = true;
+  const menu = el('div', { class: 'user-menu' }, [button, list]);
+
+  function drawLinks(isAdmin) {
+    items.replaceChildren(...menuLinks(profile, isAdmin).map(({ href, text }) => {
+      const link = el('a', { href, class: 'user-menu__item', role: 'menuitem', text });
+      if (window.location.hash === href) link.setAttribute('aria-current', 'page');
+      link.addEventListener('click', close);
+      return link;
+    }));
+  }
+  drawLinks(admin === true);
+  // Most screens do not pass "admin": look it up (it is remembered) and add Admin if so.
+  if (admin === null) loadViewer(session).then((viewer) => { if (viewer.admin) drawLinks(true); }).catch(() => {});
+
+  function onOutsideClick(event) {
+    if (!menu.contains(event.target)) close();
+  }
+  function onKey(event) {
+    if (event.key === 'Escape') { close(); button.focus(); }
+  }
+  function open() {
+    list.hidden = false;
+    button.setAttribute('aria-expanded', 'true');
+    document.addEventListener('click', onOutsideClick);
+    document.addEventListener('keydown', onKey);
+    items.querySelector('a')?.focus();
+  }
+  function close() {
+    list.hidden = true;
+    button.setAttribute('aria-expanded', 'false');
+    document.removeEventListener('click', onOutsideClick);
+    document.removeEventListener('keydown', onKey);
+  }
+  button.addEventListener('click', () => (list.hidden ? open() : close()));
+  logOut.addEventListener('click', () => whileBusy(logOut, 'Logging out…', async () => {
+    error.hidden = true;
+    try {
+      await signOut();
+      close();
+    } catch (problem) {
+      error.textContent = friendlyAuthError(problem);
+      error.hidden = false;
+    }
+  }));
+
+  return el('header', { class: 'topbar' }, [brand(), menu]);
 }
 
 /** A strip saying accounts are demo accounts, while Supabase is not connected. */

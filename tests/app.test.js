@@ -83,3 +83,11 @@ test('Home links to Studio and Run safe, and shows the right empty state', () =>
   assert.equal(emptyState(session, { role: 'seller' }).action.href, '#/sell');
   assert.match(emptyState(session, { role: 'buyer' }).text, /Sell tab/);
 });
+
+import { menuLinks } from '../src/shell.js';
+
+test('the menu (as in Pulsespot) lists the person’s pages; Admin only for admins', () => {
+  assert.deepEqual(menuLinks({ role: 'buyer' }, false).map((l) => l.text), ['Profile', 'Sell on Hamba', 'Studio', 'Run safe']);
+  assert.deepEqual(menuLinks({ role: 'seller' }, true).map((l) => l.text), ['Profile', 'My shop', 'Studio', 'Run safe', 'Admin']);
+  assert.equal(menuLinks(null, true).at(-1).href, '#/admin');
+});
