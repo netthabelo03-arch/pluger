@@ -1,4 +1,4 @@
-// Home, as in the Hamba screens. In Sprint 0 there are no shops yet, so it
+// Home, as in the Pluger screens. In Sprint 0 there are no shops yet, so it
 // shows what is coming and invites people to join (or, for sellers, to get ready).
 
 import { loadViewer } from '../viewer.js';
@@ -31,7 +31,7 @@ export function emptyState(session, profile) {
   if (profile?.role === 'seller') {
     return {
       heading: 'Open your shop',
-      text: 'Apply to sell, add your products with photos, and go live once Hamba approves your shop.',
+      text: 'Apply to sell, add your products with photos, and go live once Pluger approves your shop.',
       action: { href: '#/sell', text: 'Go to Sell' },
     };
   }

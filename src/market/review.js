@@ -1,10 +1,10 @@
-// Keeping Hamba trustworthy: which product changes need an admin to look
+// Keeping Pluger trustworthy: which product changes need an admin to look
 // again, which listings mention big brands, the checks before a shop goes
 // live, and the limits on new sellers.
 
 /** Product statuses. Only approved products are shown to shoppers. */
 export const PRODUCT_STATUS = {
-  pending: { tag: 'Waiting for review', about: 'Hamba checks every new product, usually within a day.' },
+  pending: { tag: 'Waiting for review', about: 'Pluger checks every new product, usually within a day.' },
   approved: { tag: 'Live', about: 'Shoppers can see and buy it.' },
   rejected: { tag: 'Not approved', about: 'Fix what the reviewer asked for and save it to send it back.' },
 };
@@ -36,7 +36,7 @@ export function brandsMentioned(...texts) {
 export const SHOP_CHECKLIST = [
   { id: 'id_matches_selfie', label: 'The face on the ID matches the selfie' },
   { id: 'name_matches', label: 'The name on the ID matches the seller’s name' },
-  { id: 'stock_photo', label: 'The stock photo shows real products with "Hamba" and a recent date' },
+  { id: 'stock_photo', label: 'The stock photo shows real products with "Pluger" and a recent date' },
   { id: 'phone_call', label: 'Phone call done and the answers make sense' },
 ];
 

@@ -1,4 +1,4 @@
-# Hamba
+# Pluger
 
 Shop South African brands and makers, vote on new designs in Studio, and run safe with your crew. Black and pink, phone first, low-data friendly.
 
@@ -7,9 +7,9 @@ Phone-first web app: plain HTML, CSS and JavaScript (no build step), Supabase fo
 ## Sprint 3 (this version): payments, wallets and payouts
 
 - **Paying:** checkout ends with "How do you want to pay?": PayFast or Paystack (each switched on in `app_settings`), or **Test payment** while testing (no real money). Prices, stock and limits are checked on the server; stock is held while the buyer pays and released after 30 minutes if they don't.
-- **Orders tab:** every order with its number (HB-…), each shop's part, tracking numbers, and **I got it** to confirm delivery (or it counts as delivered 14 days after shipping).
+- **Orders tab:** every order with its number (PL-…), each shop's part, tracking numbers, and **I got it** to confirm delivery (or it counts as delivered 14 days after shipping).
 - **Sellers:** Orders to send (delivery address and cell, what they earn), **Mark as sent** with a tracked courier and tracking number, and a **Wallet**: Available, Held (new sellers, until 2 successful orders), Pending (until delivery) and Paid out; bank account saved encrypted (only the last 4 digits show); **Pay me** from R100.
-- **Money split, to the cent:** the buyer pays items + R80 per shop; Hamba keeps 14% of the items; the seller earns items − 14% + R80; Studio designers earn 5% of their design's sales out of Hamba's 14%; payment fees are Hamba's.
+- **Money split, to the cent:** the buyer pays items + R80 per shop; Pluger keeps 14% of the items; the seller earns items − 14% + R80; Studio designers earn 5% of their design's sales out of Pluger's 14%; payment fees are Pluger's.
 - **New sellers:** R5 000 sales limit and money held until their first 2 successful orders.
 - **Admin, Money:** payouts to send (account name checked against the name on the ID, which the admin now types in when approving a shop), Send with Paystack, I paid it by EFT, Failed; refunds with a reason (stock goes back; return the money in the PayFast or Paystack dashboard).
 - **Server code** (Supabase Edge Functions in `supabase/functions`): `pay`, `payfast-itn`, `paystack-webhook`, `send-payout`, `notify` (order emails through Resend).
@@ -24,7 +24,7 @@ Phone-first web app: plain HTML, CSS and JavaScript (no build step), Supabase fo
 
 ## Sprint 4: Studio and Run safe
 
-- **Studio:** members submit designs (picture cropped square, own-work promise), Hamba reviews them, then everyone votes. One vote per member, no voting for your own, take a vote back any time. At 500 votes the design is made and the designer earns 5% of every sale (paid once payments open in Sprint 3).
+- **Studio:** members submit designs (picture cropped square, own-work promise), Pluger reviews them, then everyone votes. One vote per member, no voting for your own, take a vote back any time. At 500 votes the design is made and the designer earns 5% of every sale (paid once payments open in Sprint 3).
 - **Run safe:** crews (join and leave, start your own with days, time and pace), routes rated by runners ("Did you feel safe here?", one answer each, the % shows after 3 answers), and an area filter.
 - **Share my run:** a private link for a buddy (Copy or WhatsApp), live location every 15 seconds while the screen is open (the screen stays awake), and SOS: the buddy sees a red alert with 10111, 112 and 10177. Ending deletes the location; shares end by themselves after 4 hours.
 - **Buddy page:** no account needed; latest location, a map, Open in Google Maps, a warning when updates stop, and "This run has ended".
@@ -35,7 +35,7 @@ Phone-first web app: plain HTML, CSS and JavaScript (no build step), Supabase fo
 
 ## Sprint 2: trust before going live
 
-- **Seller checks:** applying to sell needs a photo of the ID, a selfie holding the ID, and a photo of the products with a "Hamba" + date note. These are private (admins only) and deleted as soon as the shop is approved or declined (POPIA).
+- **Seller checks:** applying to sell needs a photo of the ID, a selfie holding the ID, and a photo of the products with a "Pluger" + date note. These are private (admins only) and deleted as soon as the shop is approved or declined (POPIA).
 - **Admin shop check:** the photos, a Call button, the call guide (what they sell, where they make or buy it, how they courier), a call notes box that saves itself, and a 4-point checklist. Approve stays greyed out until every point is ticked. Notes and the checklist are kept.
 - **Every product is reviewed:** new products wait in "Products to review". Changing a live product's name, description, category, photos or price sends it back; stock and hiding do not. Rejections need a reason, which the seller sees.
 - **Big-brand flag:** listings that mention Nike, Adidas, Gucci and other often-faked brands show a warning to the seller and to the reviewer.
@@ -58,7 +58,7 @@ Phone-first web app: plain HTML, CSS and JavaScript (no build step), Supabase fo
 
 ## Sprint 0: app shell and accounts
 
-- **Home** as in the Hamba screens: logo, search box, Studio and Run safe cards (marked Soon), "New in" with an empty state that changes for visitors, buyers and sellers. Tab bar: Home, Search, Bag, Orders, Sell (the last four greyed out until their sprint).
+- **Home** as in the Pluger screens: logo, search box, Studio and Run safe cards (marked Soon), "New in" with an empty state that changes for visitors, buyers and sellers. Tab bar: Home, Search, Bag, Orders, Sell (the last four greyed out until their sprint).
 - **Accounts:** sign up (email, strong password with a live checklist, agree to terms), log in, log out, forgot password, choose a new password.
 - **Profile:** name, South African cell number, "Shop" or "Shop and sell", order emails on or off.
 - **Low-data mode** (Profile, "This phone"): loads no web fonts; from Sprint 1 it also holds back product photos until tapped.
@@ -69,7 +69,7 @@ Phone-first web app: plain HTML, CSS and JavaScript (no build step), Supabase fo
 
 ## Setup
 
-1. **Put the code on GitHub.** Create an empty public repository called `hamba`, upload these files, then in Settings, Pages choose "Deploy from a branch", `main`, `/ (root)`. The app goes live at `https://<your-user>.github.io/hamba/`.
+1. **Put the code on GitHub.** Create an empty public repository called `pluger`, upload these files, then in Settings, Pages choose "Deploy from a branch", `main`, `/ (root)`. The app goes live at `https://<your-user>.github.io/pluger/`.
 2. **Connect Supabase (free plan).**
    - Create a project at supabase.com (region: closest to South Africa).
    - SQL Editor: paste `supabase/001_profiles.sql`, Run. Then the same for `supabase/002_shops_products.sql`, `supabase/003_trust.sql`, `supabase/004_community.sql` and `supabase/005_payments.sql`, in that order (they also make the photo storage buckets).

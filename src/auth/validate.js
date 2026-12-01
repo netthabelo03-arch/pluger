@@ -4,7 +4,7 @@
 export const MIN_PASSWORD_LENGTH = 8;
 export const MAX_NAME_LENGTH = 80;
 
-/** How a person uses Hamba. Selling needs an approved shop (Sprint 1). */
+/** How a person uses Pluger. Selling needs an approved shop (Sprint 1). */
 export const ROLES = [
   { id: 'buyer', name: 'Shop', short: 'Buyer', about: 'Buy from local brands and makers' },
   { id: 'seller', name: 'Shop and sell', short: 'Seller', about: 'Open a shop and list your products' },
@@ -63,7 +63,7 @@ export function checkPassword(value) {
 }
 
 export function checkRole(value) {
-  return isRole(value) ? null : 'Choose how you will use Hamba.';
+  return isRole(value) ? null : 'Choose how you will use Pluger.';
 }
 
 /** The sign-up form: an email, a password and agreeing to the terms. */

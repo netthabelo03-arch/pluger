@@ -12,13 +12,13 @@ Run in demo mode first, then on the live app after running `supabase/005_payment
 | S3-06 | PayFast (sandbox) | Pay and come back | Choose PayFast, pay on the sandbox page | Back on the order page; it turns Paid within a minute (from the ITN). Cancelling on PayFast places no paid order. | |
 | S3-07 | Paystack (test) | Pay and come back | Choose Paystack, pay with a test card | Back on the order page; it turns Paid within a minute (from the webhook). A forged webhook is refused. | |
 | S3-08 | Unpaid orders | Stock returns | Start a PayFast payment and close the page | After 30 minutes the order is Cancelled and the stock is back. | |
-| S3-09 | Orders tab | Buyer's orders | Tap Orders | Each order with its number (HB-…), date, total and status. | |
+| S3-09 | Orders tab | Buyer's orders | Tap Orders | Each order with its number (PL-…), date, total and status. | |
 | S3-10 | Seller orders | Address and earnings | Seller: Sell, Orders to send | Each paid order shows the items, the delivery name, address and cell, and "you earn R…". | |
 | S3-11 | Shipping | Tracked courier only | Tap Mark as sent without a courier or tracking number | Errors for both; then with Pargo + PG12345678 it becomes "On its way" and the buyer sees the tracking number. | |
 | S3-12 | Delivery | Buyer confirms | Buyer: open the order, tap I got it | "Delivered"; the seller's Pending moves to their wallet. | |
 | S3-13 | Delivery | Auto-confirm | A shipped order 14 days old | Counts as delivered by itself (daily job). | |
-| S3-14 | Money split | To the cent | Buy items for R350 from one shop | Buyer pays R430; seller earns R381 (R350 − 14% + R80); Hamba keeps R49. | |
-| S3-15 | Royalty | Studio designs | Buy a product linked to a made design | The designer's ledger gets 5% of the item price, taken from Hamba's 14%, not the seller's share. | |
+| S3-14 | Money split | To the cent | Buy items for R350 from one shop | Buyer pays R430; seller earns R381 (R350 − 14% + R80); Pluger keeps R49. | |
+| S3-15 | Royalty | Studio designs | Buy a product linked to a made design | The designer's ledger gets 5% of the item price, taken from Pluger's 14%, not the seller's share. | |
 | S3-16 | New seller | Money held | A new seller's first delivered order | Wallet shows it as Held, "Released after 2 successful orders"; Pay me is greyed out. | |
 | S3-17 | New seller | Released after 2 | Second order delivered | The held amount moves to Available. | |
 | S3-18 | New seller | R5 000 sales limit | Buy more than R5 000 in total from a new seller | "One of the shops in your bag has reached its limit for new sellers…" | |

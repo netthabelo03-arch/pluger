@@ -50,7 +50,7 @@ export function productGrid(products) {
 
 /** A small line saying the shops are sample data, shown in demo mode. */
 export function sampleNote(demo) {
-  return demo ? [el('p', { class: 'sample-note', text: 'Sample shops and products for trying Hamba out.' })] : [];
+  return demo ? [el('p', { class: 'sample-note', text: 'Sample shops and products for trying Pluger out.' })] : [];
 }
 
 /** Labelled multi-line text box with room for an error. */

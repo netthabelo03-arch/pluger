@@ -26,7 +26,7 @@ export function reportControl({ kind, itemId, session, navigate }) {
       if (!reason.value) { note.textContent = 'Choose a reason.'; return; }
       try {
         await report(kind, itemId, session.user.id, reason.value);
-        holder.replaceChildren(el('span', { class: 'field__hint', text: 'Thanks. Hamba will look at it.' }));
+        holder.replaceChildren(el('span', { class: 'field__hint', text: 'Thanks. Pluger will look at it.' }));
       } catch (error) {
         note.textContent = friendlyAuthError(error);
       }

@@ -1,4 +1,4 @@
-// How money moves on Hamba, in one place (cents everywhere).
+// How money moves on Pluger, in one place (cents everywhere).
 //
 // A buyer pays once for the whole bag. Each shop's part of the order is its
 // own "shop order": the shop ships it with a tracking number and is paid for
@@ -6,11 +6,11 @@
 //
 // Per shop order:
 //   buyer pays      items + R80 delivery
-//   Hamba keeps     14% of the items (the commission)
+//   Pluger keeps     14% of the items (the commission)
 //   seller earns    items - commission + delivery
 //   designer earns  5% of the price of any item made from a winning Studio
-//                   design, paid out of Hamba's commission (not the seller's)
-//   payment fees    (PayFast or Paystack) come out of Hamba's commission too
+//                   design, paid out of Pluger's commission (not the seller's)
+//   payment fees    (PayFast or Paystack) come out of Pluger's commission too
 //
 // A seller's earnings wait as "pending" until the buyer confirms delivery (or
 // 14 days after shipping). New sellers' money is released only once they have
@@ -35,7 +35,7 @@ export const SHOP_ORDER_STATUS = {
   shipped: { tag: 'On its way', buyer: 'Tap "I got it" once it arrives.', seller: 'Waiting for the buyer to confirm delivery.' },
   delivered: { tag: 'Delivered', buyer: 'Enjoy it!', seller: 'Delivered. Your earnings are in your wallet.' },
   cancelled: { tag: 'Cancelled', buyer: 'This order was cancelled. You were not charged.', seller: 'Cancelled before payment.' },
-  refunded: { tag: 'Refunded', buyer: 'Your money was refunded.', seller: 'Refunded to the buyer by Hamba.' },
+  refunded: { tag: 'Refunded', buyer: 'Your money was refunded.', seller: 'Refunded to the buyer by Pluger.' },
 };
 
 /** Split one shop's part of an order into who gets what. */
@@ -164,7 +164,7 @@ export function autoConfirmAt(shippedAtIso) {
   return new Date(Date.parse(shippedAtIso) + AUTO_CONFIRM_DAYS * 86400000).toISOString();
 }
 
-/** A short, readable order number, like HB-7F3K2Q. */
+/** A short, readable order number, like PL-7F3K2Q. */
 export function orderNumber(id) {
-  return `HB-${String(id).replace(/[^a-zA-Z0-9]/g, '').slice(0, 6).toUpperCase()}`;
+  return `PL-${String(id).replace(/[^a-zA-Z0-9]/g, '').slice(0, 6).toUpperCase()}`;
 }

@@ -36,7 +36,7 @@ export function renderSignUp() {
   ]);
 
   const intro = el('div', { class: 'stack' }, [
-    el('h1', { class: 'title', text: 'Join Hamba' }),
+    el('h1', { class: 'title', text: 'Join Pluger' }),
     el('p', { class: 'lead', text: 'Shop local brands, vote on new designs and run safe. Free, and it takes a few seconds.' }),
   ]);
 

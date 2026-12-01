@@ -32,7 +32,7 @@ function tabs(current, counts = {}) {
 }
 
 function locked(bar) {
-  return [bar, el('h1', { class: 'title', text: 'Admins only' }), el('p', { class: 'lead', text: isDemo() ? 'In demo mode, sign up with an email starting with admin@ to try this screen.' : 'This screen is for Hamba admins.' }), tabBar('profile')];
+  return [bar, el('h1', { class: 'title', text: 'Admins only' }), el('p', { class: 'lead', text: isDemo() ? 'In demo mode, sign up with an email starting with admin@ to try this screen.' : 'This screen is for Pluger admins.' }), tabBar('profile')];
 }
 
 function errorAfter(button, error) {
@@ -380,7 +380,7 @@ export async function renderAdminMoney({ session }) {
     body.replaceChildren(
       el('div', { class: 'money-tiles' }, [
         el('div', { class: 'money-tile' }, [el('span', { class: 'money-tile__label', text: 'Paid orders' }), el('b', { class: 'money-tile__value', text: formatRand(sold) }), el('span', { class: 'money-tile__note', text: `${orders.filter((o) => o.status === 'paid').length} orders` })]),
-        el('div', { class: 'money-tile' }, [el('span', { class: 'money-tile__label', text: 'Hamba\u2019s 14%' }), el('b', { class: 'money-tile__value', text: formatRand(commission) }), el('span', { class: 'money-tile__note', text: 'Before payment fees and royalties' })]),
+        el('div', { class: 'money-tile' }, [el('span', { class: 'money-tile__label', text: 'Pluger\u2019s 14%' }), el('b', { class: 'money-tile__value', text: formatRand(commission) }), el('span', { class: 'money-tile__note', text: 'Before payment fees and royalties' })]),
       ]),
       el('section', { class: 'stack' }, [el('h2', { class: 'section-title', text: `Payouts to send (${waiting.length})` }), ...(payoutCards.length ? payoutCards : [el('p', { class: 'lead', text: 'None.' })])]),
       el('section', { class: 'stack' }, [el('h2', { class: 'section-title', text: 'Refunds' }), ...(refundCards.length ? refundCards : [el('p', { class: 'lead', text: 'No paid orders yet.' })])]),

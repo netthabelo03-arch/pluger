@@ -1,4 +1,4 @@
-// Paystack tells Hamba about payments and transfers here.
+// Paystack tells Pluger about payments and transfers here.
 // Set this function's address as the Webhook URL in Paystack: Settings, API Keys & Webhooks.
 // Deploy with "Verify JWT" switched OFF (Paystack does not send a Supabase token).
 import { json, serviceClient, hmacHex, safeEqual } from '../_shared/util.ts';

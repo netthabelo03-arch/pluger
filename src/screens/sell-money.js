@@ -68,7 +68,7 @@ export async function renderSellOrders({ session, navigate }) {
     } else if (part.status === 'shipped') {
       body.push(el('p', { class: 'line__meta', text: `${part.courier} · ${part.tracking}. Counts as delivered on ${day(autoConfirmAt(part.shipped_at))} if the buyer doesn’t confirm sooner.` }));
     } else if (part.status === 'refunded') {
-      body.push(el('p', { class: 'line__meta', text: `Refunded by Hamba${part.refund_note ? `: ${part.refund_note}` : ''}` }));
+      body.push(el('p', { class: 'line__meta', text: `Refunded by Pluger${part.refund_note ? `: ${part.refund_note}` : ''}` }));
     }
     return el('div', { class: 'admin-shop' }, body);
   }
@@ -137,7 +137,7 @@ export async function renderSellWallet({ session, navigate }) {
     ...(blocked ? [el('p', { class: 'field__hint', text: blocked })] : []),
     payout,
     message.node,
-    el('p', { class: 'field__hint', text: 'Hamba sends payouts to your bank account, usually within 1 working day. Only accounts in the name on your ID can be paid.' }),
+    el('p', { class: 'field__hint', text: 'Pluger sends payouts to your bank account, usually within 1 working day. Only accounts in the name on your ID can be paid.' }),
     el('h2', { class: 'section-title', text: 'Bank account' }),
     ...(w.bank ? [el('p', { class: 'lead', text: `${BANKS.find((b) => b.code === w.bank.bank_code)?.name ?? ''} ${w.bank.masked} · ${w.bank.holder}` })] : []),
     bankForm,

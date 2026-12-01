@@ -17,7 +17,7 @@ export const DESIGN_KINDS = [
 ];
 
 export const DESIGN_STATUS = {
-  pending: { tag: 'Waiting for review', about: 'Hamba checks every design before members can vote, usually within a day.' },
+  pending: { tag: 'Waiting for review', about: 'Pluger checks every design before members can vote, usually within a day.' },
   open: { tag: 'Open for votes', about: `Members are voting. At ${VOTE_GOAL} votes it gets made.` },
   rejected: { tag: 'Not approved', about: 'Read the note, fix it and submit again.' },
   made: { tag: 'Made and selling', about: `You earn ${ROYALTY_RATE * 100}% of every sale.` },
@@ -168,7 +168,7 @@ export function mapsLink(lat, lng) {
 
 /** A WhatsApp message with the private link. */
 export function whatsappLink(url, name) {
-  const message = `${name ? `${name} is` : 'I am'} sharing a live run with you on Hamba. Follow here: ${url}`;
+  const message = `${name ? `${name} is` : 'I am'} sharing a live run with you on Pluger. Follow here: ${url}`;
   return `https://wa.me/?text=${encodeURIComponent(message)}`;
 }
 

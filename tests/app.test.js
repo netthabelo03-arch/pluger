@@ -67,7 +67,7 @@ test('only addresses inside the app are remembered for after log-in', () => {
   for (const bad of ['https://evil.example', '//evil.example', '#/x?y=1', 'javascript:alert(1)', null]) assert.equal(isSafeNext(bad), false);
 });
 
-test('the tab bar matches the Hamba screens; every tab works', () => {
+test('the tab bar matches the Pluger screens; every tab works', () => {
   assert.deepEqual(tabs().map((t) => t.text), ['Home', 'Search', 'Bag', 'Orders', 'Sell']);
   assert.deepEqual(tabs().filter((t) => !t.href).map((t) => t.id), []);
 });

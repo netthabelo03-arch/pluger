@@ -113,7 +113,7 @@ export async function renderProductEdit({ session, route, navigate }) {
   const youGet = el('p', { class: 'field__hint', 'aria-live': 'polite' });
   const updateYouGet = () => {
     const cents = parseRand(fields.price.input.value);
-    youGet.textContent = cents ? `You get ${formatRand(sellerShare(cents))} after Hamba's 14%.` : '';
+    youGet.textContent = cents ? `You get ${formatRand(sellerShare(cents))} after Pluger's 14%.` : '';
   };
   fields.price.input.addEventListener('input', updateYouGet);
   updateYouGet();
@@ -124,7 +124,7 @@ export async function renderProductEdit({ session, route, navigate }) {
   const checkBrands = () => {
     const brands = brandsMentioned(fields.title.input.value, fields.description.input.value);
     brandWarning.hidden = brands.length === 0;
-    brandWarning.textContent = brands.length ? `Your listing mentions ${brands.map((b) => b.toUpperCase()).join(', ')}. Hamba only allows big-brand products with proof you may sell them (an invoice or a reseller letter). The reviewer will ask for it. If it is your own design, remove the brand name.` : '';
+    brandWarning.textContent = brands.length ? `Your listing mentions ${brands.map((b) => b.toUpperCase()).join(', ')}. Pluger only allows big-brand products with proof you may sell them (an invoice or a reseller letter). The reviewer will ask for it. If it is your own design, remove the brand name.` : '';
   };
   fields.title.input.addEventListener('input', checkBrands);
   fields.description.input.addEventListener('input', checkBrands);
@@ -157,7 +157,7 @@ export async function renderProductEdit({ session, route, navigate }) {
     fields.price.node,
     fields.stock.node,
     el('label', { class: 'check check--tall', for: 'p-hidden' }, [hidden, el('span', { class: 'check__text' }, [el('span', { class: 'check__label', text: 'Hide from shoppers' }), el('span', { class: 'check__hint', text: 'Keep it in your shop without showing it, for example while you restock.' })])]),
-    el('p', { class: 'field__hint', text: editing ? 'Changing the name, description, category, photos or price sends the product back for a quick review. Stock and hiding change straight away.' : 'Hamba checks every new product before shoppers see it, usually within a day.' }),
+    el('p', { class: 'field__hint', text: editing ? 'Changing the name, description, category, photos or price sends the product back for a quick review. Stock and hiding change straight away.' : 'Pluger checks every new product before shoppers see it, usually within a day.' }),
     message.node,
     save,
   ]);

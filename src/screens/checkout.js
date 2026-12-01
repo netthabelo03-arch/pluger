@@ -67,7 +67,7 @@ export async function renderCheckout({ session }) {
     methods.length ? el('div', { class: 'role-options', role: 'group', 'aria-label': 'How to pay' }, methodButtons) : el('p', { class: 'message message--warning', text: 'Paying is not switched on yet. Please try again later.' }),
     message.node,
     pay,
-    el('p', { class: 'field__hint', text: 'You pay on PayFast’s or Paystack’s own secure page. Hamba never sees your card.' }),
+    el('p', { class: 'field__hint', text: 'You pay on PayFast’s or Paystack’s own secure page. Pluger never sees your card.' }),
   ]);
 
   form.addEventListener('submit', async (event) => {

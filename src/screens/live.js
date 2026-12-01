@@ -104,19 +104,19 @@ export async function renderLive({ session, navigate }) {
       showSent(position);
     } catch (e) {
       statusTitle.textContent = 'Could not send your location';
-      statusText.textContent = `${friendlyAuthError(e)} Hamba keeps trying.`;
+      statusText.textContent = `${friendlyAuthError(e)} Pluger keeps trying.`;
     }
   }
   if (!('geolocation' in navigator)) {
     statusTitle.textContent = 'This browser cannot share location';
-    statusText.textContent = 'Open Hamba in Chrome or Safari on your phone.';
+    statusText.textContent = 'Open Pluger in Chrome or Safari on your phone.';
   } else {
     let latest = null;
     watchId = navigator.geolocation.watchPosition(
       (p) => { latest = p.coords; send(p.coords); },
       (error) => {
         statusTitle.textContent = error.code === 1 ? 'Location is blocked' : 'Finding your location…';
-        statusText.textContent = error.code === 1 ? 'Allow location for Hamba in your browser settings, then reopen this screen. (Previews inside Claude cannot share location; use the live app.)' : 'Move to an open area if this takes long.';
+        statusText.textContent = error.code === 1 ? 'Allow location for Pluger in your browser settings, then reopen this screen. (Previews inside Claude cannot share location; use the live app.)' : 'Move to an open area if this takes long.';
       },
       { enableHighAccuracy: true, maximumAge: 5000, timeout: 30000 },
     );

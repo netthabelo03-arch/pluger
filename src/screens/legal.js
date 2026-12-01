@@ -7,7 +7,7 @@ function page(title, points) {
   return [
     brand(),
     el('h1', { class: 'title', text: title }),
-    el('p', { class: 'notice', text: 'Draft. This page will be replaced by the final version, reviewed by a lawyer, before Hamba opens to the public.' }),
+    el('p', { class: 'notice', text: 'Draft. This page will be replaced by the final version, reviewed by a lawyer, before Pluger opens to the public.' }),
     el('ul', { class: 'plain-list' }, points.map((text) => el('li', { text }))),
     linkTo('#/', 'Back to Home'),
   ];
@@ -15,9 +15,9 @@ function page(title, points) {
 
 export function renderTerms() {
   return page('Terms', [
-    'Hamba is a marketplace: independent South African sellers sell their own products to buyers.',
+    'Pluger is a marketplace: independent South African sellers sell their own products to buyers.',
     'Sellers must have their shop approved before it is shown, and may only list products they have the right to sell.',
-    'Hamba keeps a commission of 14% of each sale. Buyers pay delivery per shop.',
+    'Pluger keeps a commission of 14% of each sale. Buyers pay delivery per shop.',
     'Payments are made through PayFast or Paystack. Sellers are paid out once the buyer confirms delivery, or 14 days after shipping.',
     'Studio designers earn a royalty on sales of their winning designs.',
     'No fake, stolen or counterfeit goods. No abuse in reviews, designs, crews or messages.',
@@ -35,7 +35,7 @@ export function renderPrivacy() {
     'Live location (Run safe) is shared only while you choose to share it, only with the people you pick, and deleted when you stop.',
     'Low-data mode is stored only on your phone.',
     'We email you about your orders. You can turn these emails off in your Profile.',
-    'Hamba follows the Protection of Personal Information Act (POPIA). You can ask to see or delete your information at any time.',
+    'Pluger follows the Protection of Personal Information Act (POPIA). You can ask to see or delete your information at any time.',
     'Responsible party and Information Officer: [to be named]',
   ]);
 }

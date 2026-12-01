@@ -14,7 +14,7 @@ const BY_CODE = {
   signup_disabled: 'New sign-ups are switched off at the moment.',
   email_address_invalid: 'That email address was not accepted. Check it and try again.',
   session_not_found: 'You have been logged out. Log in again.',
-  not_configured: 'Accounts are not switched on yet. Hamba still needs to be connected to its database.',
+  not_configured: 'Accounts are not switched on yet. Pluger still needs to be connected to its database.',
   42501: 'You are not allowed to do that.',
   P0001: 'New sellers can list up to 20 products. Hide or remove one, or wait until you have 2 successful orders.',
   23505: 'You already have one of these. Refresh the page to see it.',

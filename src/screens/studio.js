@@ -133,7 +133,7 @@ export async function renderStudioNew({ session, navigate }) {
     el('div', { class: 'field' }, [preview, picker, imageError]),
     ...Object.values(fields).map((f) => f.node),
     el('div', { class: 'field' }, [el('label', { class: 'check', for: 'd-own' }, [own, el('span', { class: 'check__label', text: 'This is my own design. It does not copy another brand’s logo or artwork.' })]), ownError]),
-    el('p', { class: 'field__hint', text: `Hamba checks each design before voting opens. If it reaches ${VOTE_GOAL} votes, Hamba gets it made and you earn ${ROYALTY_RATE * 100}% of every sale.` }),
+    el('p', { class: 'field__hint', text: `Pluger checks each design before voting opens. If it reaches ${VOTE_GOAL} votes, Pluger gets it made and you earn ${ROYALTY_RATE * 100}% of every sale.` }),
     message.node,
     send,
   ]);

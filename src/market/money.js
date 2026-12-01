@@ -3,7 +3,7 @@
 /** Delivery is charged once per shop in the bag. */
 export const DELIVERY_FEE_CENTS = 8000;
 
-/** Hamba's commission on each sale (used from Sprint 2, shown to sellers now). */
+/** Pluger's commission on each sale (used from Sprint 2, shown to sellers now). */
 export const COMMISSION_RATE = 0.14;
 
 /** 89900 shown as "R899.00"; 123456 as "R1 234.56" (South African style). */

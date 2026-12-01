@@ -1,5 +1,5 @@
 // The frame around every screen: the bar at the top (logo, and Log in or the
-// menu button) and the tab bar at the bottom, as in the Hamba screens.
+// menu button) and the tab bar at the bottom, as in the Pluger screens.
 
 import { el, icon, brand, whileBusy } from './dom.js';
 import { isDemo, signOut } from './auth/api.js';
@@ -140,7 +140,7 @@ export function topBar({ profile, session, admin = null }) {
 /** A strip saying accounts are demo accounts, while Supabase is not connected. */
 export function demoStrip() {
   if (!isDemo()) return [];
-  return [el('p', { class: 'demo-strip', role: 'note', text: 'Demo mode: accounts are kept only in this browser until Hamba is connected to its database.' })];
+  return [el('p', { class: 'demo-strip', role: 'note', text: 'Demo mode: accounts are kept only in this browser until Pluger is connected to its database.' })];
 }
 
 /** The tab bar at the bottom, with the current tab marked. */

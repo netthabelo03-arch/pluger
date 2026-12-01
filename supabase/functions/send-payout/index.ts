@@ -53,7 +53,7 @@ Deno.serve(async (req) => {
   const sent = await fetch(`${PAYSTACK}/transfer`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${secret}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ source: 'balance', amount: payout.amount, recipient, reference: payout.id, reason: 'Hamba payout', currency: 'ZAR' }),
+    body: JSON.stringify({ source: 'balance', amount: payout.amount, recipient, reference: payout.id, reason: 'Pluger payout', currency: 'ZAR' }),
   }).then((r) => r.json());
   if (!sent.status) {
     await db.rpc('finish_payout', { payout: payout.id, success: false, why: sent.message ?? 'Paystack refused the transfer' });

@@ -16,7 +16,7 @@ test('a shop order splits into commission, seller earnings and delivery, to the 
   assert.equal(split.sellerEarns + split.commission, split.total, 'every cent is accounted for');
 });
 
-test('a Studio design earns its designer 5%, out of Hamba’s commission', () => {
+test('a Studio design earns its designer 5%, out of Pluger’s commission', () => {
   const split = splitShopOrder([{ price_cents: 50000, qty: 2, design_id: 'd1' }, { price_cents: 10000, qty: 1 }]);
   assert.deepEqual(split.royalties, [{ design_id: 'd1', amount: 5000 }]);
   assert.equal(split.commission, 15400);
@@ -75,5 +75,5 @@ test('the bank’s account name must match the name on the ID', () => {
 
 test('orders confirm themselves 14 days after shipping; order numbers are short', () => {
   assert.equal(autoConfirmAt('2026-12-01T10:00:00.000Z'), '2026-12-15T10:00:00.000Z');
-  assert.equal(orderNumber('7f3k2q9a-1234'), 'HB-7F3K2Q');
+  assert.equal(orderNumber('7f3k2q9a-1234'), 'PL-7F3K2Q');
 });

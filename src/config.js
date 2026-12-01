@@ -1,9 +1,9 @@
-// Where Hamba's accounts and data live (Supabase, free plan to start).
+// Where Pluger's accounts and data live (Supabase, free plan to start).
 // The publishable key is meant to be public: it only reaches what the
 // database's row-level security rules allow. Never put a secret key here.
 //
 // Fill these in from Supabase: Project Settings, API Keys (and the Project URL).
-// While they are empty, Hamba runs in demo mode: accounts are kept only in
+// While they are empty, Pluger runs in demo mode: accounts are kept only in
 // this browser, so every screen can be tried before the database exists.
 
 export const SUPABASE_URL = 'https://vwwelmakmloiylfevnlv.supabase.co';

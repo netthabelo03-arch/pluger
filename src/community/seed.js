@@ -1,4 +1,4 @@
-// Sample Studio designs, crews and routes for demo mode, as in the Hamba
+// Sample Studio designs, crews and routes for demo mode, as in the Pluger
 // screens. Marked as sample data on screen.
 
 function svg(body, ground = '#2a2a2a') {

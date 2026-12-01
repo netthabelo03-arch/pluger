@@ -1,10 +1,10 @@
 # Sprint 0 test cases: app shell and accounts
 
-Run on a phone (Android and iPhone, at 360 px wide) in demo mode first, then again after Hamba is connected to Supabase (README, step 2). Record failures in `docs/defect-log.md`.
+Run on a phone (Android and iPhone, at 360 px wide) in demo mode first, then again after Pluger is connected to Supabase (README, step 2). Record failures in `docs/defect-log.md`.
 
 | ID | Test Scenario | Test Case Description | Test Steps | Expected Result | Actual Result |
 |----|---------------|-----------------------|------------|-----------------|---------------|
-| S0-01 | Home, signed out | Home matches the Hamba design | Open the app | Black screen, pink Hamba logo, Log in button, "Local brands. Your streets.", search box, Studio and Run safe cards marked Soon, "New in" with "The first shops open soon" and Create a free account. Tab bar: Home, Search, Bag, Orders, Sell. | |
+| S0-01 | Home, signed out | Home matches the Pluger design | Open the app | Black screen, pink Pluger logo, Log in button, "Local brands. Your streets.", search box, Studio and Run safe cards marked Soon, "New in" with "The first shops open soon" and Create a free account. Tab bar: Home, Search, Bag, Orders, Sell. | |
 | S0-02 | Tabs | Unbuilt tabs are greyed out | Tap Search, Bag, Orders and Sell | Nothing happens; each is greyed out. Home stays pink. | |
 | S0-03 | Sign up | Terms must be agreed | Create a free account; enter a new email and a strong password; leave the terms box unticked; tap Create account | "Agree to the terms and privacy policy to continue." No account is created. | |
 | S0-04 | Sign up | Weak password refused | Enter a password with no symbol, such as Passw0rd | The checklist shows "A symbol" still needed; the account is not created. | |

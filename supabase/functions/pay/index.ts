@@ -36,7 +36,7 @@ Deno.serve(async (req) => {
       ['email_address', order.buyer_email || user.email || ''],
       ['m_payment_id', order.id],
       ['amount', rands(order.total_cents)],
-      ['item_name', `Hamba order ${order.id.slice(0, 6).toUpperCase()}`],
+      ['item_name', `Pluger order ${order.id.slice(0, 6).toUpperCase()}`],
     ];
     fields.push(['signature', await signature(fields, Deno.env.get('PAYFAST_PASSPHRASE'))]);
     return json({ post: { url: processUrl(), fields: Object.fromEntries(fields) } });

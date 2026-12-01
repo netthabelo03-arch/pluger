@@ -4,7 +4,7 @@ Run on a phone in demo mode first, then again after running `supabase/003_trust.
 
 | ID | Test Scenario | Test Case Description | Test Steps | Expected Result | Actual Result |
 |----|---------------|-----------------------|------------|-----------------|---------------|
-| S2-01 | Seller application | All 3 photos required | Sell; fill the shop details; tap Apply to sell without photos | An error under each: ID photo, selfie holding the ID, products with the "Hamba" note. No shop is opened. | |
+| S2-01 | Seller application | All 3 photos required | Sell; fill the shop details; tap Apply to sell without photos | An error under each: ID photo, selfie holding the ID, products with the "Pluger" note. No shop is opened. | |
 | S2-02 | Seller application | Only photos accepted | Choose a PDF as the ID photo | "… is not a photo. Use JPG, PNG or WebP." | |
 | S2-03 | Seller application | Application sent | Add all 3 photos (a preview shows for each); Apply to sell | Shop shows "Waiting for approval", with the New seller limits box. | |
 | S2-04 | Seller application | Photos missing after a failed upload | Open a shop whose photos did not arrive | Sell shows "Photos needed" with the 3 pickers and Send photos. | |

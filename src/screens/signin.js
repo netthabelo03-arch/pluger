@@ -22,7 +22,7 @@ export function renderSignIn() {
     message.node,
     el('div', { class: 'push-down stack' }, [
       submit,
-      el('p', { class: 'link-row' }, ['New to Hamba? ', linkTo('#/signup', 'Create an account')]),
+      el('p', { class: 'link-row' }, ['New to Pluger? ', linkTo('#/signup', 'Create an account')]),
     ]),
   ]);
 
@@ -49,7 +49,7 @@ export function renderSignIn() {
     ...demoStrip(),
     el('div', { class: 'stack' }, [
       el('h1', { class: 'title', text: sentHere ? 'Log in to carry on' : 'Welcome back' }),
-      el('p', { class: 'lead', text: sentHere ? 'You only need to log in once on this phone.' : 'Log in to your Hamba account.' }),
+      el('p', { class: 'lead', text: sentHere ? 'You only need to log in once on this phone.' : 'Log in to your Pluger account.' }),
     ]),
     form,
   ];

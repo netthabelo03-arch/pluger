@@ -3,7 +3,7 @@
 import type { SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
 import { sendEmail, rands, APP_URL } from '../_shared/util.ts';
 
-const number = (id: string) => `HB-${id.replace(/-/g, '').slice(0, 6).toUpperCase()}`;
+const number = (id: string) => `PL-${id.replace(/-/g, '').slice(0, 6).toUpperCase()}`;
 
 async function ownerEmail(db: SupabaseClient, shopId: string): Promise<{ email: string; name: string }> {
   const { data: shop } = await db.from('shops').select('owner_id, name').eq('id', shopId).single();
@@ -14,7 +14,7 @@ async function ownerEmail(db: SupabaseClient, shopId: string): Promise<{ email: 
 export async function notifyOrderPaid(db: SupabaseClient, orderId: string): Promise<void> {
   const { data: order } = await db.from('orders').select('id, buyer_email, total_cents, delivery').eq('id', orderId).single();
   if (!order) return;
-  await sendEmail(order.buyer_email, `Hamba order ${number(order.id)} is paid`,
+  await sendEmail(order.buyer_email, `Pluger order ${number(order.id)} is paid`,
     `Thank you! We received R${rands(order.total_cents)}.\n\nEach shop sends its part with a tracked courier; you will get an email when it is on its way.\n\nFollow your order: ${APP_URL}#/orders/${order.id}`);
   const { data: parts } = await db.from('shop_orders').select('id, shop_id, items_cents, seller_earns_cents').eq('order_id', orderId);
   for (const part of parts ?? []) {
@@ -36,11 +36,11 @@ export async function notifyDelivered(db: SupabaseClient, shopOrderId: string): 
   const { data: part } = await db.from('shop_orders').select('order_id, shop_id, seller_earns_cents').eq('id', shopOrderId).single();
   const owner = await ownerEmail(db, part.shop_id);
   await sendEmail(owner.email, `Order ${number(part.order_id)} was delivered`,
-    `The buyer confirmed delivery. R${rands(part.seller_earns_cents)} is now in your Hamba wallet.\n\n${APP_URL}#/sell/wallet`);
+    `The buyer confirmed delivery. R${rands(part.seller_earns_cents)} is now in your Pluger wallet.\n\n${APP_URL}#/sell/wallet`);
 }
 
 export async function notifyPayout(db: SupabaseClient, payoutId: string): Promise<void> {
   const { data: payout } = await db.from('payouts').select('shop_id, amount').eq('id', payoutId).single();
   const owner = await ownerEmail(db, payout.shop_id);
-  await sendEmail(owner.email, `Hamba paid you R${rands(payout.amount)}`, `Your payout of R${rands(payout.amount)} is on its way to your bank account. It usually shows within 1 working day.`);
+  await sendEmail(owner.email, `Pluger paid you R${rands(payout.amount)}`, `Your payout of R${rands(payout.amount)} is on its way to your bank account. It usually shows within 1 working day.`);
 }

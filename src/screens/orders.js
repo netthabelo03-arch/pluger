@@ -77,7 +77,7 @@ export async function renderOrder({ session, route, navigate }) {
       got.addEventListener('click', () => whileBusy(got, 'Saving…', async () => {
         try { await confirmDelivery(part.id); navigate(`#/orders/${order.id}`); } catch (error) { message.show(friendlyAuthError(error)); }
       }));
-      actions.push(got, el('p', { class: 'field__hint', text: `If you don’t tap this, the order counts as delivered on ${day(autoConfirmAt(part.shipped_at))}. Something wrong? Contact Hamba before then.` }));
+      actions.push(got, el('p', { class: 'field__hint', text: `If you don’t tap this, the order counts as delivered on ${day(autoConfirmAt(part.shipped_at))}. Something wrong? Contact Pluger before then.` }));
     }
     return el('section', { class: 'bag-shop' }, [
       el('h2', { class: 'bag-shop__name' }, [part.shop?.name ?? 'Shop', el('span', { class: 'bag-shop__city', text: part.shop?.city ? ` · ${part.shop.city}` : '' })]),

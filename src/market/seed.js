@@ -1,6 +1,6 @@
 // Sample shops and products for demo mode, so browsing, the bag and checkout
 // can be tried before real sellers join. Pictures are simple drawings in the
-// style of the Hamba screens. Clearly marked as sample data on screen.
+// style of the Pluger screens. Clearly marked as sample data on screen.
 
 function svg(body) {
   return `data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><rect width="200" height="200" fill="#d4d4d1"/><rect y="120" width="200" height="80" fill="#c2c2be"/>${body}</svg>`)}`;

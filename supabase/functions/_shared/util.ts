@@ -1,8 +1,8 @@
-// Shared helpers for Hamba's Edge Functions.
+// Shared helpers for Pluger's Edge Functions.
 // Secrets come from Supabase: Edge Functions, Secrets (never from the app).
 import { createClient, type SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
 
-export const APP_URL = Deno.env.get('APP_URL') ?? 'https://netthabelo03-arch.github.io/hamba/';
+export const APP_URL = Deno.env.get('APP_URL') ?? 'https://netthabelo03-arch.github.io/pluger/';
 
 export const cors = {
   'Access-Control-Allow-Origin': '*',
@@ -40,7 +40,7 @@ export function rands(cents: number): string {
 /** Send an email through Resend (or skip quietly if no key is set yet). */
 export async function sendEmail(to: string, subject: string, text: string): Promise<void> {
   const key = Deno.env.get('RESEND_API_KEY');
-  const from = Deno.env.get('FROM_EMAIL') ?? 'Hamba <orders@hamba.co.za>';
+  const from = Deno.env.get('FROM_EMAIL') ?? 'Pluger <orders@hamba.co.za>';
   if (!key || !to) return;
   await fetch('https://api.resend.com/emails', {
     method: 'POST',

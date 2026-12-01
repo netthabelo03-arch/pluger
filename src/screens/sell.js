@@ -15,13 +15,13 @@ import { el, messageBox, whileBusy } from '../dom.js';
 const STATUS_TEXT = {
   pending: { tag: 'Waiting for approval', text: 'We check your ID and photos and call you on your shop number, usually within 2 working days. You can add products now; they go live once your shop and each product are approved.' },
   approved: { tag: 'Live', text: 'Shoppers can see your shop. Each new product is checked before it shows.' },
-  suspended: { tag: 'Suspended', text: 'Your shop is hidden from shoppers. Contact Hamba support to find out why and what to fix.' },
+  suspended: { tag: 'Suspended', text: 'Your shop is hidden from shoppers. Contact Pluger support to find out why and what to fix.' },
 };
 
 const PHOTO_FIELDS = [
   { key: 'idPhoto', label: 'Photo of your ID', hint: 'Green ID book, smart ID card or passport. All 4 corners in the photo, nothing covered.' },
   { key: 'selfie', label: 'Selfie holding your ID', hint: 'Hold the ID next to your face, in good light.' },
-  { key: 'stockPhoto', label: 'Photo of your products', hint: 'Your real products next to a piece of paper with "Hamba" and today’s date written on it.' },
+  { key: 'stockPhoto', label: 'Photo of your products', hint: 'Your real products next to a piece of paper with "Pluger" and today’s date written on it.' },
 ];
 
 /** A photo picker with a preview, for the application. */
@@ -49,7 +49,7 @@ function photoSection() {
   const pickers = PHOTO_FIELDS.map(photoPicker);
   const node = el('div', { class: 'stack' }, [
     el('h2', { class: 'section-title', text: 'Prove it’s you' }),
-    el('p', { class: 'field__hint', text: 'Only Hamba admins can see these photos. We delete them as soon as your shop is approved or declined.' }),
+    el('p', { class: 'field__hint', text: 'Only Pluger admins can see these photos. We delete them as soon as your shop is approved or declined.' }),
     ...pickers.map((p) => p.node),
   ]);
   return {
@@ -68,7 +68,7 @@ function shopForm({ shop, profile, session, onSaved, withPhotos }) {
     name: input({ id: 's-name', label: 'Shop name', value: shop?.name ?? '' }),
     about: textArea({ id: 's-about', label: 'What you sell', value: shop?.about ?? '', rows: 3 }),
     city: input({ id: 's-city', label: 'Town or city you send from', autocomplete: 'address-level2', value: shop?.city ?? '' }),
-    phone: input({ id: 's-phone', label: 'Shop cell number', type: 'tel', autocomplete: 'tel', value: showPhone(shop?.phone ?? profile?.phone ?? ''), hint: 'Hamba calls this number before approving your shop. Buyers do not see it.' }),
+    phone: input({ id: 's-phone', label: 'Shop cell number', type: 'tel', autocomplete: 'tel', value: showPhone(shop?.phone ?? profile?.phone ?? ''), hint: 'Pluger calls this number before approving your shop. Buyers do not see it.' }),
   };
   const photos = withPhotos ? photoSection() : null;
   const message = messageBox();
@@ -127,11 +127,11 @@ export async function renderSell({ session, navigate }) {
   if (!shop) {
     return [
       bar,
-      el('h1', { class: 'title', text: 'Sell on Hamba' }),
+      el('h1', { class: 'title', text: 'Sell on Pluger' }),
       el('ul', { class: 'plain-list' }, [
-        el('li', { text: 'Free to open a shop. Hamba keeps 14% of each sale; you keep the rest.' }),
+        el('li', { text: 'Free to open a shop. Pluger keeps 14% of each sale; you keep the rest.' }),
         el('li', { text: 'Buyers pay R80 delivery per shop, which goes to you to send the parcel.' }),
-        el('li', { text: 'Every shop and every product is checked before it goes live, to keep fakes off Hamba. We will call you.' }),
+        el('li', { text: 'Every shop and every product is checked before it goes live, to keep fakes off Pluger. We will call you.' }),
       ]),
       shopForm({ shop: null, profile, session, withPhotos: true, onSaved: () => navigate('#/sell') }),
       tabBar('sell'),
@@ -143,7 +143,7 @@ export async function renderSell({ session, navigate }) {
   const room = canAddProduct(products);
 
   if (shop.status === 'pending' && !checks) {
-    return [bar, el('h1', { class: 'title', text: shop.name }), el('p', { class: 'status status--pending', text: 'Photos needed' }), el('p', { class: 'lead', text: 'Send these 3 photos so Hamba can check your shop.' }), sendChecksForm({ shop, session, navigate }), tabBar('sell')];
+    return [bar, el('h1', { class: 'title', text: shop.name }), el('p', { class: 'status status--pending', text: 'Photos needed' }), el('p', { class: 'lead', text: 'Send these 3 photos so Pluger can check your shop.' }), sendChecksForm({ shop, session, navigate }), tabBar('sell')];
   }
 
   function sellerRow(product) {
@@ -206,7 +206,7 @@ export async function renderSell({ session, navigate }) {
     limits,
     el('h2', { class: 'section-title', text: `Your products (${products.length})` }),
     list,
-    el('p', { class: 'field__hint', text: `Hamba keeps ${Math.round(COMMISSION_RATE * 100)}% of the price. "You get" is what is paid to you after a sale is delivered.` }),
+    el('p', { class: 'field__hint', text: `Pluger keeps ${Math.round(COMMISSION_RATE * 100)}% of the price. "You get" is what is paid to you after a sale is delivered.` }),
     tabBar('sell'),
   ];
 }

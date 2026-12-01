@@ -1,4 +1,4 @@
-// Demo accounts, kept only in this browser. Used while Hamba is not yet
+// Demo accounts, kept only in this browser. Used while Pluger is not yet
 // connected to Supabase, so every account screen can be tried and tested.
 // Nothing leaves the device. Passwords are stored as SHA-256 fingerprints,
 // never as typed, but this is still a demo: real accounts live in Supabase.

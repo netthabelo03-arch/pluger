@@ -81,7 +81,7 @@ export function checkApplicationPhotos({ idPhoto, selfie, stockPhoto }) {
   for (const [key, file, missing] of [
     ['idPhoto', idPhoto, 'Add a photo of your green ID book, ID card or passport.'],
     ['selfie', selfie, 'Add a selfie of you holding your ID next to your face.'],
-    ['stockPhoto', stockPhoto, 'Add a photo of your products next to a note saying "Hamba" and today\u2019s date.'],
+    ['stockPhoto', stockPhoto, 'Add a photo of your products next to a note saying "Pluger" and today\u2019s date.'],
   ]) {
     const problem = file ? checkPhotoFile(file) : missing;
     if (problem) errors[key] = problem;
