@@ -43,26 +43,26 @@ export function initial(profile, session) {
   return displayName(profile, session).charAt(0).toUpperCase() || '?';
 }
 
-const MENU_ICON = '<path d="M4 7h16M4 12h16M4 17h16"></path>';
-
 /**
  * The links in the account menu, above Log out. Admins also get Admin.
  * @returns {{ href: string, text: string }[]}
  */
 export function menuLinks(profile, admin) {
-  const links = [
-    { href: '#/profile', text: 'Profile' },
-    { href: '#/sell', text: profile?.role === 'seller' ? 'My shop' : 'Sell on Hamba' },
+  const links = [{ href: '#/profile', text: 'Profile' }];
+  // "My shop" only for people who chose "Shop and sell" in their profile.
+  if (profile?.role === 'seller') links.push({ href: '#/sell', text: 'My shop' });
+  links.push(
     { href: '#/studio', text: 'Studio' },
     { href: '#/run', text: 'Run safe' },
-  ];
+  );
   if (admin === true) links.push({ href: '#/admin', text: 'Admin' });
   return links;
 }
 
 /**
- * The top bar. Signed out: Log in. Signed in: a menu button (as in Pulsespot)
- * that opens a small menu with the person's pages and Log out.
+ * The top bar. Signed out: Log in. Signed in: the round button with the
+ * person's initial, which opens a small menu (as in Pulsespot) with their
+ * pages and Log out.
  */
 export function topBar({ profile, session, admin = null }) {
   if (!session) {
@@ -71,11 +71,12 @@ export function topBar({ profile, session, admin = null }) {
   const name = displayName(profile, session);
   const button = el('button', {
     type: 'button',
-    class: 'menu-button',
+    class: 'avatar',
     'aria-haspopup': 'menu',
     'aria-expanded': 'false',
     'aria-label': `Menu for ${name}`,
-  }, [icon(MENU_ICON, 24)]);
+    text: initial(profile, session),
+  });
 
   const head = el('div', { class: 'user-menu__head' }, [
     el('b', { text: profile?.full_name?.trim() || name }),

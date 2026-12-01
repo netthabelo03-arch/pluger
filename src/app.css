@@ -387,3 +387,55 @@ a.feature-card:hover { color: var(--color-text); border-color: var(--color-accen
 .user-menu__item[aria-current="page"] { color: var(--color-accent); }
 .user-menu__item--danger, .user-menu__item--danger:hover { color: var(--color-danger); }
 .user-menu__error { padding: 8px 12px; font-size: 13px; color: var(--color-danger); }
+button.avatar { border: 0; cursor: pointer; font-family: var(--font-heading); }
+.avatar[aria-expanded="true"] { background: var(--color-accent-hover); box-shadow: 0 0 0 3px rgb(255 46 136 / 0.35); }
+
+/* ---------- Phone and laptop ---------- */
+/* Product grids fill the width: 2 on a phone, more on wider screens. */
+.grid { grid-template-columns: repeat(auto-fill, minmax(min(150px, calc(50% - 6px)), 1fr)); }
+
+@media (min-width: 760px) {
+  .app { max-width: 760px; padding: 28px 32px 120px; gap: 22px; }
+  .grid { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 24px 16px; }
+  .feature-cards { gap: 16px; }
+  .chips { margin: 0; padding: 0; flex-wrap: wrap; overflow: visible; }
+  .gallery { margin: 0; border-radius: var(--radius-card); overflow-x: auto; }
+  .photo--large { border-radius: var(--radius-card); }
+  /* Forms read best in a calm column, even on a big screen. */
+  .form, .settings, .plain-list, .notice, .share-card, .live-status, .sos, .sos-on, .buddy-where, .limits, .summary, .empty, .review-box { max-width: 600px; }
+  body.guest-screen .app { max-width: 520px; }
+  /* The tab bar floats as a centred bar instead of filling the bottom edge. */
+  .tabbar { left: 50%; right: auto; bottom: 16px; width: 520px; transform: translateX(-50%); border: 1px solid var(--color-line-strong); border-radius: 22px; padding: 8px 12px 10px; box-shadow: 0 12px 32px rgb(0 0 0 / 0.5); }
+  .search { max-width: 600px; }
+}
+
+@media (min-width: 1100px) {
+  .app { max-width: 1160px; padding: 32px 48px 120px; }
+  .hero { font-size: 56px; max-width: 14ch; }
+  .feature-cards { max-width: 760px; }
+  .grid { grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); }
+  /* Lists of cards sit two side by side. */
+  .studio-list, .crew-list, .route-list, .admin-list, .bag-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+  .stack:has(> .design), .stack:has(> .crew), .stack:has(> .route), .stack:has(> .line) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+  .stack:has(> .design) > .empty, .stack:has(> .crew) > p, .stack:has(> .route) > p { grid-column: 1 / -1; }
+
+  /* Product page: photos on the left, details on the right. */
+  body[data-screen="product"] .app { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); column-gap: 48px; row-gap: 18px; align-content: start; }
+  body[data-screen="product"] .app > * { grid-column: 2; }
+  body[data-screen="product"] .app > .topbar { grid-column: 1 / -1; }
+  body[data-screen="product"] .app > .gallery { grid-column: 1; grid-row: 2 / span 8; align-self: start; position: sticky; top: 24px; }
+  body[data-screen="product"] .app > .empty { grid-column: 1 / -1; }
+
+  /* Bag: items on the left, total and Checkout on the right. */
+  body[data-screen="bag"] .stack--wide:has(> .bag-total) { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(280px, 1fr); gap: 20px 40px; align-items: start; }
+  body[data-screen="bag"] .stack--wide > :not(.bag-total) { grid-column: 1; }
+  body[data-screen="bag"] .stack--wide > .bag-total { grid-column: 2; grid-row: 1 / span 50; position: sticky; top: 24px; }
+
+  /* Admin cards two across. */
+  body[data-screen^="admin"] .stack--wide > section.stack:has(> .admin-shop) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+  body[data-screen^="admin"] .stack--wide > section.stack > h2, body[data-screen^="admin"] .stack--wide > section.stack > p.lead { grid-column: 1 / -1; }
+  body[data-screen="admin-products"] .stack--wide:has(> .admin-shop), body[data-screen="admin-designs"] .stack--wide:has(> .admin-shop) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+  body[data-screen="admin-products"] .stack--wide > :not(.admin-shop), body[data-screen="admin-designs"] .stack--wide > :not(.admin-shop) { grid-column: 1 / -1; }
+}
+
+@media (min-width: 760px) { .filters select.input--small, .filters > .input--small:only-child { flex: 0 1 280px; } }

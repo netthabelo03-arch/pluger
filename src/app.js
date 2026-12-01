@@ -83,6 +83,7 @@ async function show() {
     }
     return;
   }
+  document.body.dataset.screen = route.screen;
   document.body.classList.toggle('guest-screen', GUEST_SCREENS.includes(route.screen) || ['live', 'run-live'].includes(route.screen));
 
   // A slow screen may finish after the person has moved on: only draw the newest.

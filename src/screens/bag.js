@@ -62,14 +62,14 @@ export async function renderBag({ session }) {
       el('div', { class: 'sum-row sum-row--small' }, [el('span', { text: 'Delivery from this shop' }), el('span', { text: formatRand(group.delivery) })]),
     ]));
 
-    const summary = bag.groups.length ? [
+    const summary = bag.groups.length ? [el('div', { class: 'bag-total stack' }, [
       el('div', { class: 'summary' }, [
         el('div', { class: 'sum-row' }, [el('span', { text: `Items (${bag.count})` }), el('span', { text: formatRand(bag.subtotal) })]),
         el('div', { class: 'sum-row' }, [el('span', { text: `Delivery (${bag.groups.length} shop${bag.groups.length === 1 ? '' : 's'})` }), el('span', { text: formatRand(bag.delivery) })]),
         el('div', { class: 'sum-row sum-row--total' }, [el('span', { text: 'Total' }), el('span', { text: formatRand(bag.total) })]),
       ]),
       el('a', { href: '#/checkout', class: 'button button--primary', text: 'Checkout' }),
-    ] : [];
+    ])] : [];
 
     body.replaceChildren(...notes, ...groups, ...summary);
   }
