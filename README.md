@@ -4,7 +4,16 @@ Shop South African brands and makers, vote on new designs in Studio, and run saf
 
 Phone-first web app: plain HTML, CSS and JavaScript (no build step), Supabase for accounts and data (free plan to start), GitHub Pages for hosting. Built sprint by sprint, like Street Property.
 
-## Sprint 3 (this version): payments, wallets and payouts
+## Sprint 5 (this version): ready for the pilot
+
+- **Legal pages:** Terms, Seller terms, Returns and refunds, and Privacy, written for South African law (Consumer Protection Act, ECTA's 7-day cooling-off, POPIA). Fill in the company details in `src/legal/content.js` and have a lawyer check them; the pages say "Draft" until `reviewed: true`. Signing up, applying to sell and paying all point to them, and every agreement is saved with its version.
+- **Report a problem:** buyers report a problem on each shop's part of an order: not arrived (after 5 days), damaged, wrong, missing, not as shown (up to 14 days after delivery) or changed my mind (7 days). The seller's money for that order is held, the seller answers in Orders to send, and an admin refunds or closes it (Admin, Money, "Problems to decide"). Orders with an open problem are not confirmed by themselves.
+- **Your information (POPIA):** Profile has "Download my information" (one file with everything Pluger keeps) and "Delete my account" (removes personal details, keeps order records for 5 years without them, closes the sign-in). Blocked while orders, problems or wallet money are open.
+- **Admin, Launch:** a live checklist for the pilot: company details, lawyer check, every table locked, bank key, daily jobs, real payments on, test payments off, 3 pilot shops, no overdue problems.
+- **Security and load:** a Content Security Policy (only Pluger, Supabase, the Supabase library, Google Fonts, PayFast and the map may load; written by `npm run stamp`), rate limits (designs, crews, routes, reports, unpaid orders), sales totals no longer callable by visitors, indexes on every foreign key, and the daily jobs scheduled with pg_cron.
+- Database: `supabase/006_launch.sql`. Test cases: `docs/sprint-5-test-cases.md`. Automated checks: `npm test` (90 tests).
+
+## Sprint 3: payments, wallets and payouts
 
 - **Paying:** checkout ends with "How do you want to pay?": PayFast or Paystack (each switched on in `app_settings`), or **Test payment** while testing (no real money). Prices, stock and limits are checked on the server; stock is held while the buyer pays and released after 30 minutes if they don't.
 - **Orders tab:** every order with its number (PL-…), each shop's part, tracking numbers, and **I got it** to confirm delivery (or it counts as delivered 14 days after shipping).
@@ -20,7 +29,7 @@ Phone-first web app: plain HTML, CSS and JavaScript (no build step), Supabase fo
 2. **Secrets** (Edge Functions, Secrets): `PAYSTACK_SECRET_KEY`; `PAYFAST_MERCHANT_ID`, `PAYFAST_MERCHANT_KEY`, `PAYFAST_PASSPHRASE`, `PAYFAST_SANDBOX` (`true` until launch); `RESEND_API_KEY`, `FROM_EMAIL`; `APP_URL`.
 3. **Paystack:** set the webhook URL to `https://<project>.supabase.co/functions/v1/paystack-webhook`, and turn off "Confirm transfers before sending" if payouts should go automatically.
 4. **Switch on:** `update public.app_settings set payfast_on = true, paystack_on = true;` and, before launch, `update public.app_settings set test_payments = false;`
-5. **Daily jobs:** turn on pg_cron and schedule the 3 jobs at the end of `005_payments.sql`.
+5. **Daily jobs:** already scheduled by `006_launch.sql` once pg_cron is on (Database, Extensions).
 
 ## Sprint 4: Studio and Run safe
 
@@ -72,7 +81,7 @@ Phone-first web app: plain HTML, CSS and JavaScript (no build step), Supabase fo
 1. **Put the code on GitHub.** Create an empty public repository called `pluger`, upload these files, then in Settings, Pages choose "Deploy from a branch", `main`, `/ (root)`. The app goes live at `https://<your-user>.github.io/pluger/`.
 2. **Connect Supabase (free plan).**
    - Create a project at supabase.com (region: closest to South Africa).
-   - SQL Editor: paste `supabase/001_profiles.sql`, Run. Then the same for `supabase/002_shops_products.sql`, `supabase/003_trust.sql`, `supabase/004_community.sql` and `supabase/005_payments.sql`, in that order (they also make the photo storage buckets).
+   - SQL Editor: paste `supabase/001_profiles.sql`, Run. Then the same for `supabase/002_shops_products.sql`, `supabase/003_trust.sql`, `supabase/004_community.sql`, `supabase/005_payments.sql` and `supabase/006_launch.sql`, in that order (they also make the photo storage buckets).
    - Authentication, URL Configuration: set the Site URL to the live address from step 1 and add it under Redirect URLs.
    - Project Settings, API Keys: copy the Project URL and the **publishable** key into `src/config.js`. Never the secret key.
    - Run `npm run stamp`, then upload the changed files.
@@ -83,5 +92,5 @@ Before every upload: `npm test`, then `npm run stamp` if any file in `src/` chan
 
 ## Coming next
 
-- **Sprint 5:** pilot with real sellers and real money; legal documents; security and load checks.
+- **Pilot:** fill in the company details, lawyer check, PayFast or Paystack keys and Resend email, invite 3 to 5 trusted sellers, then follow Admin, Launch until everything is ticked.
 - **Later:** SOS by SMS to saved emergency contacts; digital gear passport and effort credits.

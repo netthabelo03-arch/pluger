@@ -13,14 +13,14 @@ import { renderSignIn } from './screens/signin.js';
 import { renderForgot } from './screens/forgot.js';
 import { renderNewPassword } from './screens/newpassword.js';
 import { renderProfile } from './screens/profile.js';
-import { renderTerms, renderPrivacy } from './screens/legal.js';
+import { renderTerms, renderSellerTerms, renderReturns, renderPrivacy } from './screens/legal.js';
 import { renderSearch } from './screens/search.js';
 import { renderProduct } from './screens/product.js';
 import { renderBag } from './screens/bag.js';
 import { renderCheckout } from './screens/checkout.js';
 import { renderSell, renderSellShop } from './screens/sell.js';
 import { renderProductEdit } from './screens/product-edit.js';
-import { renderAdmin, renderAdminProducts, renderAdminDesigns, renderAdminReports, renderAdminMoney } from './screens/admin.js';
+import { renderAdmin, renderAdminProducts, renderAdminDesigns, renderAdminReports, renderAdminMoney, renderAdminLaunch } from './screens/admin.js';
 import { renderOrders, renderOrder } from './screens/orders.js';
 import { renderSellOrders, renderSellWallet } from './screens/sell-money.js';
 import { renderStudio, renderStudioNew } from './screens/studio.js';
@@ -36,6 +36,8 @@ const SCREENS = {
   'new-password': renderNewPassword,
   profile: renderProfile,
   terms: renderTerms,
+  'seller-terms': renderSellerTerms,
+  returns: renderReturns,
   privacy: renderPrivacy,
   search: renderSearch,
   product: renderProduct,
@@ -50,6 +52,7 @@ const SCREENS = {
   'admin-designs': renderAdminDesigns,
   'admin-reports': renderAdminReports,
   'admin-money': renderAdminMoney,
+  'admin-launch': renderAdminLaunch,
   orders: renderOrders,
   order: renderOrder,
   'sell-orders': renderSellOrders,

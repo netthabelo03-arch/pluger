@@ -7,9 +7,10 @@ import { splitShopOrder, isEstablished, withinSalesLimit, maskAccount } from './
 import { DELIVERY_FEE_CENTS } from './money.js';
 import { isLive } from './catalog.js';
 import { SAMPLE_SHOPS, SAMPLE_PRODUCTS } from './seed.js';
+import { problemOptions, checkProblem, openProblem } from './problems.js';
 
-const ORDER_COLUMNS = 'id, buyer_id, buyer_email, status, method, total_cents, delivery, provider_ref, created_at, paid_at, parts:shop_orders(id, shop_id, status, items_cents, delivery_cents, commission_cents, seller_earns_cents, courier, tracking, shipped_at, delivered_at, refunded_at, refund_note, shop:shops(name, city), lines:order_lines(id, product_id, title, photo, price_cents, qty))';
-const PART_COLUMNS = 'id, order_id, shop_id, status, items_cents, delivery_cents, commission_cents, seller_earns_cents, courier, tracking, shipped_at, delivered_at, refunded_at, refund_note, lines:order_lines(id, product_id, title, photo, price_cents, qty), order:orders(id, created_at, delivery, buyer_email, status)';
+const ORDER_COLUMNS = 'id, buyer_id, buyer_email, status, method, total_cents, delivery, provider_ref, created_at, paid_at, parts:shop_orders(id, shop_id, status, items_cents, delivery_cents, commission_cents, seller_earns_cents, courier, tracking, shipped_at, delivered_at, refunded_at, refund_note, shop:shops(name, city), lines:order_lines(id, product_id, title, photo, price_cents, qty), problems:order_problems(id, reason, details, status, seller_reply, decision_note, created_at, closed_at))';
+const PART_COLUMNS = 'id, order_id, shop_id, status, items_cents, delivery_cents, commission_cents, seller_earns_cents, courier, tracking, shipped_at, delivered_at, refunded_at, refund_note, lines:order_lines(id, product_id, title, photo, price_cents, qty), order:orders(id, created_at, delivery, buyer_email, status), problems:order_problems(id, reason, details, status, seller_reply, decision_note, created_at, closed_at)';
 
 function fail(error) {
   if (error) throw error;
@@ -135,6 +136,41 @@ const supabaseOrders = {
     const { error } = await client.rpc('admin_set_id_name', { shop: shopId, name_on_id: name });
     fail(error);
   },
+  async reportProblem(partId, reason, details) {
+    const client = await getClient();
+    const { error } = await client.rpc('report_problem', { shop_order: partId, why: reason, details });
+    fail(error);
+    client.functions.invoke('notify', { body: { event: 'problem', shop_order_id: partId } }).catch(() => {});
+  },
+  async withdrawProblem(problemId) {
+    const client = await getClient();
+    const { error } = await client.rpc('withdraw_problem', { problem: problemId });
+    fail(error);
+  },
+  async replyProblem(problemId, reply) {
+    const client = await getClient();
+    const { error } = await client.rpc('reply_problem', { problem: problemId, reply });
+    fail(error);
+  },
+  async adminProblems() {
+    const client = await getClient();
+    const { data, error } = await client.from('order_problems')
+      .select('id, reason, details, status, seller_reply, decision_note, created_at, closed_at, part:shop_orders(id, status, items_cents, delivery_cents, courier, tracking, shipped_at, delivered_at, order_id, shop:shops(name, phone), order:orders(buyer_email, delivery, created_at))')
+      .order('created_at', { ascending: false }).limit(100);
+    fail(error);
+    return data;
+  },
+  async decideProblem(problemId, outcome, note) {
+    const client = await getClient();
+    const { error } = await client.rpc('decide_problem', { problem: problemId, outcome, note });
+    fail(error);
+  },
+  async launchStatus() {
+    const client = await getClient();
+    const { data, error } = await client.rpc('launch_status');
+    fail(error);
+    return data;
+  },
 };
 
 /** Wallet numbers from raw rows (shared by Supabase and demo). */
@@ -259,7 +295,7 @@ export function createDemoOrders(store = pickStore(), isAdminUser = () => false)
       const { part } = findPart(d, partId);
       if (!part || part.status !== 'shipped') throw { code: '22023', message: 'This order is not on its way.' };
       Object.assign(part, { status: 'delivered', delivered_at: now() });
-      for (const e of d.ledger) if (e.shop_order_id === partId && e.kind === 'sale' && !e.cancelled) e.released = true;
+      if (!openProblem(part)) for (const e of d.ledger) if (e.shop_order_id === partId && e.kind === 'sale' && !e.cancelled) e.released = true;
       save(d);
     },
     async wallet(shopId) {
@@ -331,7 +367,65 @@ export function createDemoOrders(store = pickStore(), isAdminUser = () => false)
       d.idNames[shopId] = name;
       save(d);
     },
+    async reportProblem(partId, reason, details, userId) {
+      const d = load();
+      const { order, part } = findPart(d, partId);
+      if (!part || order.buyer_id !== userId) throw { code: '42501' };
+      const allowed = problemOptions(part, order.paid_at).reasons;
+      const check = checkProblem({ reason, details }, allowed);
+      if (!check.ok) throw { code: '22023', message: Object.values(check.errors)[0] };
+      part.problems = [...(part.problems ?? []), { id: crypto.randomUUID(), reason, details: check.value.details, status: 'open', seller_reply: '', decision_note: '', created_at: now(), closed_at: null }];
+      for (const e of d.ledger) if (e.shop_order_id === partId && e.kind === 'sale' && !e.cancelled) e.released = false;
+      save(d);
+    },
+    async withdrawProblem(problemId, userId) {
+      const d = load();
+      const hit = findProblem(d, problemId);
+      if (!hit || hit.order.buyer_id !== userId || hit.problem.status !== 'open') throw { code: '22023', message: 'This report is already closed.' };
+      closeProblem(d, hit, 'withdrawn', '');
+      save(d);
+    },
+    async replyProblem(problemId, reply) {
+      const d = load();
+      const hit = findProblem(d, problemId);
+      const text = String(reply ?? '').trim();
+      if (!hit || hit.problem.status !== 'open') throw { code: '22023', message: 'This report is already closed.' };
+      if (text.length < 5 || text.length > 1000) throw { code: '22023', message: 'Write 5 to 1 000 characters.' };
+      hit.problem.seller_reply = text;
+      save(d);
+    },
+    async adminProblems() {
+      const d = load();
+      return d.orders.flatMap((o) => o.parts.flatMap((part) => (part.problems ?? []).map((pr) => ({ ...pr, part: { ...part, order_id: o.id, shop: (() => { const s = market()?.shops.find((x) => x.id === part.shop_id); return s ? { name: s.name, phone: s.phone } : null; })(), order: { buyer_email: o.buyer_email, delivery: o.delivery, created_at: o.created_at } } }))))
+        .sort((a, b) => b.created_at.localeCompare(a.created_at));
+    },
+    async decideProblem(problemId, outcome, note) {
+      const d0 = load();
+      const hit = findProblem(d0, problemId);
+      if (!hit || hit.problem.status !== 'open') throw { code: '22023', message: 'This report is already closed.' };
+      if (String(note ?? '').trim().length < 5) throw { code: '22023', message: 'Say why.' };
+      if (outcome === 'refund') {
+        await api.refund(hit.part.id, `Problem: ${note.trim()}`);
+        const d = load();
+        closeProblem(d, findProblem(d, problemId), 'refunded', note.trim());
+        save(d);
+      } else {
+        closeProblem(d0, hit, 'rejected', note.trim());
+        save(d0);
+      }
+    },
+    async launchStatus() {
+      return { demo: true, test_payments: true, payfast_on: false, paystack_on: false, payout_key: true, rls_off_tables: [], cron_jobs: [], admins: 1, approved_shops: market().shops.filter((s) => s.status === 'approved').length, open_problems: load().orders.flatMap((o) => o.parts.flatMap((p) => (p.problems ?? []).filter((x) => x.status === 'open'))).length };
+    },
   };
+  function findProblem(d, problemId) {
+    for (const order of d.orders) for (const part of order.parts) for (const problem of part.problems ?? []) if (problem.id === problemId) return { order, part, problem };
+    return null;
+  }
+  function closeProblem(d, { part, problem }, status, note) {
+    Object.assign(problem, { status, decision_note: note, closed_at: now() });
+    if (status !== 'refunded' && part.status === 'delivered') for (const e of d.ledger) if (e.shop_order_id === part.id && e.kind === 'sale' && !e.cancelled) e.released = true;
+  }
   return api;
 }
 
@@ -365,6 +459,12 @@ export const accountNumber = (shopId) => use().accountNumber(shopId);
 export const sendPayout = (payoutId) => use().sendPayout(payoutId);
 export const finishPayout = (payoutId, success, note) => use().finishPayout(payoutId, success, note);
 export const setIdName = (shopId, name) => use().setIdName(shopId, name);
+export const reportProblem = (partId, reason, details, userId) => use().reportProblem(partId, reason, details, userId);
+export const withdrawProblem = (problemId, userId) => use().withdrawProblem(problemId, userId);
+export const replyProblem = (problemId, reply) => use().replyProblem(problemId, reply);
+export const adminProblems = () => use().adminProblems();
+export const decideProblem = (problemId, outcome, note) => use().decideProblem(problemId, outcome, note);
+export const launchStatus = () => use().launchStatus();
 
 /** Send the buyer to PayFast by posting its form (PayFast needs a form post). */
 export function postToPayFast({ url, fields }) {

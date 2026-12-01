@@ -1,12 +1,12 @@
 // Profile: name, cell number, shop or sell, emails, low-data mode and log out.
 
-import { updateProfile, signOut } from '../auth/api.js';
+import { updateProfile, signOut, myInformation, deleteMyAccount } from '../auth/api.js';
 import { loadViewer, forgetViewer } from '../viewer.js';
 import { ROLES, checkOptionalName, normalizePhone, showPhone } from '../auth/validate.js';
 import { friendlyAuthError } from '../auth/errors.js';
 import { isLowData, setLowData } from '../settings.js';
 import { topBar, tabBar, demoStrip } from '../shell.js';
-import { el, field, messageBox, whileBusy } from '../dom.js';
+import { el, field, messageBox, whileBusy, linkTo } from '../dom.js';
 
 function checkbox(id, label, hint, checked) {
   const box = el('input', { type: 'checkbox', id, class: 'check__box' });
@@ -16,6 +16,58 @@ function checkbox(id, label, hint, checked) {
     el('span', { class: 'check__text' }, [el('span', { class: 'check__label', text: label }), el('span', { class: 'check__hint', text: hint })]),
   ]);
   return { box, row };
+}
+
+/** POPIA: download everything Pluger keeps, or delete the account. */
+export function informationSection() {
+  const message = messageBox();
+  const download = el('button', { type: 'button', class: 'button button--quiet', text: 'Download my information' });
+  download.addEventListener('click', () => whileBusy(download, 'Preparing…', async () => {
+    message.clear();
+    try {
+      const data = await myInformation();
+      const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+      const link = el('a', { href: url, download: `pluger-my-information-${new Date().toISOString().slice(0, 10)}.json` });
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+      message.show('Downloaded. The file opens in any text editor.', 'success');
+    } catch (error) {
+      message.show(friendlyAuthError(error));
+    }
+  }));
+
+  const confirmBox = el('input', { id: 'delete-confirm', class: 'input', autocomplete: 'off', 'aria-describedby': 'delete-hint' });
+  const remove = el('button', { type: 'button', class: 'button button--danger', text: 'Delete my account' });
+  remove.disabled = true;
+  confirmBox.addEventListener('input', () => { remove.disabled = confirmBox.value.trim().toUpperCase() !== 'DELETE'; });
+  remove.addEventListener('click', () => whileBusy(remove, 'Deleting…', async () => {
+    message.clear();
+    try {
+      await deleteMyAccount();
+      forgetViewer();
+      window.location.hash = '#/';
+    } catch (error) {
+      message.show(friendlyAuthError(error));
+    }
+  }));
+
+  return el('div', { class: 'stack settings' }, [
+    el('h2', { class: 'section-title', text: 'Your information' }),
+    el('p', { class: 'field__hint' }, ['What Pluger keeps and why is in the ', linkTo('#/privacy', 'Privacy policy'), '.']),
+    download,
+    el('details', { class: 'danger-zone' }, [
+      el('summary', { text: 'Delete my account' }),
+      el('div', { class: 'stack' }, [
+        el('p', { class: 'field__hint', id: 'delete-hint', text: 'This removes your name, cell number, email, votes, crews, routes and designs that were not made. Order records stay for 5 years, as the tax law requires, without your details. Finish any open orders, and as a seller empty your wallet, first. This cannot be undone.' }),
+        el('label', { class: 'field__label', for: 'delete-confirm', text: 'Type DELETE to confirm' }),
+        confirmBox,
+        remove,
+      ]),
+    ]),
+    message.node,
+  ]);
 }
 
 export async function renderProfile({ session }) {
@@ -113,6 +165,7 @@ export async function renderProfile({ session }) {
     ...(admin ? [el('a', { href: '#/admin', class: 'button button--quiet', text: 'Admin: approve shops' })] : []),
     form,
     el('div', { class: 'stack settings' }, [el('h2', { class: 'section-title', text: 'This phone' }), lowData.row]),
+    informationSection(),
     el('div', { class: 'stack' }, [logOut, logOutError.node]),
     tabBar('profile'),
   ];

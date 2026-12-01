@@ -10,7 +10,8 @@ import { showPhone } from '../auth/validate.js';
 import { friendlyAuthError } from '../auth/errors.js';
 import { loadViewer } from '../viewer.js';
 import { topBar, tabBar } from '../shell.js';
-import { el, messageBox, whileBusy } from '../dom.js';
+import { el, messageBox, whileBusy, linkTo } from '../dom.js';
+import { acceptTerms } from '../auth/api.js';
 
 const STATUS_TEXT = {
   pending: { tag: 'Waiting for approval', text: 'We check your ID and photos and call you on your shop number, usually within 2 working days. You can add products now; they go live once your shop and each product are approved.' },
@@ -71,9 +72,17 @@ function shopForm({ shop, profile, session, onSaved, withPhotos }) {
     phone: input({ id: 's-phone', label: 'Shop cell number', type: 'tel', autocomplete: 'tel', value: showPhone(shop?.phone ?? profile?.phone ?? ''), hint: 'Pluger calls this number before approving your shop. Buyers do not see it.' }),
   };
   const photos = withPhotos ? photoSection() : null;
+  // Applying means agreeing to the Seller terms (recorded with their version).
+  const agree = el('input', { type: 'checkbox', id: 's-agree', class: 'check__box' });
+  const agreeError = el('p', { class: 'field__error' });
+  agreeError.hidden = true;
+  const agreeRow = shop ? null : el('div', { class: 'field' }, [
+    el('label', { class: 'check', for: 's-agree' }, [agree, el('span', { class: 'check__label' }, ['I agree to the ', linkTo('#/seller-terms', 'Seller terms'), ' and the ', linkTo('#/returns', 'Returns policy')])]),
+    agreeError,
+  ]);
   const message = messageBox();
   const save = el('button', { type: 'submit', class: 'button button--primary', text: shop ? 'Save shop details' : 'Apply to sell' });
-  const form = el('form', { class: 'form', novalidate: '' }, [...Object.values(fields).map((f) => f.node), ...(photos ? [photos.node] : []), message.node, save]);
+  const form = el('form', { class: 'form', novalidate: '' }, [...Object.values(fields).map((f) => f.node), ...(photos ? [photos.node] : []), ...(agreeRow ? [agreeRow] : []), message.node, save]);
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     message.clear();
@@ -81,9 +90,13 @@ function shopForm({ shop, profile, session, onSaved, withPhotos }) {
     const { ok, errors, value } = checkShop(values);
     showErrors(fields, errors);
     const proof = photos ? photos.check() : { ok: true };
-    if (!ok || !proof.ok) return;
+    const agreed = shop || agree.checked;
+    agreeError.textContent = agreed ? '' : 'Please agree to the Seller terms to sell on Pluger.';
+    agreeError.hidden = Boolean(agreed);
+    if (!ok || !proof.ok || !agreed) return;
     await whileBusy(save, 'Saving…', async () => {
       try {
+        if (!shop) await acceptTerms('seller');
         const saved = shop ? await updateShop(shop.id, value) : await openShop(session.user.id, value);
         if (photos) {
           save.textContent = 'Sending your photos…';

@@ -75,7 +75,7 @@ export async function renderHome({ session }) {
       el('a', { href: empty.action.href, class: 'button button--primary', text: empty.action.text }),
     ])]),
     ...(!session ? [el('a', { href: '#/signup', class: 'button button--quiet', text: 'Create a free account' })] : []),
-    el('p', { class: 'footer-links' }, [el('a', { href: '#/terms', text: 'Terms' }), ' · ', el('a', { href: '#/privacy', text: 'Privacy' })]),
+    el('p', { class: 'footer-links' }, [el('a', { href: '#/terms', text: 'Terms' }), ' · ', el('a', { href: '#/returns', text: 'Returns' }), ' · ', el('a', { href: '#/privacy', text: 'Privacy' })]),
     tabBar('home'),
   ];
 }

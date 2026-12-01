@@ -54,10 +54,43 @@ export function stampedIndex(html, block) {
   return `${html.slice(0, from + START.length)}\n${block}\n  ${html.slice(to)}`;
 }
 
+// Content Security Policy: only Pluger's own files, Supabase, the Supabase
+// library, Google Fonts, PayFast (form posts) and the OpenStreetMap frame may
+// load. Inline scripts are allowed by their SHA-256, worked out here, so the
+// policy stays right after every change.
+export function inlineScriptHashes(html) {
+  const found = [...html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
+  return found.map((text) => `'sha256-${createHash('sha256').update(text).digest('base64')}'`);
+}
+
+export function cspContent(html) {
+  return [
+    "default-src 'self'",
+    `script-src 'self' https://cdn.jsdelivr.net ${inlineScriptHashes(html).join(' ')}`,
+    "style-src 'self' https://fonts.googleapis.com",
+    "font-src 'self' https://fonts.gstatic.com",
+    "img-src 'self' data: blob: https://*.supabase.co",
+    "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://cdn.jsdelivr.net",
+    'frame-src https://www.openstreetmap.org',
+    "form-action 'self' https://www.payfast.co.za https://sandbox.payfast.co.za",
+    "base-uri 'self'",
+    "object-src 'none'",
+  ].join('; ');
+}
+
+const CSP = /<meta http-equiv="Content-Security-Policy" content="[^"]*">/;
+
+/** index.html with the versions and the security policy brought up to date. */
+export function stampIndex(html, block = versionBlock()) {
+  const stamped = stampedIndex(html, block);
+  if (!CSP.test(stamped)) throw new Error('index.html has no Content-Security-Policy meta tag');
+  return stamped.replace(CSP, `<meta http-equiv="Content-Security-Policy" content="${cspContent(stamped)}">`);
+}
+
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const path = join(ROOT, 'index.html');
   const before = readFileSync(path, 'utf8');
-  const after = stampedIndex(before, versionBlock());
+  const after = stampIndex(before);
   if (after !== before) writeFileSync(path, after);
   console.log(after === before ? 'index.html already up to date' : 'index.html stamped');
 }

@@ -68,6 +68,7 @@ export async function renderCheckout({ session }) {
     message.node,
     pay,
     el('p', { class: 'field__hint', text: 'You pay on PayFast’s or Paystack’s own secure page. Pluger never sees your card.' }),
+    el('p', { class: 'field__hint' }, ['By paying you agree to the ', el('a', { href: '#/terms', class: 'text-link', text: 'Terms' }), ' and the ', el('a', { href: '#/returns', class: 'text-link', text: 'Returns policy' }), '. You can change your mind within 7 days of receiving your order.']),
   ]);
 
   form.addEventListener('submit', async (event) => {

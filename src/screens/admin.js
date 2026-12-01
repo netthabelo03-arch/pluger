@@ -14,7 +14,11 @@ import { topBar, tabBar } from '../shell.js';
 import { el, whileBusy, messageBox } from '../dom.js';
 import { designsToReview, reviewDesign, openReports, resolveReport } from '../community/api.js';
 import { VOTE_GOAL, DESIGN_KINDS } from '../community/rules.js';
-import { adminOrders, refundShopOrder, adminPayouts, accountNumber, sendPayout, finishPayout, setIdName } from '../market/orders-api.js';
+import { adminOrders, refundShopOrder, adminPayouts, accountNumber, sendPayout, finishPayout, setIdName, adminProblems, decideProblem, launchStatus } from '../market/orders-api.js';
+import { reasonLabel } from '../market/problems.js';
+import { problemCard } from './orders.js';
+import { COMPANY, missingCompanyDetails } from '../legal/content.js';
+import { launchChecks } from '../launch.js';
 import { SHOP_ORDER_STATUS, BANKS, orderNumber, namesMatch } from '../market/orders.js';
 
 function tabs(current, counts = {}) {
@@ -23,7 +27,8 @@ function tabs(current, counts = {}) {
     ['admin-products', '#/admin/products', `Products${counts.products ? ` (${counts.products})` : ''}`],
     ['admin-designs', '#/admin/designs', 'Designs'],
     ['admin-reports', '#/admin/reports', 'Reports'],
-    ['admin-money', '#/admin/money', 'Money'],
+    ['admin-money', '#/admin/money', `Money${counts.problems ? ` (${counts.problems})` : ''}`],
+    ['admin-launch', '#/admin/launch', 'Launch'],
   ].map(([id, href, text]) => {
     const link = el('a', { href, class: 'chip-link', text });
     if (id === current) link.setAttribute('aria-current', 'true');
@@ -322,8 +327,36 @@ export async function renderAdminMoney({ session }) {
   const body = el('div', { class: 'stack stack--wide' });
 
   async function draw() {
-    const [orders, payouts] = await Promise.all([adminOrders(), adminPayouts()]);
+    const [orders, payouts, problems] = await Promise.all([adminOrders(), adminPayouts(), adminProblems()]);
     const waiting = payouts.filter((p) => ['requested', 'sending'].includes(p.status));
+    const openProblems = problems.filter((p) => p.status === 'open');
+
+    const problemCards = openProblems.map((pr) => {
+      const part = pr.part ?? {};
+      const d = part.order?.delivery ?? {};
+      const note = el('input', { class: 'input', placeholder: 'Your decision, shown to buyer and seller', 'aria-label': `Decision for ${orderNumber(part.order_id ?? '')}` });
+      const message = messageBox();
+      const decide = (outcome, button) => whileBusy(button, '…', async () => {
+        if (note.value.trim().length < 5) { message.show('Write your decision first (it is shown to both).'); note.focus(); return; }
+        try { await decideProblem(pr.id, outcome, note.value.trim()); await draw(); } catch (error) { message.show(friendlyAuthError(error)); }
+      });
+      const refund = el('button', { type: 'button', class: 'button button--primary button--small', text: `Refund ${formatRand((part.items_cents ?? 0) + (part.delivery_cents ?? 0))}` });
+      refund.addEventListener('click', () => decide('refund', refund));
+      const close = el('button', { type: 'button', class: 'button button--quiet button--small', text: 'Close, pay the seller' });
+      close.addEventListener('click', () => decide('reject', close));
+      const waitedDays = Math.floor((Date.now() - Date.parse(pr.created_at)) / 86400000);
+      return el('div', { class: 'admin-shop' }, [
+        el('b', { class: 'admin-shop__name', text: `${orderNumber(part.order_id ?? '')} · ${part.shop?.name ?? 'Shop'} · ${reasonLabel(pr.reason)}` }),
+        el('span', { class: 'line__meta', text: `${SHOP_ORDER_STATUS[part.status]?.tag ?? part.status}${part.tracking ? ` · ${part.courier} ${part.tracking}` : ''} · open ${waitedDays} day${waitedDays === 1 ? '' : 's'}${waitedDays >= 5 ? ' (decide now: 5 business days promised)' : ''}` }),
+        el('span', { class: 'line__meta', text: `Buyer ${part.order?.buyer_email ?? ''}${d.phone ? ` · ${showPhone(d.phone)}` : ''} · Seller ${part.shop?.phone ? showPhone(part.shop.phone) : ''}` }),
+        problemCard(pr, 'admin'),
+        ...(pr.seller_reply ? [] : [el('p', { class: 'field__hint', text: 'The seller has not answered yet. Call them if it has been 2 business days.' })]),
+        note,
+        message.node,
+        el('div', { class: 'line__actions' }, [refund, close]),
+        el('p', { class: 'field__hint', text: pr.reason === 'changed_mind' ? 'Changed mind: refund once the item is back with the seller, unused. The buyer pays the return delivery, so refund the item price; the R80 delivery may be kept (refund it in PayFast or Paystack for the item price only).' : 'Refund records it, takes it off the seller’s wallet and restocks. Return the money in the PayFast or Paystack dashboard.' }),
+      ]);
+    });
 
     const payoutCards = waiting.map((p) => {
       const message = messageBox();
@@ -382,6 +415,7 @@ export async function renderAdminMoney({ session }) {
         el('div', { class: 'money-tile' }, [el('span', { class: 'money-tile__label', text: 'Paid orders' }), el('b', { class: 'money-tile__value', text: formatRand(sold) }), el('span', { class: 'money-tile__note', text: `${orders.filter((o) => o.status === 'paid').length} orders` })]),
         el('div', { class: 'money-tile' }, [el('span', { class: 'money-tile__label', text: 'Pluger\u2019s 14%' }), el('b', { class: 'money-tile__value', text: formatRand(commission) }), el('span', { class: 'money-tile__note', text: 'Before payment fees and royalties' })]),
       ]),
+      el('section', { class: 'stack' }, [el('h2', { class: 'section-title', text: `Problems to decide (${openProblems.length})` }), ...(problemCards.length ? problemCards : [el('p', { class: 'lead', text: 'None. Buyers report problems from their order; the seller’s money is held until you decide.' })])]),
       el('section', { class: 'stack' }, [el('h2', { class: 'section-title', text: `Payouts to send (${waiting.length})` }), ...(payoutCards.length ? payoutCards : [el('p', { class: 'lead', text: 'None.' })])]),
       el('section', { class: 'stack' }, [el('h2', { class: 'section-title', text: 'Refunds' }), ...(refundCards.length ? refundCards : [el('p', { class: 'lead', text: 'No paid orders yet.' })])]),
     );
@@ -389,4 +423,28 @@ export async function renderAdminMoney({ session }) {
 
   await draw();
   return [bar, el('h1', { class: 'title', text: 'Admin' }), tabs('admin-money'), body, tabBar('profile')];
+}
+
+// ---------------------------------------------------------------- Launch checklist
+
+export async function renderAdminLaunch({ session }) {
+  const { profile, admin } = await loadViewer(session);
+  const bar = topBar({ profile, session });
+  if (!admin) return locked(bar);
+  let status;
+  try { status = await launchStatus(); } catch (error) { status = { error: friendlyAuthError(error) }; }
+  const checks = launchChecks({ status, missing: missingCompanyDetails(COMPANY), reviewed: COMPANY.reviewed, origin: window.location.origin });
+  const done = checks.filter((c) => c.ok).length;
+  return [
+    bar,
+    el('h1', { class: 'title', text: 'Admin' }),
+    tabs('admin-launch'),
+    el('p', { class: 'lead', text: `Ready for the pilot: ${done} of ${checks.length}. Read live from the database each time you open this page.` }),
+    ...(status.error ? [el('p', { class: 'message message--error', role: 'alert', text: status.error })] : []),
+    el('ol', { class: 'checklist' }, checks.map((c) => el('li', { class: `checklist__item checklist__item--${c.ok ? 'ok' : 'todo'}` }, [
+      el('span', { class: 'checklist__mark', 'aria-label': c.ok ? 'Done' : 'To do', text: c.ok ? '✓' : '!' }),
+      el('span', { class: 'checklist__body' }, [el('b', { text: c.title }), el('span', { class: 'checklist__hint', text: c.ok ? c.done : c.todo })]),
+    ]))),
+    tabBar('profile'),
+  ];
 }

@@ -1,7 +1,8 @@
 // Orders (the Orders tab): the buyer's orders, and one order with each
 // shop's part, tracking, and "I got it" to confirm delivery.
 
-import { myOrders, getOrder, confirmDelivery, startPayment, postToPayFast } from '../market/orders-api.js';
+import { myOrders, getOrder, confirmDelivery, startPayment, postToPayFast, reportProblem, withdrawProblem } from '../market/orders-api.js';
+import { PROBLEM_REASONS, PROBLEM_STATUS, problemOptions, checkProblem, reasonLabel } from '../market/problems.js';
 import { SHOP_ORDER_STATUS, orderNumber, autoConfirmAt } from '../market/orders.js';
 import { formatRand } from '../market/money.js';
 import { productPhoto } from '../market/ui.js';
@@ -77,8 +78,10 @@ export async function renderOrder({ session, route, navigate }) {
       got.addEventListener('click', () => whileBusy(got, 'Saving…', async () => {
         try { await confirmDelivery(part.id); navigate(`#/orders/${order.id}`); } catch (error) { message.show(friendlyAuthError(error)); }
       }));
-      actions.push(got, el('p', { class: 'field__hint', text: `If you don’t tap this, the order counts as delivered on ${day(autoConfirmAt(part.shipped_at))}. Something wrong? Contact Pluger before then.` }));
+      actions.push(got, el('p', { class: 'field__hint', text: `If you don’t tap this, the order counts as delivered on ${day(autoConfirmAt(part.shipped_at))}, unless you report a problem.` }));
     }
+    const problems = (part.problems ?? []).map((pr) => problemCard(pr, 'buyer', () => withdrawProblem(pr.id, session.user.id).then(() => navigate(`#/orders/${order.id}`))));
+    const reportBox = order.status === 'paid' ? problemForm(part, order, session, navigate) : null;
     return el('section', { class: 'bag-shop' }, [
       el('h2', { class: 'bag-shop__name' }, [part.shop?.name ?? 'Shop', el('span', { class: 'bag-shop__city', text: part.shop?.city ? ` · ${part.shop.city}` : '' })]),
       el('span', { class: `status status--${tone(part.status)}`, text: info.tag }),
@@ -91,6 +94,8 @@ export async function renderOrder({ session, route, navigate }) {
       ])),
       el('div', { class: 'sum-row sum-row--small' }, [el('span', { text: 'Delivery' }), el('span', { text: formatRand(part.delivery_cents) })]),
       ...actions,
+      ...problems,
+      ...(reportBox ? [reportBox] : []),
     ]);
   });
 
@@ -107,4 +112,58 @@ export async function renderOrder({ session, route, navigate }) {
     el('a', { href: '#/orders', class: 'text-link', text: 'All your orders' }),
     tabBar('orders'),
   ];
+}
+
+/** A reported problem, as the buyer, seller or admin sees it. */
+export function problemCard(problem, who, onWithdraw) {
+  const info = PROBLEM_STATUS[problem.status] ?? PROBLEM_STATUS.open;
+  const card = el('div', { class: `problem${problem.status === 'open' ? '' : ' problem--closed'}` }, [
+    el('b', { text: `${info.tag}: ${reasonLabel(problem.reason)}` }),
+    el('span', { class: 'line__meta', text: `${day(problem.created_at)} · “${problem.details}”` }),
+    ...(problem.seller_reply ? [el('p', { class: 'problem__reply', text: `Seller: ${problem.seller_reply}` })] : []),
+    ...(problem.decision_note ? [el('p', { class: 'problem__reply', text: `Pluger: ${problem.decision_note}` })] : []),
+    ...(who !== 'admin' ? [el('p', { class: 'field__hint', text: info[who] })] : []),
+  ]);
+  if (who === 'buyer' && problem.status === 'open' && onWithdraw) {
+    const message = messageBox();
+    const close = el('button', { type: 'button', class: 'button button--quiet button--small', text: 'It’s sorted, close this report' });
+    close.addEventListener('click', () => whileBusy(close, 'Closing…', async () => {
+      try { await onWithdraw(); } catch (error) { message.show(friendlyAuthError(error)); }
+    }));
+    card.append(close, message.node);
+  }
+  return card;
+}
+
+function problemForm(part, order, session, navigate) {
+  const { reasons, why } = problemOptions(part, order.paid_at);
+  if (!reasons.length) return why ? el('p', { class: 'field__hint', text: why }) : null;
+  const message = messageBox();
+  let chosen = null;
+  const buttons = PROBLEM_REASONS.filter((r) => reasons.includes(r.id)).map((r) => {
+    const b = el('button', { type: 'button', class: 'role-option' }, [el('span', { class: 'role-option__name', text: r.label }), ...(r.hint ? [el('span', { class: 'role-option__about', text: r.hint })] : [])]);
+    b.setAttribute('aria-pressed', 'false');
+    b.addEventListener('click', () => { chosen = r.id; for (const x of buttons) x.setAttribute('aria-pressed', String(x === b)); });
+    return b;
+  });
+  const details = el('textarea', { id: `problem-${part.id}`, class: 'input', rows: '3', maxlength: '1000', placeholder: 'What happened? Add the courier’s answer if you asked them.' });
+  const send = el('button', { type: 'submit', class: 'button button--primary', text: 'Send report' });
+  const form = el('form', { class: 'form', novalidate: '' }, [
+    el('div', { class: 'role-options', role: 'group', 'aria-label': 'What went wrong' }, buttons),
+    el('label', { class: 'field__label', for: `problem-${part.id}`, text: 'Tell us more' }),
+    details,
+    el('p', { class: 'field__hint' }, ['The seller’s payment is held while Pluger looks at it. See the ', el('a', { href: '#/returns', class: 'text-link', text: 'Returns policy' }), '.']),
+    message.node,
+    send,
+  ]);
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    message.clear();
+    const { ok, errors, value } = checkProblem({ reason: chosen, details: details.value }, reasons);
+    if (!ok) { message.show(errors.reason ?? errors.details); return; }
+    whileBusy(send, 'Sending…', async () => {
+      try { await reportProblem(part.id, value.reason, value.details, session.user.id); navigate(`#/orders/${order.id}`); } catch (error) { message.show(friendlyAuthError(error)); }
+    });
+  });
+  return el('details', { class: 'danger-zone' }, [el('summary', { text: 'Report a problem' }), form]);
 }

@@ -68,6 +68,7 @@ export function createDemoBackend(store = pickStore()) {
         email,
         hash: await fingerprint(email, password),
         profile: { full_name: '', role: 'buyer', phone: null, email_notifications: true },
+        accepted: [{ doc: 'terms', accepted_at: new Date().toISOString() }, { doc: 'privacy', accepted_at: new Date().toISOString() }],
       };
       data.users[email] = user;
       data.session = user.id;
@@ -119,6 +120,28 @@ export function createDemoBackend(store = pickStore()) {
       user.profile = { ...user.profile, ...changes };
       save(data);
       return { id: user.id, ...user.profile };
+    },
+    async acceptTerms(doc) {
+      const data = load();
+      const user = data.session ? findById(data, data.session) : null;
+      if (!user) throw { code: 'session_not_found' };
+      user.accepted = [...(user.accepted ?? []), { doc, accepted_at: new Date().toISOString() }];
+      save(data);
+    },
+    async myInformation() {
+      const data = load();
+      const user = data.session ? findById(data, data.session) : null;
+      if (!user) throw { code: 'session_not_found' };
+      return { exported_at: new Date().toISOString(), account: { id: user.id, email: user.email }, profile: user.profile, terms_accepted: user.accepted ?? [], note: 'Demo mode: orders and shops are kept in this browser only.' };
+    },
+    async deleteMyAccount() {
+      const data = load();
+      const user = data.session ? findById(data, data.session) : null;
+      if (!user) throw { code: 'session_not_found' };
+      delete data.users[user.email];
+      data.session = null;
+      save(data);
+      emit('SIGNED_OUT', null);
     },
     /** In demo mode, accounts whose email starts with "admin@" are admins, to try shop approval. */
     async isAdmin() {

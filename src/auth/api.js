@@ -7,6 +7,7 @@ import { getClient } from './client.js';
 import { createDemoBackend } from './demo.js';
 import { cleanEmail } from './validate.js';
 import { isConfigured } from '../config.js';
+import { LEGAL_VERSION } from '../legal/content.js';
 
 const PROFILE_COLUMNS = 'id, full_name, role, phone, email_notifications';
 
@@ -32,7 +33,7 @@ const supabaseBackend = {
     const { data, error } = await client.auth.signUp({
       email,
       password,
-      options: { data: { role: 'buyer' }, emailRedirectTo: appUrl() },
+      options: { data: { role: 'buyer', terms_version: LEGAL_VERSION }, emailRedirectTo: appUrl() },
     });
     if (error) throw error;
     // An email that is already registered comes back with no identities, so
@@ -80,6 +81,24 @@ const supabaseBackend = {
     const { data, error } = await client.rpc('is_admin');
     if (error) throw error;
     return data === true;
+  },
+  async acceptTerms(doc) {
+    const client = await getClient();
+    const { error } = await client.rpc('accept_terms', { doc, version: LEGAL_VERSION });
+    if (error) throw error;
+  },
+  async myInformation() {
+    const client = await getClient();
+    const { data, error } = await client.rpc('my_information');
+    if (error) throw error;
+    return data;
+  },
+  async deleteMyAccount() {
+    const client = await getClient();
+    const { error } = await client.rpc('delete_my_account');
+    if (error) throw error;
+    // The account's sessions are already gone on the server; clear this browser too.
+    await client.auth.signOut({ scope: 'local' }).catch(() => {});
   },
 };
 
@@ -143,4 +162,19 @@ export function updateProfile(userId, { fullName, role, phone = null, emailNotif
 /** Whether the signed-in person is an admin (admins approve shops from Sprint 1). */
 export function isAdmin() {
   return use().isAdmin();
+}
+
+/** Record that the signed-in person agreed to a legal page ('terms', 'privacy' or 'seller'). */
+export function acceptTerms(doc) {
+  return use().acceptTerms(doc);
+}
+
+/** Everything Pluger keeps about the signed-in person (POPIA), as one object. */
+export function myInformation() {
+  return use().myInformation();
+}
+
+/** Remove the signed-in person's personal information and close the account. */
+export function deleteMyAccount() {
+  return use().deleteMyAccount();
 }

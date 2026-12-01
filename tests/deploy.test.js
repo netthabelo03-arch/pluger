@@ -1,13 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { versionBlock, stampedIndex } from '../tools/stamp.mjs';
+import { versionBlock, stampedIndex, stampIndex, cspContent } from '../tools/stamp.mjs';
 import { SUPABASE_PUBLISHABLE_KEY } from '../src/config.js';
 
 const index = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 
 test('index.html is stamped with the current file versions (run: npm run stamp)', () => {
-  assert.equal(stampedIndex(index, versionBlock()), index);
+  assert.equal(stampIndex(index, versionBlock()), index);
 });
 
 test('no secret Supabase key is ever put in the app', () => {

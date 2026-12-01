@@ -2,7 +2,9 @@
 // (earnings, payouts, bank account).
 
 import { myShop } from '../market/api.js';
-import { shopOrders, shipOrder, wallet, saveBank, requestPayout } from '../market/orders-api.js';
+import { shopOrders, shipOrder, wallet, saveBank, requestPayout, replyProblem } from '../market/orders-api.js';
+import { openProblem } from '../market/problems.js';
+import { problemCard } from './orders.js';
 import { SHOP_ORDER_STATUS, COURIERS, BANKS, checkTracking, checkBank, walletTotals, payoutBlocked, orderNumber, autoConfirmAt } from '../market/orders.js';
 import { NEW_SELLER } from '../market/review.js';
 import { formatRand } from '../market/money.js';
@@ -26,8 +28,8 @@ export async function renderSellOrders({ session, navigate }) {
   if (!found) return [];
   const { profile, shop } = found;
   const parts = await shopOrders(shop.id);
-  const toSend = parts.filter((p) => p.status === 'paid');
-  const rest = parts.filter((p) => p.status !== 'paid');
+  const toSend = parts.filter((p) => p.status === 'paid' && !openProblem(p));
+  const rest = parts.filter((p) => p.status !== 'paid' && !openProblem(p));
 
   function card(part) {
     const d = part.order?.delivery ?? {};
@@ -70,12 +72,30 @@ export async function renderSellOrders({ session, navigate }) {
     } else if (part.status === 'refunded') {
       body.push(el('p', { class: 'line__meta', text: `Refunded by Pluger${part.refund_note ? `: ${part.refund_note}` : ''}` }));
     }
+    for (const problem of part.problems ?? []) body.push(problemCard(problem, 'seller'));
+    const open = openProblem(part);
+    if (open) {
+      const reply = el('textarea', { id: `${part.id}-reply`, class: 'input', rows: '3', maxlength: '1000' });
+      reply.value = open.seller_reply ?? '';
+      const message = messageBox();
+      const send = el('button', { type: 'submit', class: 'button button--primary', text: open.seller_reply ? 'Update your answer' : 'Send your answer' });
+      const form = el('form', { class: 'form', novalidate: '' }, [el('label', { class: 'field__label', for: `${part.id}-reply`, text: 'Your answer to the buyer and Pluger' }), reply, message.node, send]);
+      form.addEventListener('submit', (event) => {
+        event.preventDefault();
+        whileBusy(send, 'Sending…', async () => {
+          try { await replyProblem(open.id, reply.value); navigate('#/sell/orders'); } catch (error) { message.show(friendlyAuthError(error)); }
+        });
+      });
+      body.push(form);
+    }
     return el('div', { class: 'admin-shop' }, body);
   }
+  const withProblem = parts.filter((p) => openProblem(p));
 
   return [
     topBar({ profile, session }),
     el('h1', { class: 'title', text: 'Orders to send' }),
+    ...(withProblem.length ? [el('section', { class: 'stack' }, [el('h2', { class: 'section-title', text: `Problems to answer (${withProblem.length})` }), ...withProblem.map(card)])] : []),
     el('p', { class: 'lead', text: 'Pack each order well, send it with a tracked courier within 3 working days, then add the tracking number.' }),
     el('section', { class: 'stack' }, [el('h2', { class: 'section-title', text: `To send (${toSend.length})` }), ...(toSend.length ? toSend.map(card) : [el('p', { class: 'lead', text: 'Nothing to send right now.' })])]),
     el('section', { class: 'stack' }, [el('h2', { class: 'section-title', text: 'Sent and done' }), ...(rest.length ? rest.map(card) : [el('p', { class: 'lead', text: 'None yet.' })])]),
