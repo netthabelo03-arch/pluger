@@ -6,6 +6,8 @@ Phone-first web app: plain HTML, CSS and JavaScript (no build step), Supabase fo
 
 ## Look, admin notes and delivery (2 Dec)
 
+- **Sold-out items show for 5 hours:** after an item sells out it stays in Home and Search (marked Sold out) for 5 hours, then drops off until the seller restocks. Its page and the seller's own shop still show it. The database records when it sold out (`supabase/011_sold_out.sql`).
+
 - **No delivery fee:** Pluger no longer adds R80 per shop. Each seller arranges delivery with the buyer (courier or collection) and agrees any cost outside Pluger; buyers see "Delivery is arranged with the seller, outside Pluger." Sellers still mark orders as sent and buyers confirm, which releases the seller's money. Database: `supabase/010_no_delivery_fee.sql`.
 
 - **White by default**, with a **Light/Dark switch** at the end of the bottom bar; the choice stays on that phone and applies before the page paints. Pink text uses a darker pink in light mode so it stays readable.
@@ -115,7 +117,7 @@ Phone-first web app: plain HTML, CSS and JavaScript (no build step), Supabase fo
 1. **Put the code on GitHub.** Create an empty public repository called `pluger`, upload these files, then in Settings, Pages choose "Deploy from a branch", `main`, `/ (root)`. The app goes live at `https://<your-user>.github.io/pluger/`.
 2. **Connect Supabase (free plan).**
    - Create a project at supabase.com (region: closest to South Africa).
-   - SQL Editor: paste `supabase/001_profiles.sql`, Run. Then the same for `supabase/002_shops_products.sql`, `supabase/003_trust.sql`, `supabase/004_community.sql`, `supabase/005_payments.sql`, `supabase/006_launch.sql`, `supabase/007_run_safe.sql`, `supabase/008_notifications.sql`, `supabase/009_admin_todos.sql` and `supabase/010_no_delivery_fee.sql`, in that order (they also make the photo storage buckets).
+   - SQL Editor: paste `supabase/001_profiles.sql`, Run. Then the same for `supabase/002_shops_products.sql`, `supabase/003_trust.sql`, `supabase/004_community.sql`, `supabase/005_payments.sql`, `supabase/006_launch.sql`, `supabase/007_run_safe.sql`, `supabase/008_notifications.sql`, `supabase/009_admin_todos.sql`, `supabase/010_no_delivery_fee.sql` and `supabase/011_sold_out.sql`, in that order (they also make the photo storage buckets).
    - Authentication, URL Configuration: set the Site URL to the live address from step 1 and add it under Redirect URLs.
    - Project Settings, API Keys: copy the Project URL and the **publishable** key into `src/config.js`. Never the secret key.
    - Run `npm run stamp`, then upload the changed files.

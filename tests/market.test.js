@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { formatRand, parseRand, centsToInput, sellerShare, DELIVERY_FEE_CENTS } from '../src/market/money.js';
 import { filterProducts, cleanFilters, noResultsMessage, CATEGORIES } from '../src/market/catalog.js';
 import { addToBag, setQty, removeFromBag, priceBag, bagCount, readBag, writeBag } from '../src/market/bag.js';
@@ -151,4 +152,33 @@ test('sellers are never boxed in: "Something else" takes their own words', () =>
   const inDept = checkProduct({ ...base, category: 'jewellery', type: 'other', ownType: 'Keyrings' });
   assert.deepEqual([inDept.value.category, inDept.value.subcategory], ['jewellery', 'Keyrings']);
   assert.ok(checkProduct({ ...base, category: 'other', ownType: '' }).errors.ownType);
+});
+
+test('sold-out items are listed for 5 hours, then drop off until restocked', async () => {
+  const { soldOutTooLong, stampSoldOut, soldOutCutoff, SOLD_OUT_SHOW_HOURS } = await import('../src/market/catalog.js');
+  const now = Date.parse('2026-12-02T15:00:00Z');
+  const hoursAgo = (h) => new Date(now - h * 3600000).toISOString();
+  assert.equal(SOLD_OUT_SHOW_HOURS, 5);
+  assert.equal(soldOutTooLong({ stock: 3, sold_out_at: null }, now), false);
+  assert.equal(soldOutTooLong({ stock: 0, sold_out_at: hoursAgo(4.9) }, now), false);
+  assert.equal(soldOutTooLong({ stock: 0, sold_out_at: hoursAgo(5) }, now), true);
+  assert.equal(soldOutTooLong({ stock: 0, sold_out_at: null }, now), false, 'no time yet: still listed');
+  assert.equal(soldOutCutoff(now), hoursAgo(5));
+  const p = stampSoldOut({ stock: 0 }, hoursAgo(1));
+  assert.equal(p.sold_out_at, hoursAgo(1));
+  stampSoldOut(p, hoursAgo(0));
+  assert.equal(p.sold_out_at, hoursAgo(1), 'keeps the first time it sold out');
+  p.stock = 2;
+  assert.equal(stampSoldOut(p).sold_out_at, null, 'restocked');
+});
+
+test('Home and Search leave out items sold out for more than 5 hours', () => {
+  const long = { ...products[0], id: 'long', stock: 0, sold_out_at: new Date(Date.now() - 6 * 3600000).toISOString() };
+  const fresh = { ...products[0], id: 'fresh', stock: 0, sold_out_at: new Date(Date.now() - 3600000).toISOString() };
+  const ids = filterProducts([long, fresh, products[0]], {}).map((p) => p.id);
+  assert.ok(!ids.includes('long'));
+  assert.ok(ids.includes('fresh'));
+  const sql = readFileSync(new URL('../supabase/011_sold_out.sql', import.meta.url), 'utf8');
+  assert.match(sql, /before insert or update of stock on public\.products/);
+  assert.doesNotMatch(sql, /grant[^;]*sold_out_at/, 'only the database sets it');
 });

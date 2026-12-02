@@ -5,7 +5,7 @@
 
 import { getClient } from '../auth/client.js';
 import { isConfigured, SUPABASE_URL } from '../config.js';
-import { filterProducts, cleanFilters, isLive } from './catalog.js';
+import { filterProducts, cleanFilters, isLive, soldOutCutoff, stampSoldOut } from './catalog.js';
 import { needsReview, canAddProduct } from './review.js';
 import { SAMPLE_SHOPS, SAMPLE_PRODUCTS } from './seed.js';
 import { shrinkPhoto, blobToDataUrl } from './photos.js';
@@ -14,7 +14,7 @@ const BUCKET = 'product-photos';
 const CHECKS_BUCKET = 'seller-checks';
 const CHECK_COLUMNS = 'shop_id, owner_id, id_photo, selfie, stock_photo, checklist, call_notes, decided_by, decided_at, documents_deleted_at, created_at';
 const SHOP_COLUMNS = 'id, owner_id, name, about, city, phone, status, created_at';
-const PRODUCT_COLUMNS = `id, shop_id, title, description, category, subcategory, audience, status, review_note, price_cents, stock, photos, hidden, created_at, shop:shops!inner(${SHOP_COLUMNS})`;
+const PRODUCT_COLUMNS = `id, shop_id, title, description, category, subcategory, audience, status, review_note, price_cents, stock, sold_out_at, photos, hidden, created_at, shop:shops!inner(${SHOP_COLUMNS})`;
 
 /** A saved photo path as an address the browser can show. */
 export function photoUrl(path) {
@@ -34,6 +34,8 @@ const supabaseMarket = {
     if (f.type) query = query.eq('subcategory', f.type);
     if (f.audience === 'women' || f.audience === 'men') query = query.in('audience', [f.audience, 'unisex']);
     else if (f.audience) query = query.eq('audience', f.audience);
+    // Sold-out items are listed for 5 hours after they sell out.
+    query = query.or(`stock.gt.0,sold_out_at.is.null,sold_out_at.gt.${soldOutCutoff()}`);
     if (f.min !== null) query = query.gte('price_cents', f.min);
     if (f.max !== null) query = query.lte('price_cents', f.max);
     for (const word of f.q.split(/\s+/).filter(Boolean)) {
@@ -277,10 +279,11 @@ export function createDemoMarket(store = pickStore()) {
         if (!saved) throw { code: 42501 };
         const review = needsReview(saved, { ...saved, ...product });
         Object.assign(saved, product);
+        stampSoldOut(saved);
         if (review) saved.status = 'pending';
       } else {
         if (!canAddProduct(data.products.filter((p) => p.shop_id === shopId)).ok) throw { code: 'P0001' };
-        saved = { id: `p-${crypto.randomUUID()}`, shop_id: shopId, hidden: false, created_at: now(), ...product, status: 'pending', review_note: '' };
+        saved = stampSoldOut({ id: `p-${crypto.randomUUID()}`, shop_id: shopId, hidden: false, created_at: now(), ...product, status: 'pending', review_note: '' });
         data.products.push(saved);
       }
       save(data);

@@ -5,7 +5,7 @@ import { getClient } from '../auth/client.js';
 import { isConfigured, SUPABASE_URL } from '../config.js';
 import { splitShopOrder, isEstablished, withinSalesLimit, maskAccount } from './orders.js';
 import { DELIVERY_FEE_CENTS } from './money.js';
-import { isLive } from './catalog.js';
+import { isLive, stampSoldOut } from './catalog.js';
 import { SAMPLE_SHOPS, SAMPLE_PRODUCTS } from './seed.js';
 import { problemOptions, checkProblem, openProblem } from './problems.js';
 
@@ -212,7 +212,7 @@ export function createDemoOrders(store = pickStore(), isAdminUser = () => false)
   const findPart = (d, partId) => { for (const o of d.orders) { const p = o.parts.find((x) => x.id === partId); if (p) return { order: o, part: p }; } return {}; };
   const restock = (lines) => {
     const m = market();
-    for (const l of lines) { const p = m.products.find((x) => x.id === l.product_id); if (p) p.stock += l.qty; }
+    for (const l of lines) { const p = m.products.find((x) => x.id === l.product_id); if (p) { p.stock += l.qty; stampSoldOut(p); } }
     saveMarket(m);
   };
   const shopParts = (d, shopId) => d.orders.flatMap((o) => o.parts.filter((p) => p.shop_id === shopId));
@@ -240,7 +240,7 @@ export function createDemoOrders(store = pickStore(), isAdminUser = () => false)
         const sold = parts.filter((p) => ['paid', 'shipped', 'delivered'].includes(p.status)).reduce((s, p) => s + p.items_cents, 0);
         if (!withinSalesLimit({ established, soldCents: sold }, splitShopOrder(lines).items)) throw { code: '22023', message: 'One of the shops in your bag has reached its limit for new sellers. Remove its items to continue.' };
       }
-      for (const lines of byShop.values()) for (const l of lines) m.products.find((p) => p.id === l.product_id).stock -= l.qty;
+      for (const lines of byShop.values()) for (const l of lines) { const p = m.products.find((x) => x.id === l.product_id); p.stock -= l.qty; stampSoldOut(p); }
       saveMarket(m);
       const id = crypto.randomUUID();
       const parts = [...byShop].map(([shopId, lines]) => {

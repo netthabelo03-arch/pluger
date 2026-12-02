@@ -82,6 +82,26 @@ export function matchesSearch(product, q) {
   return words.every((word) => text.includes(word));
 }
 
+/** Sold-out items stay in Home and Search for this long, then drop off until restocked. */
+export const SOLD_OUT_SHOW_HOURS = 5;
+
+/** The time from which a sold-out item is no longer listed (ISO), for database queries. */
+export const soldOutCutoff = (now = Date.now()) => new Date(now - SOLD_OUT_SHOW_HOURS * 3600000).toISOString();
+
+/** Sold out for more than 5 hours: not listed in Home or Search (its page still opens). */
+export function soldOutTooLong(product, now = Date.now()) {
+  if (!product || product.stock > 0) return false;
+  if (!product.sold_out_at) return false; // no time recorded yet: give it the 5 hours
+  return Date.parse(product.sold_out_at) <= now - SOLD_OUT_SHOW_HOURS * 3600000;
+}
+
+/** Keep sold_out_at right after the stock changes (the database does this itself). */
+export function stampSoldOut(product, now = new Date().toISOString()) {
+  if (product.stock > 0) product.sold_out_at = null;
+  else if (!product.sold_out_at) product.sold_out_at = now;
+  return product;
+}
+
 /** Whether shoppers may see a product: approved, not hidden, from an approved shop. */
 export function isLive(product) {
   return Boolean(product) && !product.hidden && (product.status ?? 'approved') === 'approved' && product.shop?.status === 'approved';
@@ -93,7 +113,7 @@ export function isLive(product) {
  */
 export function filterProducts(products, filters) {
   const f = cleanFilters(filters);
-  const shown = products.filter((p) => isLive(p)
+  const shown = products.filter((p) => isLive(p) && !soldOutTooLong(p)
     && (!f.category || p.category === f.category)
     && (!f.type || p.subcategory === f.type)
     && (!f.audience || p.audience === f.audience || (p.audience === 'unisex' && (f.audience === 'women' || f.audience === 'men')))
