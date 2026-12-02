@@ -17,7 +17,7 @@ test('an order across two shops: one payment, a part per shop, stock held', asyn
   const order = await api.getOrder(id, 'buyer');
   assert.equal(order.status, 'awaiting_payment');
   assert.equal(order.parts.length, 2);
-  assert.equal(order.total_cents, 89900 + 8000 + 2 * 32900 + 8000);
+  assert.equal(order.total_cents, 89900 + 2 * 32900);
   assert.equal(stockOf(store, 'p-runner'), 5);
   assert.equal(await api.getOrder(id, 'stranger'), null, 'other people cannot open it');
   await assert.rejects(api.placeOrder('buyer', [{ productId: 'p-white', qty: 9 }], delivery, 'test'), { message: /Only 3/ });
@@ -30,7 +30,7 @@ test('paid, sent with tracking, confirmed: earnings move from pending to the wal
   await api.payTest(id);
   const [part] = (await api.getOrder(id, 'buyer')).parts;
   assert.equal(part.status, 'paid');
-  assert.equal(part.seller_earns_cents, 89900 - 12586 + 8000);
+  assert.equal(part.seller_earns_cents, 89900 - 12586);
   let w = await api.wallet('shop-kasi');
   assert.equal(walletTotals(w.ledger, w.established).pending, part.seller_earns_cents);
   await assert.rejects(api.confirmDelivery(part.id), { message: /not on its way/ });
@@ -55,7 +55,7 @@ test('after 2 successful orders the money is available and can be paid out once'
   }
   let w = await api.wallet('shop-kasi');
   assert.equal(w.established, true);
-  const each = 24900 - 3486 + 8000;
+  const each = 24900 - 3486;
   assert.equal(walletTotals(w.ledger, w.established).available, 2 * each);
   await assert.rejects(api.requestPayout('shop-kasi'), { message: /bank account/ });
   await api.saveBank('shop-kasi', { bank_code: '470010', account_number: '1234567890', holder: 'Musa Dlamini' });

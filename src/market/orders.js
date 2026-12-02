@@ -5,7 +5,7 @@
 // it after delivery.
 //
 // Per shop order:
-//   buyer pays      items + R80 delivery
+//   buyer pays      items (delivery is arranged with the seller, outside Pluger)
 //   Pluger keeps     14% of the items (the commission)
 //   seller earns    items - commission + delivery
 //   designer earns  5% of the price of any item made from a winning Studio

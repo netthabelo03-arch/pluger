@@ -75,14 +75,14 @@ test('the bag never holds more than the stock', () => {
   assert.equal(addToBag([], products[1], 1).added, 0); // sold out
 });
 
-test('delivery is charged once per shop, and totals add up', () => {
+test('no delivery fee is added (sellers arrange delivery), and totals add up', () => {
   const byId = new Map(products.map((p) => [p.id, p]));
   const items = [{ productId: '1', qty: 2 }, { productId: '5', qty: 1 }, { productId: '2', qty: 1 }, { productId: '3', qty: 1 }];
   const bag = priceBag(items, byId);
   assert.equal(bag.groups.length, 1);
   assert.equal(bag.subtotal, 2 * 89900 + 24900);
   assert.equal(bag.delivery, DELIVERY_FEE_CENTS);
-  assert.equal(bag.total, 2 * 89900 + 24900 + 8000);
+  assert.equal(bag.total, 2 * 89900 + 24900);
   assert.deepEqual(bag.problems.map((p) => [p.productId, p.reason]), [['2', 'sold-out'], ['3', 'gone']]);
   const two = priceBag([{ productId: '1', qty: 1 }, { productId: '2', qty: 1 }], new Map(byId).set('2', { ...products[1], stock: 4 }));
   assert.equal(two.groups.length, 2);

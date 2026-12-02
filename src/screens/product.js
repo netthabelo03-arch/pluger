@@ -2,7 +2,7 @@
 
 import { getProduct } from '../market/api.js';
 import { addToBag, readBag, writeBag, MAX_PER_ITEM } from '../market/bag.js';
-import { formatRand, DELIVERY_FEE_CENTS } from '../market/money.js';
+import { formatRand, DELIVERY_NOTE } from '../market/money.js';
 import { categoryLabel } from '../market/catalog.js';
 import { PRODUCT_STATUS } from '../market/review.js';
 import { productPhoto, stepper } from '../market/ui.js';
@@ -75,7 +75,7 @@ export async function renderProduct({ session, route }) {
     el('div', { class: 'shop-box' }, [
       el('span', { class: 'shop-box__name', text: product.shop?.name ?? '' }),
       el('span', { class: 'shop-box__city', text: `Sends from ${product.shop?.city ?? ''}` }),
-      el('span', { class: 'shop-box__city', text: `Delivery ${formatRand(DELIVERY_FEE_CENTS)} per shop, whatever you buy from them.` }),
+      el('span', { class: 'shop-box__city', text: DELIVERY_NOTE }),
     ]),
     tabBar('search'),
   ];

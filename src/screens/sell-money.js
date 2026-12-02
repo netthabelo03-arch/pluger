@@ -37,7 +37,7 @@ export async function renderSellOrders({ session, navigate }) {
     const body = [
       el('b', { class: 'admin-shop__name', text: `${orderNumber(part.order_id)} · ${formatRand(part.items_cents)}` }),
       el('span', { class: `status status--${part.status === 'delivered' ? 'approved' : part.status === 'refunded' ? 'suspended' : 'pending'}`, text: info.tag }),
-      el('span', { class: 'line__meta', text: `${day(part.order?.created_at)} · you earn ${formatRand(part.seller_earns_cents)} (items less 14%, plus R80 delivery)` }),
+      el('span', { class: 'line__meta', text: `${day(part.order?.created_at)} · you earn ${formatRand(part.seller_earns_cents)} (items less 14%)` }),
       ...part.lines.map((l) => el('div', { class: 'line' }, [
         el('div', { class: 'line__photo' }, [productPhoto(l.photo, l.title)]),
         el('div', { class: 'line__body' }, [el('span', { class: 'line__title', text: l.title }), el('span', { class: 'line__meta', text: `Qty ${l.qty}` })]),

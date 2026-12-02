@@ -4,7 +4,9 @@ Shop South African brands and makers, vote on new designs in Studio, and run saf
 
 Phone-first web app: plain HTML, CSS and JavaScript (no build step), Supabase for accounts and data (free plan to start), GitHub Pages for hosting. Built sprint by sprint, like Street Property.
 
-## Look and admin notes (2 Dec)
+## Look, admin notes and delivery (2 Dec)
+
+- **No delivery fee:** Pluger no longer adds R80 per shop. Each seller arranges delivery with the buyer (courier or collection) and agrees any cost outside Pluger; buyers see "Delivery is arranged with the seller, outside Pluger." Sellers still mark orders as sent and buyers confirm, which releases the seller's money. Database: `supabase/010_no_delivery_fee.sql`.
 
 - **White by default**, with a **Light/Dark switch** at the end of the bottom bar; the choice stays on that phone and applies before the page paints. Pink text uses a darker pink in light mode so it stays readable.
 - **Laptops (1024 px and wider): the account menu is a sidebar on the left** of every signed-in screen (name, email, Profile, My shop and Wallet for sellers, My orders, Studio, Run safe, Admin for admins, Log out). Phones and tablets keep the round button's dropdown.
@@ -50,7 +52,7 @@ Phone-first web app: plain HTML, CSS and JavaScript (no build step), Supabase fo
 - **Paying:** checkout ends with "How do you want to pay?": PayFast or Paystack (each switched on in `app_settings`), or **Test payment** while testing (no real money). Prices, stock and limits are checked on the server; stock is held while the buyer pays and released after 30 minutes if they don't.
 - **Orders tab:** every order with its number (PL-…), each shop's part, tracking numbers, and **I got it** to confirm delivery (or it counts as delivered 14 days after shipping).
 - **Sellers:** Orders to send (delivery address and cell, what they earn), **Mark as sent** with a tracked courier and tracking number, and a **Wallet**: Available, Held (new sellers, until 2 successful orders), Pending (until delivery) and Paid out; bank account saved encrypted (only the last 4 digits show); **Pay me** from R100.
-- **Money split, to the cent:** the buyer pays items + R80 per shop; Pluger keeps 14% of the items; the seller earns items − 14% + R80; Studio designers earn 5% of their design's sales out of Pluger's 14%; payment fees are Pluger's.
+- **Money split, to the cent:** the buyer pays for the items (no delivery fee since 2 Dec 2026: each seller arranges delivery with the buyer outside Pluger); Pluger keeps 14% of the items; the seller earns items − 14%; Studio designers earn 5% of their design's sales out of Pluger's 14%; payment fees are Pluger's.
 - **New sellers:** R5 000 sales limit and money held until their first 2 successful orders.
 - **Admin, Money:** payouts to send (account name checked against the name on the ID, which the admin now types in when approving a shop), Send with Paystack, I paid it by EFT, Failed; refunds with a reason (stock goes back; return the money in the PayFast or Paystack dashboard).
 - **Server code** (Supabase Edge Functions in `supabase/functions`): `pay`, `payfast-itn`, `paystack-webhook`, `send-payout`, `notify` (order emails through Resend).
@@ -89,7 +91,7 @@ Phone-first web app: plain HTML, CSS and JavaScript (no build step), Supabase fo
 
 - **Search** (Shop): words, category chips, a price range and sorting; a helpful message when nothing matches.
 - **Products:** photos you can swipe, price, stock ("Only 3 left", "Sold out"), shop and delivery.
-- **Bag across several shops:** grouped by shop, R80 delivery per shop, never more than the stock, totals that update as you change it. A badge on the Bag tab shows the count.
+- **Bag across several shops:** grouped by shop (delivery arranged with each seller), never more than the stock, totals that update as you change it. A badge on the Bag tab shows the count.
 - **Checkout, step 1:** delivery details (all required, South African cell number, 4-digit postal code, province), remembered for the next order. Paying arrives in Sprint 2.
 - **Sell:** apply to open a shop (it waits for approval), add and edit products with up to 4 photos (JPG, PNG or WebP, up to 8 MB, shrunk before upload), see what you keep after the 14% commission, hide and show products.
 - **Admin:** approve, decline, suspend and restore shops. Pending and suspended shops are hidden from shoppers.
@@ -113,7 +115,7 @@ Phone-first web app: plain HTML, CSS and JavaScript (no build step), Supabase fo
 1. **Put the code on GitHub.** Create an empty public repository called `pluger`, upload these files, then in Settings, Pages choose "Deploy from a branch", `main`, `/ (root)`. The app goes live at `https://<your-user>.github.io/pluger/`.
 2. **Connect Supabase (free plan).**
    - Create a project at supabase.com (region: closest to South Africa).
-   - SQL Editor: paste `supabase/001_profiles.sql`, Run. Then the same for `supabase/002_shops_products.sql`, `supabase/003_trust.sql`, `supabase/004_community.sql`, `supabase/005_payments.sql`, `supabase/006_launch.sql`, `supabase/007_run_safe.sql`, `supabase/008_notifications.sql` and `supabase/009_admin_todos.sql`, in that order (they also make the photo storage buckets).
+   - SQL Editor: paste `supabase/001_profiles.sql`, Run. Then the same for `supabase/002_shops_products.sql`, `supabase/003_trust.sql`, `supabase/004_community.sql`, `supabase/005_payments.sql`, `supabase/006_launch.sql`, `supabase/007_run_safe.sql`, `supabase/008_notifications.sql`, `supabase/009_admin_todos.sql` and `supabase/010_no_delivery_fee.sql`, in that order (they also make the photo storage buckets).
    - Authentication, URL Configuration: set the Site URL to the live address from step 1 and add it under Redirect URLs.
    - Project Settings, API Keys: copy the Project URL and the **publishable** key into `src/config.js`. Never the secret key.
    - Run `npm run stamp`, then upload the changed files.

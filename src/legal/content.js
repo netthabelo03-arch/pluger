@@ -56,7 +56,7 @@ export function terms(c = COMPANY) {
       ] },
       { heading: 'Buying', points: [
         'When you buy, your agreement for the product is with the seller. Pluger collects the payment for the seller, keeps it safe until delivery, and steps in if something goes wrong.',
-        'Prices are in rand and include VAT where the seller is registered for VAT. Delivery is R80 per shop. You see the full total before you pay.',
+        'Prices are in rand and include VAT where the seller is registered for VAT. Pluger adds no delivery fee: each seller arranges delivery with you, and any delivery cost is agreed with the seller directly. You see the full total before you pay.',
         'You pay through PayFast or Paystack. Your order is placed once payment is received. Unpaid orders are cancelled after 30 minutes.',
         `Sellers must send orders within ${SHIP_WITHIN_DAYS} business days with a tracked courier. You can follow the tracking number in Orders.`,
         'Tap “I got it” when your order arrives. If you don’t, it counts as delivered 14 days after it was sent, unless you have reported a problem.',
@@ -111,7 +111,7 @@ export function sellerTerms(c = COMPANY) {
         'Your listings must be true: real photos, the right sizes and an honest description.',
       ] },
       { heading: 'Fees and money', points: [
-        'Pluger keeps 14% of the price of the items you sell. You get the R80 delivery fee for each order. Payment fees (PayFast, Paystack) are paid by Pluger.',
+        'Pluger keeps 14% of the price of the items you sell. Delivery is yours to arrange with each buyer; agree and collect any delivery cost outside Pluger. Payment fees (PayFast, Paystack) are paid by Pluger.',
         'If an item was made from a Studio design, the designer’s 5% comes out of Pluger’s 14%, not your share.',
         'Your money for an order is released once the buyer confirms delivery, or 14 days after you send it if the buyer has not reported a problem.',
         'New sellers: up to 20 products, R5 000 in sales and tracked courier only until 2 successful orders. Your money is held until then.',

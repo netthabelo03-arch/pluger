@@ -1,5 +1,6 @@
 // The bag: what a shopper wants to buy, kept on this phone until checkout.
-// Items from several shops can share one bag; each shop charges delivery once.
+// Items from several shops can share one bag. Pluger adds no delivery fee:
+// each seller arranges delivery with the buyer outside Pluger.
 
 import { DELIVERY_FEE_CENTS } from './money.js';
 import { isLive } from './catalog.js';

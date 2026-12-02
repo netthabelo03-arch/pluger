@@ -355,7 +355,7 @@ export async function renderAdminMoney({ session }) {
         note,
         message.node,
         el('div', { class: 'line__actions' }, [refund, close]),
-        el('p', { class: 'field__hint', text: pr.reason === 'changed_mind' ? 'Changed mind: refund once the item is back with the seller, unused. The buyer pays the return delivery, so refund the item price; the R80 delivery may be kept (refund it in PayFast or Paystack for the item price only).' : 'Refund records it, takes it off the seller’s wallet and restocks. Return the money in the PayFast or Paystack dashboard.' }),
+        el('p', { class: 'field__hint', text: pr.reason === 'changed_mind' ? 'Changed mind: refund once the item is back with the seller, unused. The buyer pays to send it back.' : 'Refund records it, takes it off the seller’s wallet and restocks. Return the money in the PayFast or Paystack dashboard.' }),
       ]);
     });
 

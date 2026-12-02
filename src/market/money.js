@@ -1,7 +1,14 @@
 // Money is kept in cents (whole numbers) everywhere, so sums never drift.
 
-/** Delivery is charged once per shop in the bag. */
-export const DELIVERY_FEE_CENTS = 8000;
+/**
+ * Pluger charges no delivery fee: each seller arranges delivery with the
+ * buyer and charges for it outside Pluger (2 Dec 2026). Kept as a constant so
+ * the order records and totals still have a delivery line (always R0).
+ */
+export const DELIVERY_FEE_CENTS = 0;
+
+/** What buyers are told about delivery. */
+export const DELIVERY_NOTE = 'Delivery is arranged with the seller, outside Pluger.';
 
 /** Pluger's commission on each sale (used from Sprint 2, shown to sellers now). */
 export const COMMISSION_RATE = 0.14;

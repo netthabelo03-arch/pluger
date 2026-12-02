@@ -1,4 +1,4 @@
-// The bag, grouped by shop, with delivery charged once per shop.
+// The bag, grouped by shop. Delivery is arranged with each seller, outside Pluger.
 
 import { getProductsById } from '../market/api.js';
 import { readBag, writeBag, priceBag, setQty, removeFromBag, MAX_PER_ITEM } from '../market/bag.js';
@@ -59,13 +59,13 @@ export async function renderBag({ session }) {
           ]),
         ]),
       ])),
-      el('div', { class: 'sum-row sum-row--small' }, [el('span', { text: 'Delivery from this shop' }), el('span', { text: formatRand(group.delivery) })]),
+      el('p', { class: 'line__meta', text: 'Delivery: arranged with this seller, outside Pluger.' }),
     ]));
 
     const summary = bag.groups.length ? [el('div', { class: 'bag-total stack' }, [
       el('div', { class: 'summary' }, [
         el('div', { class: 'sum-row' }, [el('span', { text: `Items (${bag.count})` }), el('span', { text: formatRand(bag.subtotal) })]),
-        el('div', { class: 'sum-row' }, [el('span', { text: `Delivery (${bag.groups.length} shop${bag.groups.length === 1 ? '' : 's'})` }), el('span', { text: formatRand(bag.delivery) })]),
+        ...(bag.delivery ? [el('div', { class: 'sum-row' }, [el('span', { text: 'Delivery' }), el('span', { text: formatRand(bag.delivery) })])] : []),
         el('div', { class: 'sum-row sum-row--total' }, [el('span', { text: 'Total' }), el('span', { text: formatRand(bag.total) })]),
       ]),
       el('a', { href: '#/checkout', class: 'button button--primary', text: 'Checkout' }),

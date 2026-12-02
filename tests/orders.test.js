@@ -1,17 +1,18 @@
 import { test } from 'node:test';
+import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import {
   splitShopOrder, withinSalesLimit, isEstablished, walletTotals, payoutBlocked, checkTracking, checkBank,
   namesMatch, maskAccount, autoConfirmAt, orderNumber, MIN_PAYOUT_CENTS,
 } from '../src/market/orders.js';
 
-test('a shop order splits into commission, seller earnings and delivery, to the cent', () => {
+test('a shop order splits into commission and seller earnings, to the cent', () => {
   const split = splitShopOrder([{ price_cents: 89900, qty: 2 }, { price_cents: 24900, qty: 1 }]);
   assert.equal(split.items, 204700);
-  assert.equal(split.delivery, 8000);
-  assert.equal(split.total, 212700);
+  assert.equal(split.delivery, 0, 'no delivery fee: sellers arrange delivery outside Pluger');
+  assert.equal(split.total, 204700);
   assert.equal(split.commission, 28658); // 14% of R2 047.00
-  assert.equal(split.sellerEarns, 204700 - 28658 + 8000);
+  assert.equal(split.sellerEarns, 204700 - 28658);
   assert.equal(split.hambaKeeps, 28658);
   assert.equal(split.sellerEarns + split.commission, split.total, 'every cent is accounted for');
 });
@@ -21,7 +22,7 @@ test('a Studio design earns its designer 5%, out of Pluger’s commission', () =
   assert.deepEqual(split.royalties, [{ design_id: 'd1', amount: 5000 }]);
   assert.equal(split.commission, 15400);
   assert.equal(split.hambaKeeps, 10400);
-  assert.equal(split.sellerEarns, 110000 - 15400 + 8000, 'the seller is not charged for the royalty');
+  assert.equal(split.sellerEarns, 110000 - 15400, 'the seller is not charged for the royalty');
 });
 
 test('new sellers: R5 000 in sales, and graduate after 2 successful orders', () => {
@@ -76,4 +77,13 @@ test('the bank’s account name must match the name on the ID', () => {
 test('orders confirm themselves 14 days after shipping; order numbers are short', () => {
   assert.equal(autoConfirmAt('2026-12-01T10:00:00.000Z'), '2026-12-15T10:00:00.000Z');
   assert.equal(orderNumber('7f3k2q9a-1234'), 'PL-7F3K2Q');
+});
+
+test('no delivery fee anywhere: not in prices, the database or the legal pages', () => {
+  const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
+  assert.doesNotMatch(read('../supabase/010_no_delivery_fee.sql'), /8000/);
+  assert.doesNotMatch(read('../supabase/005_payments.sql'), /8000/);
+  const legal = read('../src/legal/content.js');
+  assert.doesNotMatch(legal, /R80/);
+  assert.match(legal, /Pluger adds no delivery fee/);
 });

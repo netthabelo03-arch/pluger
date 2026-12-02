@@ -143,7 +143,7 @@ export async function renderSell({ session, navigate }) {
       el('h1', { class: 'title', text: 'Sell on Pluger' }),
       el('ul', { class: 'plain-list' }, [
         el('li', { text: 'Free to open a shop. Pluger keeps 14% of each sale; you keep the rest.' }),
-        el('li', { text: 'Buyers pay R80 delivery per shop, which goes to you to send the parcel.' }),
+        el('li', { text: 'You arrange delivery with each buyer yourself (courier or collection) and agree any delivery cost with them outside Pluger. Pluger adds no delivery fee.' }),
         el('li', { text: 'Every shop and every product is checked before it goes live, to keep fakes off Pluger. We will call you.' }),
       ]),
       shopForm({ shop: null, profile, session, withPhotos: true, onSaved: () => navigate('#/sell') }),

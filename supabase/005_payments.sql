@@ -2,7 +2,7 @@
 -- Run after 004_community.sql: SQL Editor, paste, Run. Safe to run again.
 --
 -- Money rules (see src/market/orders.js): per shop order the seller earns
--- items - 14% + R80 delivery; a Studio designer earns 5% of their design's
+-- items - 14% (no delivery fee since 2 Dec 2026: sellers arrange delivery outside Pluger); a Studio designer earns 5% of their design's
 -- sales out of Hamba's 14%. Earnings are pending until delivery; a new
 -- seller's money is released after their first 2 successful orders.
 
@@ -229,7 +229,7 @@ begin
   loop
     if shop_row.shop_status <> 'approved' then raise exception 'A shop in your bag is not open' using errcode = '22023'; end if;
     insert into public.shop_orders (order_id, shop_id, items_cents, delivery_cents, commission_cents, seller_earns_cents)
-    values (new_order, shop_row.shop_id, 0, 8000, 0, 0) returning id into shop_order;
+    values (new_order, shop_row.shop_id, 0, 0, 0, 0) returning id into shop_order;
     items_total := 0;
     for line in
       select p.id, p.title, p.photos[1] as photo, p.price_cents, p.stock, p.status, p.hidden, p.design_id, least(greatest(i.qty, 1), 10) as qty
@@ -251,8 +251,8 @@ begin
       raise exception 'One of the shops in your bag has reached its limit for new sellers. Remove its items to continue.' using errcode = '22023';
     end if;
     commission := round(items_total * 0.14);
-    update public.shop_orders set items_cents = items_total, commission_cents = commission, seller_earns_cents = items_total - commission + 8000 where id = shop_order;
-    grand_total := grand_total + items_total + 8000;
+    update public.shop_orders set items_cents = items_total, commission_cents = commission, seller_earns_cents = items_total - commission where id = shop_order;
+    grand_total := grand_total + items_total;
   end loop;
   update public.orders set total_cents = grand_total where id = new_order;
   return new_order;

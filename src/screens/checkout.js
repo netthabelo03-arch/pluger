@@ -101,7 +101,7 @@ export async function renderCheckout({ session }) {
 
   const summary = el('div', { class: 'summary' }, [
     ...bag.groups.map((g) => el('div', { class: 'sum-row' }, [
-      el('span', { text: `${g.shop.name}: ${g.lines.reduce((n, l) => n + l.qty, 0)} item${g.lines.reduce((n, l) => n + l.qty, 0) === 1 ? '' : 's'} + delivery` }),
+      el('span', { text: `${g.shop.name}: ${g.lines.reduce((n, l) => n + l.qty, 0)} item${g.lines.reduce((n, l) => n + l.qty, 0) === 1 ? '' : 's'}` }),
       el('span', { text: formatRand(g.subtotal + g.delivery) }),
     ])),
     el('div', { class: 'sum-row sum-row--total' }, [el('span', { text: 'Total' }), el('span', { text: formatRand(bag.total) })]),
