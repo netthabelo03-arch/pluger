@@ -31,6 +31,7 @@ export const AUDIENCES = [
 ];
 
 export const SORTS = [
+  { id: 'popular', name: 'Most popular' },
   { id: 'new', name: 'Newest' },
   { id: 'price-low', name: 'Price: low to high' },
   { id: 'price-high', name: 'Price: high to low' },
@@ -59,6 +60,20 @@ export function categoryLabel(product) {
 }
 
 /** Tidy filters from the screen: unknown values are dropped. */
+/** Most bought first, then most viewed, then newest. */
+export function popularFirst(a, b) {
+  return (b.sold_count ?? 0) - (a.sold_count ?? 0)
+    || (b.view_count ?? 0) - (a.view_count ?? 0)
+    || String(b.created_at ?? '').localeCompare(String(a.created_at ?? ''));
+}
+
+/** "3 sold · 120 views" for the seller. */
+export function popularityText(product) {
+  const sold = product.sold_count ?? 0;
+  const views = product.view_count ?? 0;
+  return `${sold} sold · ${views} view${views === 1 ? '' : 's'}`;
+}
+
 export function cleanFilters({ q = '', category = '', type = '', audience = '', min = null, max = null, sort = 'new' } = {}) {
   const lo = Number.isInteger(min) && min >= 0 ? min : null;
   const hi = Number.isInteger(max) && max >= 0 ? max : null;
@@ -121,6 +136,7 @@ export function filterProducts(products, filters) {
     && (f.max === null || p.price_cents <= f.max)
     && matchesSearch(p, f.q));
   const by = {
+    popular: popularFirst,
     new: (a, b) => String(b.created_at).localeCompare(String(a.created_at)),
     'price-low': (a, b) => a.price_cents - b.price_cents || String(b.created_at).localeCompare(String(a.created_at)),
     'price-high': (a, b) => b.price_cents - a.price_cents || String(b.created_at).localeCompare(String(a.created_at)),

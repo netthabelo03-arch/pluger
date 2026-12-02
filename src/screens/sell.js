@@ -5,6 +5,7 @@ import { myShop, openShop, updateShop, shopProducts, setHidden, submitChecks, ge
 import { checkShop, checkApplicationPhotos, PHOTO_TYPES } from '../market/validate.js';
 import { formatRand, sellerShare, COMMISSION_RATE } from '../market/money.js';
 import { PRODUCT_STATUS, NEW_SELLER, canAddProduct } from '../market/review.js';
+import { popularityText } from '../market/catalog.js';
 import { input, textArea, showErrors, productPhoto } from '../market/ui.js';
 import { showPhone } from '../auth/validate.js';
 import { friendlyAuthError } from '../auth/errors.js';
@@ -170,6 +171,7 @@ export async function renderSell({ session, navigate }) {
         el('span', { class: `status status--${tone}`, text: review.tag }),
         ...(product.status === 'rejected' && product.review_note ? [el('span', { class: 'line__meta', text: `To fix: ${product.review_note}` })] : []),
         el('span', { class: 'line__meta', text: `${formatRand(product.price_cents)} · you get ${formatRand(sellerShare(product.price_cents))}` }),
+        el('span', { class: 'line__meta', text: popularityText(product) }),
         el('span', { class: product.stock === 0 ? 'line__meta stock--out' : 'line__meta', text: `${product.stock === 0 ? 'Sold out' : `${product.stock} in stock`}${product.hidden ? ' · Hidden' : ''}` }),
         el('div', { class: 'line__actions' }, [el('a', { href: `#/sell/edit/${product.id}`, class: 'text-link', text: 'Edit' }), toggle]),
       ]),

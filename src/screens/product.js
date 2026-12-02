@@ -1,6 +1,6 @@
 // One product: photos, price, shop, stock, and Add to bag.
 
-import { getProduct } from '../market/api.js';
+import { getProduct, countView } from '../market/api.js';
 import { addToBag, readBag, writeBag, MAX_PER_ITEM } from '../market/bag.js';
 import { formatRand, DELIVERY_NOTE } from '../market/money.js';
 import { categoryLabel } from '../market/catalog.js';
@@ -22,6 +22,8 @@ export async function renderProduct({ session, route }) {
   }
 
   const own = product.shop?.owner_id && product.shop.owner_id === session?.user?.id;
+  // Counts towards "Most popular" (once a day per person, never the shop's owner).
+  if (!own && product.status === 'approved') countView(product.id, session?.user?.id ?? null);
   const photos = (product.photos?.length ? product.photos : ['']).map((path, i) => el('div', { class: 'gallery__item' }, [productPhoto(path, `${product.title}, photo ${i + 1}`, { large: true })]));
   const gallery = el('div', { class: 'gallery', tabindex: '0', 'aria-label': 'Photos' }, photos);
 

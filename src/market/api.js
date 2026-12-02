@@ -5,7 +5,7 @@
 
 import { getClient } from '../auth/client.js';
 import { isConfigured, SUPABASE_URL } from '../config.js';
-import { filterProducts, cleanFilters, isLive, soldOutCutoff, stampSoldOut } from './catalog.js';
+import { filterProducts, cleanFilters, isLive, soldOutCutoff, stampSoldOut, popularFirst } from './catalog.js';
 import { needsReview, canAddProduct } from './review.js';
 import { SAMPLE_SHOPS, SAMPLE_PRODUCTS } from './seed.js';
 import { shrinkPhoto, blobToDataUrl } from './photos.js';
@@ -14,7 +14,7 @@ const BUCKET = 'product-photos';
 const CHECKS_BUCKET = 'seller-checks';
 const CHECK_COLUMNS = 'shop_id, owner_id, id_photo, selfie, stock_photo, checklist, call_notes, decided_by, decided_at, documents_deleted_at, created_at';
 const SHOP_COLUMNS = 'id, owner_id, name, about, city, phone, status, created_at';
-const PRODUCT_COLUMNS = `id, shop_id, title, description, category, subcategory, audience, status, review_note, price_cents, stock, sold_out_at, photos, hidden, created_at, shop:shops!inner(${SHOP_COLUMNS})`;
+const PRODUCT_COLUMNS = `id, shop_id, title, description, category, subcategory, audience, status, review_note, price_cents, stock, sold_out_at, sold_count, view_count, photos, hidden, created_at, shop:shops!inner(${SHOP_COLUMNS})`;
 
 /** A saved photo path as an address the browser can show. */
 export function photoUrl(path) {
@@ -42,12 +42,17 @@ const supabaseMarket = {
       const safe = word.replace(/[%_,().*\\]/g, '');
       if (safe) query = query.or(`title.ilike.%${safe}%,description.ilike.%${safe}%,subcategory.ilike.%${safe}%`);
     }
-    if (f.sort === 'price-low') query = query.order('price_cents', { ascending: true });
+    if (f.sort === 'popular') query = query.order('sold_count', { ascending: false }).order('view_count', { ascending: false });
+    else if (f.sort === 'price-low') query = query.order('price_cents', { ascending: true });
     else if (f.sort === 'price-high') query = query.order('price_cents', { ascending: false });
     query = query.order('created_at', { ascending: false }).limit(limit);
     const { data, error } = await query;
     if (error) throw error;
     return data;
+  },
+  async countView(productId, viewer) {
+    const client = await getClient();
+    await client.rpc('count_product_view', { product: productId, viewer });
   },
   async getProduct(id) {
     const client = await getClient();
@@ -82,7 +87,7 @@ const supabaseMarket = {
   },
   async shopProducts(shopId) {
     const client = await getClient();
-    const { data, error } = await client.from('products').select(PRODUCT_COLUMNS).eq('shop_id', shopId).order('created_at', { ascending: false });
+    const { data, error } = await client.from('products').select(PRODUCT_COLUMNS).eq('shop_id', shopId).order('sold_count', { ascending: false }).order('view_count', { ascending: false }).order('created_at', { ascending: false });
     if (error) throw error;
     return data;
   },
@@ -263,9 +268,20 @@ export function createDemoMarket(store = pickStore()) {
       save(data);
       return found;
     },
+    async countView(productId, viewer, viewerId = null) {
+      const data = load();
+      const product = data.products.find((p) => p.id === productId);
+      if (!product || data.shops.find((x) => x.id === product.shop_id)?.owner_id === viewerId) return;
+      const key = `${productId}:${viewerId ?? viewer}:${new Date().toISOString().slice(0, 10)}`;
+      data.views = (data.views ?? []).filter((v) => v.slice(-10) >= new Date(Date.now() - 86400000).toISOString().slice(0, 10));
+      if (data.views.includes(key)) return;
+      data.views.push(key);
+      product.view_count = (product.view_count ?? 0) + 1;
+      save(data);
+    },
     async shopProducts(shopId) {
       const data = load();
-      return data.products.filter((p) => p.shop_id === shopId).sort((a, b) => b.created_at.localeCompare(a.created_at)).map((p) => withShop(data, p));
+      return data.products.filter((p) => p.shop_id === shopId).sort(popularFirst).map((p) => withShop(data, p));
     },
     async uploadPhoto(_shopId, file) {
       // Smaller than real uploads, so a few fit in the browser's storage.
@@ -358,6 +374,17 @@ function use() {
 
 export const listProducts = (filters, limit) => use().listProducts(filters, limit);
 export const getProduct = (id, viewerId, admin) => use().getProduct(id, viewerId, admin);
+/** Count one view of a product (once a day per person; the shop's owner is not counted). Never throws. */
+export function countView(productId, viewerId = null) {
+  let viewer = viewerId;
+  if (!viewer) {
+    try {
+      viewer = localStorage.getItem('pluger.viewer');
+      if (!viewer) { viewer = crypto.randomUUID(); localStorage.setItem('pluger.viewer', viewer); }
+    } catch { viewer = crypto.randomUUID(); }
+  }
+  return Promise.resolve().then(() => use().countView(productId, viewer, viewerId)).catch(() => {});
+}
 /** @returns {Promise<Map<string, object>>} the products by id (missing ones are left out) */
 export async function getProductsById(ids) {
   const list = await use().getProducts([...new Set(ids)]);

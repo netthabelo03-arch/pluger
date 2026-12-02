@@ -13,7 +13,7 @@ import { friendlyAuthError } from '../auth/errors.js';
 const SEARCH_ICON = '<circle cx="11" cy="11" r="7"></circle><path d="M20 20l-4-4"></path>';
 
 // Filters live while the app is open, so going to a product and back keeps them.
-const remembered = { q: '', min: '', max: '', sort: 'new', audience: '', type: '', typeFor: '' };
+const remembered = { q: '', min: '', max: '', sort: 'popular', audience: '', type: '', typeFor: '' };
 
 export async function renderSearch({ session, route }) {
   const { profile } = await loadViewer(session);
@@ -76,7 +76,7 @@ export async function renderSearch({ session, route }) {
         el('button', { type: 'button', class: 'button button--quiet', text: 'Clear filters' }),
       ]));
       results.querySelector('.empty button')?.addEventListener('click', () => {
-        box.value = ''; min.value = ''; max.value = ''; sort.value = 'new'; audience.value = ''; remembered.type = '';
+        box.value = ''; min.value = ''; max.value = ''; sort.value = 'popular'; audience.value = ''; remembered.type = '';
         if (category) window.location.hash = '#/search';
         else run();
       });

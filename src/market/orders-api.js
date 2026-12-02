@@ -217,6 +217,11 @@ export function createDemoOrders(store = pickStore(), isAdminUser = () => false)
   const withParts = (d, order) => ({ ...order, parts: order.parts.map((p) => ({ ...p, shop: shopOf(p.shop_id) })) });
   const shopOf = (id) => { const s = market()?.shops.find((x) => x.id === id); return s ? { name: s.name, city: s.city } : null; };
   const findPart = (d, partId) => { for (const o of d.orders) { const p = o.parts.find((x) => x.id === partId); if (p) return { order: o, part: p }; } return {}; };
+  const addSold = (lines, sign) => {
+    const m = market();
+    for (const l of lines) { const p = m.products.find((x) => x.id === l.product_id); if (p) p.sold_count = Math.max(0, (p.sold_count ?? 0) + sign * l.qty); }
+    saveMarket(m);
+  };
   const restock = (lines) => {
     const m = market();
     for (const l of lines) { const p = m.products.find((x) => x.id === l.product_id); if (p) { p.stock += l.qty; stampSoldOut(p); } }
@@ -270,6 +275,7 @@ export function createDemoOrders(store = pickStore(), isAdminUser = () => false)
         d.ledger.unshift({ id: crypto.randomUUID(), shop_id: part.shop_id, shop_order_id: part.id, kind: 'sale', amount: part.seller_earns_cents, released: false, cancelled: false, created_at: now() });
       }
       save(d);
+      addSold(order.parts.flatMap((part) => part.lines), 1);
     },
     async startPayment() {
       throw { message: 'Only test payments work in demo mode.' };
@@ -359,6 +365,7 @@ export function createDemoOrders(store = pickStore(), isAdminUser = () => false)
       Object.assign(part, { status: 'refunded', refunded_at: now(), refund_note: note.trim() });
       save(d);
       restock(part.lines);
+      addSold(part.lines, -1);
     },
     async adminPayouts() {
       const d = load();

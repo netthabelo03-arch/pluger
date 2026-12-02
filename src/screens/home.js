@@ -43,7 +43,7 @@ export function emptyState(session, profile) {
 }
 
 export async function renderHome({ session }) {
-  const [{ profile }, latest] = await Promise.all([loadViewer(session), listProducts({ sort: 'new' }, 4).catch(() => [])]);
+  const [{ profile }, latest] = await Promise.all([loadViewer(session), listProducts({ sort: 'popular' }, 4).catch(() => [])]);
 
   const search = el('a', { href: '#/search', class: 'search search--link' }, [
     icon(SEARCH_ICON, 18),
@@ -68,7 +68,7 @@ export async function renderHome({ session }) {
     search,
     chips,
     cards,
-    el('div', { class: 'section-head' }, [el('h2', { class: 'section-title', text: 'New in' }), ...(latest.length ? [el('a', { href: '#/search', class: 'see-all', text: 'See all' })] : [])]),
+    el('div', { class: 'section-head' }, [el('h2', { class: 'section-title', text: 'Popular now' }), ...(latest.length ? [el('a', { href: '#/search', class: 'see-all', text: 'See all' })] : [])]),
     ...(latest.length ? [productGrid(latest), ...sampleNote(isDemo())] : [el('div', { class: 'empty' }, [
       el('h3', { class: 'empty__title', text: empty.heading }),
       el('p', { class: 'empty__text', text: empty.text }),
