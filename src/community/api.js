@@ -7,12 +7,20 @@ import { isConfigured } from '../config.js';
 import { shrinkPhoto, blobToDataUrl } from '../market/photos.js';
 import { upsertRating, HIDE_AFTER_REPORTS, newShareToken } from './rules.js';
 import { checkContact, MAX_CIRCLE } from './safety.js';
+import { MAX_CREW_REQUESTS, CREW_WAIT_DAYS } from './rules.js';
 import { SAMPLE_DESIGNS, SAMPLE_CREWS, SAMPLE_ROUTES } from './seed.js';
 
 const DESIGN_BUCKET = 'design-images';
 const DESIGN_COLUMNS = 'id, designer_id, designer_name, title, about, kind, image, status, review_note, reports, hidden, created_at';
 const CREW_COLUMNS = 'id, owner_id, name, area, days, time, pace, meet_point, meet_lat, meet_lng, reports, hidden, created_at';
 const ROUTE_COLUMNS = 'id, added_by, name, area, distance_km, tip, start_lat, start_lng, reports, hidden, created_at';
+
+/** A crew as the viewer sees it: their status (none, pending, approved, declined), and if they started it. */
+function withStatus(crew, members, mine, viewerId, waiting = 0) {
+  const own = Boolean(viewerId) && crew.owner_id === viewerId;
+  const status = own ? 'approved' : (mine?.status ?? 'none');
+  return { ...crew, members, status, joined: status === 'approved', own, waiting: own ? waiting : 0, decided_at: mine?.decided_at ?? null };
+}
 
 /** Counts come from functions, so who voted or joined stays private. */
 async function counts(client, fn, key) {
@@ -75,30 +83,50 @@ const supabaseCommunity = {
 
   async listCrews(viewerId) {
     const client = await getClient();
-    const [{ data, error }, mine, members] = await Promise.all([
+    const [{ data, error }, mine, members, waiting] = await Promise.all([
       client.from('crews').select(CREW_COLUMNS).eq('hidden', false).order('created_at', { ascending: false }).limit(200),
-      viewerId ? client.from('crew_members').select('crew_id').eq('user_id', viewerId) : { data: [] },
+      viewerId ? client.from('crew_members').select('crew_id, status, decided_at').eq('user_id', viewerId) : { data: [] },
       counts(client, 'crew_member_counts', 'crew_id'),
+      viewerId ? client.rpc('my_crew_requests') : { data: [] },
     ]);
     if (error) throw error;
-    const joined = new Set((mine.data ?? []).map((m) => m.crew_id));
-    return data.map((c) => ({ ...c, members: members.get(c.id) ?? 0, joined: joined.has(c.id) }));
+    const status = new Map((mine.data ?? []).map((m) => [m.crew_id, m]));
+    const wait = new Map((waiting.data ?? []).map((w) => [w.crew_id, Number(w.waiting)]));
+    return data.map((c) => withStatus(c, members.get(c.id) ?? 0, status.get(c.id), viewerId, wait.get(c.id) ?? 0));
   },
   async createCrew(userId, crew) {
     const client = await getClient();
     const { data, error } = await client.from('crews').insert({ owner_id: userId, ...crew }).select('id').single();
     if (error) throw error;
-    await this.joinCrew(data.id, userId, true);
+    const { error: joinError } = await client.rpc('request_crew', { crew: data.id, note: '' });
+    if (joinError) throw joinError;
   },
-  async joinCrew(crewId, userId, on) {
+  async requestCrew(crewId, _userId, note = '') {
     const client = await getClient();
-    const { error } = on
-      ? await client.from('crew_members').insert({ crew_id: crewId, user_id: userId })
-      : await client.from('crew_members').delete().eq('crew_id', crewId).eq('user_id', userId);
-    if (error && error.code !== '23505') throw error;
-    // Tell the crew's starter by email (once Resend is set up). Never blocks joining.
-    if (on && !error) client.functions.invoke('notify', { body: { event: 'crew_join', crew_id: crewId } }).catch(() => {});
+    const { data, error } = await client.rpc('request_crew', { crew: crewId, note });
+    if (error) throw error;
+    // Tell the crew's starter. Never blocks the request.
+    if (data === 'pending') client.functions.invoke('notify', { body: { event: 'crew_request', crew_id: crewId } }).catch(() => {});
+    return data;
   },
+  async leaveCrew(crewId, userId) {
+    const client = await getClient();
+    const { error } = await client.from('crew_members').delete().eq('crew_id', crewId).eq('user_id', userId);
+    if (error) throw error;
+  },
+  async crewPeople(crewId) {
+    const client = await getClient();
+    const { data, error } = await client.rpc('crew_people', { crew: crewId });
+    if (error) throw error;
+    return data.map((p) => ({ ...p, other_crews: Number(p.other_crews) }));
+  },
+  async decideCrew(crewId, runnerId, approve) {
+    const client = await getClient();
+    const { error } = await client.rpc('decide_crew_request', { crew: crewId, runner: runnerId, approve });
+    if (error) throw error;
+    if (approve) client.functions.invoke('notify', { body: { event: 'crew_approved', crew_id: crewId, runner_id: runnerId } }).catch(() => {});
+  },
+
 
   async listRoutes(viewerId) {
     const client = await getClient();
@@ -306,11 +334,18 @@ export function createDemoCommunity(store = pickStore()) {
     votes: (d.base_votes ?? 0) + data.votes.filter((v) => v.design_id === d.id).length,
     voted: data.votes.some((v) => v.design_id === d.id && v.user_id === viewerId),
   });
-  const withMembers = (data, c, viewerId) => ({
-    ...c,
-    members: (c.base_members ?? 0) + data.members.filter((m) => m.crew_id === c.id).length,
-    joined: data.members.some((m) => m.crew_id === c.id && m.user_id === viewerId),
-  });
+  const withMembers = (data, c, viewerId) => withStatus(
+    c,
+    (c.base_members ?? 0) + data.members.filter((m) => m.crew_id === c.id && (m.status ?? 'approved') === 'approved').length,
+    data.members.find((m) => m.crew_id === c.id && m.user_id === viewerId),
+    viewerId,
+    data.members.filter((m) => m.crew_id === c.id && m.status === 'pending').length,
+  );
+  const ownCrew = (data, crewId, userId) => {
+    const crew = data.crews.find((c) => c.id === crewId);
+    if (!crew || crew.owner_id !== userId) throw { code: 42501 };
+    return crew;
+  };
   const reportsFor = (data, kind, id) => data.reports.filter((r) => r.kind === kind && r.item_id === id && !r.resolved);
   const listOf = (data, kind) => ({ design: data.designs, crew: data.crews, route: data.routes })[kind];
 
@@ -360,13 +395,43 @@ export function createDemoCommunity(store = pickStore()) {
       const data = load();
       const id = `c-${crypto.randomUUID()}`;
       data.crews.unshift({ id, owner_id: userId, ...crew, reports: 0, hidden: false, base_members: 0, created_at: now() });
-      data.members.push({ crew_id: id, user_id: userId });
+      data.members.push({ crew_id: id, user_id: userId, status: 'approved' });
       save(data);
     },
-    async joinCrew(crewId, userId, on) {
+    async requestCrew(crewId, userId, note = '', name = 'A runner') {
       const data = load();
-      data.members = data.members.filter((m) => !(m.crew_id === crewId && m.user_id === userId));
-      if (on) data.members.push({ crew_id: crewId, user_id: userId });
+      const crew = data.crews.find((c) => c.id === crewId && !c.hidden);
+      if (!crew) throw { code: '22023', message: 'This crew is no longer listed.' };
+      const found = data.members.find((m) => m.crew_id === crewId && m.user_id === userId);
+      if (crew.owner_id === userId) return 'approved';
+      if (found && found.status !== 'declined') return found.status;
+      if (found && Date.now() - Date.parse(found.decided_at) < CREW_WAIT_DAYS * 86400000) throw { code: '22023', message: 'The crew starter said no this time. You can ask again in a week.' };
+      if (data.members.filter((m) => m.user_id === userId && m.status === 'pending').length >= MAX_CREW_REQUESTS) throw { code: '22023', message: 'You have 5 requests waiting. Wait for an answer before asking another crew.' };
+      data.members = data.members.filter((m) => m !== found);
+      data.members.push({ crew_id: crewId, user_id: userId, status: 'pending', note: String(note ?? '').trim().slice(0, 120), name, since: now() });
+      save(data);
+      return 'pending';
+    },
+    async leaveCrew(crewId, userId) {
+      const data = load();
+      data.members = data.members.filter((m) => !(m.crew_id === crewId && m.user_id === userId && m.status !== 'declined'));
+      save(data);
+    },
+    async crewPeople(crewId, userId) {
+      const data = load();
+      ownCrew(data, crewId, userId);
+      return data.members
+        .filter((m) => m.crew_id === crewId && m.user_id !== userId && ['pending', 'approved'].includes(m.status ?? 'approved'))
+        .map((m) => ({ user_id: m.user_id, name: m.name ?? 'A runner', note: m.note ?? '', status: m.status ?? 'approved', since: m.since ?? null,
+          other_crews: data.members.filter((o) => o.user_id === m.user_id && o.crew_id !== crewId && (o.status ?? 'approved') === 'approved').length }))
+        .sort((a, b) => (a.status === b.status ? 0 : a.status === 'pending' ? -1 : 1));
+    },
+    async decideCrew(crewId, runnerId, approve, userId) {
+      const data = load();
+      ownCrew(data, crewId, userId);
+      const m = data.members.find((x) => x.crew_id === crewId && x.user_id === runnerId && (approve ? x.status === 'pending' : x.status !== 'declined'));
+      if (!m) throw { code: '22023', message: 'This runner is no longer waiting.' };
+      Object.assign(m, { status: approve ? 'approved' : 'declined', decided_at: now() });
       save(data);
     },
 
@@ -531,7 +596,10 @@ export const designsToReview = () => use().designsToReview();
 export const reviewDesign = (designId, status, note) => use().reviewDesign(designId, status, note);
 export const listCrews = (viewerId) => use().listCrews(viewerId);
 export const createCrew = (userId, crew) => use().createCrew(userId, crew);
-export const joinCrew = (crewId, userId, on) => use().joinCrew(crewId, userId, on);
+export const requestCrew = (crewId, userId, note, name) => use().requestCrew(crewId, userId, note, name);
+export const leaveCrew = (crewId, userId) => use().leaveCrew(crewId, userId);
+export const crewPeople = (crewId, userId) => use().crewPeople(crewId, userId);
+export const decideCrew = (crewId, runnerId, approve, userId) => use().decideCrew(crewId, runnerId, approve, userId);
 export const listRoutes = (viewerId) => use().listRoutes(viewerId);
 export const addRoute = (userId, route) => use().addRoute(userId, route);
 export const rateRoute = (routeId, userId, safe) => use().rateRoute(routeId, userId, safe);

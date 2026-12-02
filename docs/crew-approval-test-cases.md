@@ -1,0 +1,19 @@
+# Test cases: crew starters approve who joins
+
+Live app, two accounts (A starts a crew, B asks to join). `supabase/013_crew_approval.sql` is applied and `notify` is redeployed.
+
+| ID | Test Scenario | Test Case Description | Test Steps | Expected Result | Actual Result |
+|----|---------------|-----------------------|------------|-----------------|---------------|
+| CA-01 | Start | Starter is in | A: Run safe, Start a crew, fill in, Start crew | The crew shows "You started this crew", 1 runner, and a "Runners" button (no Join). | |
+| CA-02 | Ask | Ask with a note | B: Run safe, the crew, "Ask to join", type "I run 6 min/km", Send request | Button "Requested"; "Waiting for the crew starter. Tap Requested to cancel." Members stay at 1. | |
+| CA-03 | Ask | Starter is told | A's phone (notifications on) | "<B's name> asked to join <crew>"; also an email. | |
+| CA-04 | Decide | See who is waiting | A: Run safe, "Runners (1)" | Waiting (1): B's name, the note, "Not in other crews yet", Approve and Decline. | |
+| CA-05 | Decide | Approve | A taps Approve | Members 2; B's phone: "You're in <crew>" with days, time and meeting point. B sees "Joined". | |
+| CA-06 | Decide | Remove | A: Runners, Members, Remove on B | Members 1; B sees "Not this time" and cannot ask again for 7 days. | |
+| CA-07 | Decide | Decline | Another runner C asks; A taps Decline | C sees "Not this time"; tapping Ask is not possible for 7 days. | |
+| CA-08 | Ask | Cancel | B asks, then taps "Requested" | Back to "Ask to join"; A's waiting count goes down. | |
+| CA-09 | Ask | Leave | An approved runner taps "Joined", then "Tap again to leave" | Back to "Ask to join"; members go down by 1. Asking again needs approval. | |
+| CA-10 | Limits | 5 waiting | B asks 6 different crews | The 6th: "You have 5 requests waiting. Wait for an answer before asking another crew." | |
+| CA-11 | Limits | Note too long | Paste over 120 characters in the note | The box stops at 120 characters. | |
+| CA-12 | Privacy | Others | A third account looks at the crew | Only the member count; no names. | |
+| CA-13 | Existing | Already in | A runner who joined before this change | Still "Joined" and counted. | |

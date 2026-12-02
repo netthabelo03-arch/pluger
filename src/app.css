@@ -312,6 +312,15 @@ a.feature-card:hover { color: var(--color-text); border-color: var(--color-accen
 .vote { flex: none; align-self: center; min-width: 72px; min-height: 40px; padding: 0 12px; border-radius: 20px; cursor: pointer; font: inherit; font-weight: 700; font-size: 13px; border: 1.5px solid var(--color-outline); background: transparent; color: var(--color-text); }
 .vote--on { border-color: var(--color-accent); background: var(--color-accent); color: #000; }
 .vote--pink { border-color: var(--color-accent); background: var(--color-accent); color: #000; }
+.crew { flex-wrap: wrap; }
+.crew > .line__body { flex: 1 1 0; min-width: 0; }
+.crew__panel { flex-basis: 100%; }
+.crew__panel:empty { display: none; }
+.crew-people, .crew-ask { display: grid; gap: 10px; margin-top: 2px; padding: 12px; border-radius: 12px; background: var(--color-panel); border: 1px solid var(--color-line); }
+.crew-person { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; padding: 8px 0; border-top: 1px solid var(--color-line); }
+.crew-person__actions { display: flex; gap: 6px; flex-shrink: 0; }
+.crew__state { color: var(--color-link); }
+.crew .vote:disabled { opacity: .6; cursor: default; }
 .crew .vote--on { border-color: var(--color-outline); background: transparent; color: var(--color-text); }
 .vote:disabled { opacity: 0.6; cursor: not-allowed; }
 .design { display: flex; gap: 12px; align-items: flex-start; padding: 12px; border-radius: var(--radius-card); background: var(--color-surface); border: 1px solid var(--color-line); }

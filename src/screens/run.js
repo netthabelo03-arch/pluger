@@ -1,8 +1,8 @@
 // Run safe: share my run, crews to run with, and routes rated by runners.
 // Also the forms to start a crew (#/run/crew) and add a route (#/run/route).
 
-import { listCrews, joinCrew, createCrew, listRoutes, rateRoute, addRoute } from '../community/api.js';
-import { crewSchedule, feltSafe, checkCrew, checkRoute, WEEKDAYS } from '../community/rules.js';
+import { listCrews, requestCrew, leaveCrew, crewPeople, decideCrew, createCrew, listRoutes, rateRoute, addRoute } from '../community/api.js';
+import { crewSchedule, feltSafe, checkCrew, checkRoute, WEEKDAYS, crewJoinState, checkCrewNote, CREW_NOTE_MAX } from '../community/rules.js';
 import { cleanPoint, nearestFirst, routeStart, crewMeet, awayText, directionsLink, crewCalendar, checkMeetPoint } from '../community/safety.js';
 import { needLogin, reportControl, screenHead } from '../community/ui.js';
 import { input, showErrors, sampleNote } from '../market/ui.js';
@@ -89,22 +89,119 @@ export async function renderRun({ session, navigate }) {
   const crewList = el('div', { class: 'stack' });
   const routeList = el('div', { class: 'stack' });
 
-  function crewRow(crew) {
-    const button = el('button', { type: 'button', class: crew.joined ? 'vote vote--on' : 'vote vote--pink', 'aria-pressed': String(crew.joined), text: crew.joined ? 'Joined' : 'Join' });
+  const myName = session?.user?.user_metadata?.full_name || session?.user?.email?.split('@')[0] || 'A runner';
+
+  /** The starter's panel: runners waiting (approve or decline) and members (remove). */
+  function peoplePanel(crew, redraw) {
+    const box = el('div', { class: 'crew-people' }, [el('p', { class: 'line__meta', text: 'Loading…' })]);
+    (async () => {
+      try {
+        const people = await crewPeople(crew.id, userId);
+        const waiting = people.filter((p) => p.status === 'pending');
+        const members = people.filter((p) => p.status === 'approved');
+        const person = (p) => {
+          const error = el('p', { class: 'field__error', role: 'alert' });
+          error.hidden = true;
+          const act = (button, approve) => button.addEventListener('click', () => whileBusy(button, '…', async () => {
+            try {
+              await decideCrew(crew.id, p.user_id, approve, userId);
+              if (p.status === 'pending') crew.waiting = Math.max(0, crew.waiting - 1);
+              if (approve) crew.members += 1;
+              else if (p.status === 'approved') crew.members -= 1;
+              redraw();
+            } catch (e) { error.textContent = friendlyAuthError(e); error.hidden = false; }
+          }));
+          const buttons = p.status === 'pending'
+            ? [el('button', { type: 'button', class: 'button button--primary button--small', text: 'Approve' }), el('button', { type: 'button', class: 'button button--quiet button--small', text: 'Decline' })]
+            : [el('button', { type: 'button', class: 'button button--quiet button--small', text: 'Remove' })];
+          if (p.status === 'pending') { act(buttons[0], true); act(buttons[1], false); } else act(buttons[0], false);
+          return el('div', { class: 'crew-person' }, [
+            el('div', { class: 'line__body' }, [
+              el('b', { text: p.name }),
+              ...(p.note ? [el('span', { class: 'line__meta', text: `“${p.note}”` })] : []),
+              el('span', { class: 'line__meta', text: p.other_crews ? `In ${p.other_crews} other crew${p.other_crews === 1 ? '' : 's'}` : 'Not in other crews yet' }),
+              error,
+            ]),
+            el('div', { class: 'crew-person__actions' }, buttons),
+          ]);
+        };
+        box.replaceChildren(
+          el('b', { text: waiting.length ? `Waiting (${waiting.length})` : 'Nobody waiting' }),
+          ...waiting.map(person),
+          ...(members.length ? [el('b', { text: `Members (${members.length})` }), ...members.map(person)] : []),
+          el('p', { class: 'line__meta', text: 'Only approve people you are happy to run with. Removed or declined runners can ask again after a week.' }),
+        );
+      } catch (e) { box.replaceChildren(el('p', { class: 'field__error', text: friendlyAuthError(e) })); }
+    })();
+    return box;
+  }
+
+  /** "Say hi" form sent with a request to join. */
+  function askForm(crew, done) {
+    const note = el('textarea', { class: 'input', rows: '2', maxlength: String(CREW_NOTE_MAX), 'aria-label': 'Note to the crew starter', placeholder: 'Optional, like "I run 6 min/km and live nearby."' });
+    const send = el('button', { type: 'submit', class: 'button button--primary button--small', text: 'Send request' });
     const error = el('p', { class: 'field__error', role: 'alert' });
     error.hidden = true;
-    button.addEventListener('click', () => {
-      if (!userId) { needLogin(navigate); return; }
-      whileBusy(button, '…', async () => {
-        try {
-          await joinCrew(crew.id, userId, !crew.joined);
-          crew.joined = !crew.joined;
-          crew.members += crew.joined ? 1 : -1;
-          Object.assign(crews.find((c) => c.id === crew.id) ?? {}, { joined: crew.joined, members: crew.members });
-          row.replaceWith(crewRow(crew));
-        } catch (e) { error.textContent = friendlyAuthError(e); error.hidden = false; }
+    const form = el('form', { class: 'crew-ask' }, [
+      el('label', { class: 'line__meta', text: 'Say hi to the crew starter. They see your name and this note.' }),
+      note, error, send,
+    ]);
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const checked = checkCrewNote(note.value);
+      if (!checked.ok) { error.textContent = checked.error; error.hidden = false; return; }
+      whileBusy(send, 'Sending…', async () => {
+        try { crew.status = await requestCrew(crew.id, userId, checked.note, myName); done(); } catch (e) { error.textContent = friendlyAuthError(e); error.hidden = false; }
       });
     });
+    return form;
+  }
+
+  function crewRow(crew) {
+    const state = crewJoinState(crew);
+    const redraw = () => {
+      Object.assign(crews.find((c) => c.id === crew.id) ?? {}, crew);
+      row.replaceWith(crewRow(crew));
+    };
+    const panel = el('div', { class: 'crew__panel' });
+    const error = el('p', { class: 'field__error', role: 'alert' });
+    error.hidden = true;
+    let button;
+    if (crew.own) {
+      button = el('button', { type: 'button', class: crew.waiting ? 'vote vote--pink' : 'vote', 'aria-expanded': 'false', text: crew.waiting ? `Runners (${crew.waiting})` : 'Runners' });
+      button.addEventListener('click', () => {
+        const open = button.getAttribute('aria-expanded') === 'true';
+        button.setAttribute('aria-expanded', String(!open));
+        panel.replaceChildren(...(open ? [] : [peoplePanel(crew, redraw)]));
+      });
+    } else {
+      button = el('button', { type: 'button', class: crew.status === 'approved' ? 'vote vote--on' : crew.status === 'none' ? 'vote vote--pink' : 'vote', 'aria-pressed': String(crew.status === 'approved'), text: state.button });
+      if (state.disabled) button.disabled = true;
+      let armed = false;
+      button.addEventListener('click', () => {
+        if (!userId) { needLogin(navigate); return; }
+        if (crew.status === 'none') {
+          const open = panel.childElementCount > 0;
+          panel.replaceChildren(...(open ? [] : [askForm(crew, redraw)]));
+          return;
+        }
+        if (crew.status === 'approved' && !armed) {
+          armed = true;
+          button.textContent = 'Tap again to leave';
+          setTimeout(() => { armed = false; if (button.isConnected) button.textContent = state.button; }, 4000);
+          return;
+        }
+        whileBusy(button, '…', async () => {
+          try {
+            await leaveCrew(crew.id, userId);
+            if (crew.status === 'approved') crew.members -= 1;
+            crew.status = 'none';
+            crew.joined = false;
+            redraw();
+          } catch (e) { error.textContent = friendlyAuthError(e); error.hidden = false; }
+        });
+      });
+    }
     const { button: reportButton, holder } = reportControl({ kind: 'crew', itemId: crew.id, session, navigate });
     const row = el('div', { class: 'crew' }, [
       el('div', { class: 'line__body' }, [
@@ -117,10 +214,12 @@ export async function renderRun({ session, navigate }) {
           calendarLink(crew),
           reportButton,
         ]),
+        ...(state.line ? [el('span', { class: 'line__meta crew__state', text: state.line })] : []),
         holder,
         error,
       ]),
       button,
+      panel,
     ]);
     return row;
   }
@@ -180,6 +279,7 @@ export async function renderRun({ session, navigate }) {
     el('div', { class: 'filters' }, [area, near]),
     nearNote,
     el('div', { class: 'section-head' }, [el('h2', { class: 'section-title', text: areaFilter ? `Crews in ${areaFilter}` : 'Crews' }), el('a', { href: '#/run/crew', class: 'see-all', text: 'Start a crew' })]),
+    el('p', { class: 'line__meta', text: 'Each crew\u2019s starter approves who joins.' }),
     crewList,
     el('div', { class: 'section-head' }, [el('h2', { class: 'section-title', text: 'Routes rated by runners' }), el('a', { href: '#/run/route', class: 'see-all', text: 'Add a route' })]),
     routeList,
@@ -224,7 +324,7 @@ export function renderRunCrew({ session, navigate }) {
       try { await createCrew(session.user.id, crew); navigate('#/run'); } catch (e) { message.show(friendlyAuthError(e)); }
     });
   });
-  return [screenHead('Start a crew', '#/run'), el('p', { class: 'lead', text: 'Meet in a public place and never leave a runner behind.' }), form, tabBar('home')];
+  return [screenHead('Start a crew', '#/run'), el('p', { class: 'lead', text: 'Meet in a public place and never leave a runner behind. You approve who joins.' }), form, tabBar('home')];
 }
 
 export function renderRunRoute({ session, navigate }) {

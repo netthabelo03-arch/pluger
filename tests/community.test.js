@@ -99,15 +99,15 @@ test('demo Studio: vote and un-vote, no self-votes, new designs wait for review'
   assert.equal((await c.listDesigns('x')).some((d) => d.title === 'Venda wave tee'), true);
 });
 
-test('demo Run safe: join and leave crews, rate routes once, share and end', async () => {
+test('demo Run safe: ask to join and leave crews, rate routes once, share and end', async () => {
   const c = createDemoCommunity(memory());
   const before = (await c.listCrews('u1')).find((x) => x.id === 'c-sunrise');
-  assert.deepEqual([before.members, before.joined], [84, false]);
-  await c.joinCrew('c-sunrise', 'u1', true);
+  assert.deepEqual([before.members, before.status], [84, 'none']);
+  assert.equal(await c.requestCrew('c-sunrise', 'u1', 'Hi'), 'pending');
   const after = (await c.listCrews('u1')).find((x) => x.id === 'c-sunrise');
-  assert.deepEqual([after.members, after.joined], [85, true]);
-  await c.joinCrew('c-sunrise', 'u1', false);
-  assert.equal((await c.listCrews('u1')).find((x) => x.id === 'c-sunrise').members, 84);
+  assert.deepEqual([after.members, after.status, after.joined], [84, 'pending', false], 'a request does not count until approved');
+  await c.leaveCrew('c-sunrise', 'u1');
+  assert.equal((await c.listCrews('u1')).find((x) => x.id === 'c-sunrise').status, 'none');
   const route = (await c.listRoutes()).find((r) => r.id === 'r-zoolake');
   assert.equal(feltSafe(route.ratings).percent, 90);
   await c.rateRoute('r-zoolake', 'u1', false);

@@ -55,15 +55,28 @@ export async function notifyPayout(db: SupabaseClient, payoutId: string): Promis
   await sendEmail(owner.email, `Pluger paid you R${rands(payout.amount)}`, `Your payout of R${rands(payout.amount)} is on its way to your bank account. It usually shows within 1 working day.`);
 }
 
-/** Someone joined a crew: tell the person who started it (never who joined, only the count). */
-export async function notifyCrewJoin(db: SupabaseClient, crewId: string): Promise<void> {
+/** Someone asked to join a crew: tell the person who started it. */
+export async function notifyCrewRequest(db: SupabaseClient, crewId: string, runnerId: string): Promise<void> {
   const { data: crew } = await db.from('crews').select('id, name, owner_id').eq('id', crewId).single();
   if (!crew) return;
-  const { count } = await db.from('crew_members').select('user_id', { count: 'exact', head: true }).eq('crew_id', crewId);
+  const { data: profile } = await db.from('profiles').select('full_name').eq('id', runnerId).maybeSingle();
+  const name = profile?.full_name?.trim() || 'A runner';
   const { data } = await db.auth.admin.getUserById(crew.owner_id);
-  await push(db, crew.owner_id, { title: `A new runner joined ${crew.name}`, body: `Your crew now has ${count ?? 'more'} runners.`, url: '#/run', tag: `crew-${crew.id}` });
-  await sendEmail(data.user?.email ?? '', `A new runner joined ${crew.name}`,
-    `Someone new joined ${crew.name} on Pluger. Your crew now has ${count ?? 'more'} runners.\n\nMake sure your meeting point and times are up to date: ${APP_URL}#/run`);
+  await push(db, crew.owner_id, { title: `${name} asked to join ${crew.name}`, body: 'Open Run safe to approve or decline.', url: '#/run', tag: `crew-${crew.id}` });
+  await sendEmail(data.user?.email ?? '', `${name} asked to join ${crew.name}`,
+    `${name} asked to join ${crew.name} on Pluger. Only approve people you are happy to run with.\n\nApprove or decline: ${APP_URL}#/run`);
+}
+
+/** The starter approved a runner: tell the runner they are in. */
+export async function notifyCrewApproved(db: SupabaseClient, crewId: string, runnerId: string): Promise<void> {
+  const { data: crew } = await db.from('crews').select('id, name, days, time, meet_point').eq('id', crewId).single();
+  if (!crew) return;
+  const when = `${(crew.days ?? []).join(', ')} at ${crew.time}`;
+  const where = crew.meet_point ? `, meet at ${crew.meet_point}` : '';
+  const { data } = await db.auth.admin.getUserById(runnerId);
+  await push(db, runnerId, { title: `You're in ${crew.name}`, body: `Runs ${when}${where}.`, url: '#/run', tag: `crew-${crew.id}` });
+  await sendEmail(data.user?.email ?? '', `You're in ${crew.name}`,
+    `The starter of ${crew.name} approved you. The crew runs ${when}${where}.\n\nSee the crew: ${APP_URL}#/run`);
 }
 
 /** A buyer reported a problem: tell the shop so it can answer. */

@@ -181,7 +181,7 @@ export function privacyPolicy(c = COMPANY) {
         'Profile: your name and South African cell number, if you add them, and your order email setting.',
         'Orders: what you bought, the delivery name, cell number and address, and how you paid. Card and bank details are entered on PayFast’s or Paystack’s own pages; we never see them.',
         'Sellers: shop details; ID photo, selfie and product photo (deleted as soon as the shop is approved or declined); the full name on the ID; call notes; bank account (encrypted, only the last 4 digits can be seen).',
-        'Studio and Run safe: designs, votes, crews, routes and safety ratings. Who voted, joined or rated is never shown; only totals.',
+        'Studio and Run safe: designs, votes, crews, routes and safety ratings. Who voted or rated is never shown; only totals. When you ask to join a crew, its starter sees your name, any note you add and how many other crews you are in; other runners only see the number of members.',
         'Live location: only while you share a run, only with the buddy link you send. It is deleted when you stop, or after 4 hours at the latest.',
         'On your phone only: your bag, your sign-in and Low-data mode. Pluger uses no advertising or tracking cookies.',
       ] },

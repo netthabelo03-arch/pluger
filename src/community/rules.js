@@ -197,3 +197,28 @@ export function shouldSend(last, next, now = Date.now()) {
 export const REPORT_REASONS = ['Copied or fake', 'Rude or hateful', 'Unsafe information', 'Spam', 'Something else'];
 /** An item with this many reports is hidden until an admin looks at it. */
 export const HIDE_AFTER_REPORTS = 3;
+
+// ---------------------------------------------------------------- Joining a crew
+// The crew's starter approves who joins (supabase/013_crew_approval.sql).
+
+export const MAX_CREW_REQUESTS = 5;
+export const CREW_WAIT_DAYS = 7;
+export const CREW_NOTE_MAX = 120;
+
+/** The button and line a runner sees for a crew, by their status. */
+export function crewJoinState(crew) {
+  if (crew.own) return { button: null, line: crew.waiting ? `${crew.waiting} waiting for your answer` : 'You started this crew' };
+  switch (crew.status) {
+    case 'pending': return { button: 'Requested', line: 'Waiting for the crew starter. Tap Requested to cancel.' };
+    case 'approved': return { button: 'Joined', line: '' };
+    case 'declined': return { button: 'Not this time', line: 'The crew starter said no this time. You can ask again after a week.', disabled: true };
+    default: return { button: 'Ask to join', line: '' };
+  }
+}
+
+/** The short note sent with a request. Optional. */
+export function checkCrewNote(raw) {
+  const note = String(raw ?? '').trim().replace(/\s+/g, ' ');
+  if (note.length > CREW_NOTE_MAX) return { ok: false, error: `Keep it under ${CREW_NOTE_MAX} characters.`, note };
+  return { ok: true, note };
+}
