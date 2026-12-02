@@ -2,7 +2,7 @@
 // the live database (launch_status in supabase/006_launch.sql) and the legal
 // details in legal/content.js, so the list is always current.
 
-export const CRON_JOBS = ['pluger-cancel-unpaid', 'pluger-auto-confirm', 'pluger-old-shares'];
+export const CRON_JOBS = ['pluger-cancel-unpaid', 'pluger-auto-confirm', 'pluger-old-shares', 'pluger-old-views'];
 export const PILOT_SHOPS = 3;
 
 /**
@@ -30,8 +30,8 @@ export function launchChecks({ status = {}, missing = [], reviewed = false }) {
       done: 'Seller bank account numbers are encrypted.',
       todo: 'Run supabase/005_payments.sql again: it creates the key.' },
     { id: 'jobs', title: 'Daily jobs running', ok: missingJobs.length === 0,
-      done: 'Unpaid orders are cancelled, old deliveries confirmed and old run shares deleted by themselves.',
-      todo: `Schedule with pg_cron: ${missingJobs.join(', ')} (see the end of supabase/006_launch.sql).` },
+      done: 'Unpaid orders are cancelled, old deliveries confirmed, and old run shares and product-view records deleted by themselves.',
+      todo: `Schedule with pg_cron: ${missingJobs.join(', ')} (see the end of supabase/006_launch.sql and supabase/014_popular.sql).` },
     { id: 'pay', title: 'Real payments switched on', ok: payOn,
       done: `On: ${[status.payfast_on && 'PayFast', status.paystack_on && 'Paystack'].filter(Boolean).join(' and ')}.`,
       todo: 'The server functions are deployed: add the PayFast (or Paystack) keys under Edge Functions, Secrets, then switch them on (docs/demo-setup.md).' },
