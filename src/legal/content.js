@@ -205,7 +205,7 @@ export function privacyPolicy(c = COMPANY) {
         'Everything else: until you delete your account.',
       ] },
       { heading: 'Your rights', points: [
-        'See your information: Profile, “Download my information”.',
+        'See your information: email the Information Officer and we send you a copy within 30 days.',
         'Correct it: change your profile any time, or ask us.',
         'Delete it: Profile, “Delete my account”. We remove your personal information and keep only the order records the law requires, without your name, email, cell number or address.',
         'Object or ask questions: email the Information Officer.',
