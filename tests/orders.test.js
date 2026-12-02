@@ -74,8 +74,8 @@ test('the bank’s account name must match the name on the ID', () => {
   assert.equal(namesMatch('KASI KICKS PTY LTD', 'Thendo Nemakonde'), false);
 });
 
-test('orders confirm themselves 14 days after shipping; order numbers are short', () => {
-  assert.equal(autoConfirmAt('2026-12-01T10:00:00.000Z'), '2026-12-15T10:00:00.000Z');
+test('orders confirm themselves 3 days after shipping; order numbers are short', () => {
+  assert.equal(autoConfirmAt('2026-12-01T10:00:00.000Z'), '2026-12-04T10:00:00.000Z');
   assert.equal(orderNumber('7f3k2q9a-1234'), 'PL-7F3K2Q');
 });
 

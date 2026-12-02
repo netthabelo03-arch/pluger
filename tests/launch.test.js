@@ -204,3 +204,20 @@ test('D-005: report_problem adds single reasons with array_append', async () => 
     assert.doesNotMatch(sql, /allowed := allowed \|\| '/, `${file} still appends a bare string`);
   }
 });
+
+test('orders count as delivered 3 days after sending; a slow parcel can still be reported', async () => {
+  const { AUTO_CONFIRM_DAYS, autoConfirmAt } = await import('../src/market/orders.js');
+  const { problemOptions } = await import('../src/market/problems.js');
+  const { readFileSync } = await import('node:fs');
+  assert.equal(AUTO_CONFIRM_DAYS, 3);
+  assert.equal(autoConfirmAt('2026-12-02T10:00:00.000Z'), '2026-12-05T10:00:00.000Z');
+  const now = Date.parse('2026-12-10T10:00:00Z');
+  const ago = (d) => new Date(now - d * 86400000).toISOString();
+  assert.ok(problemOptions({ status: 'delivered', delivered_at: ago(2), auto_confirmed: true }, ago(8), now).reasons.includes('not_arrived'));
+  assert.ok(!problemOptions({ status: 'delivered', delivered_at: ago(2), auto_confirmed: false }, ago(8), now).reasons.includes('not_arrived'), 'the buyer said they got it');
+  assert.ok(!problemOptions({ status: 'delivered', delivered_at: ago(15), auto_confirmed: true }, ago(20), now).reasons.includes('not_arrived'));
+  const sql = readFileSync(new URL('../supabase/017_three_day_confirm.sql', import.meta.url), 'utf8');
+  assert.match(sql, /shipped_at < now\(\) - interval '3 days'/);
+  assert.match(sql, /cron\.schedule\('pluger-auto-confirm', '15 \* \* \* \*'/);
+  assert.match(sql, /so\.auto_confirmed and now\(\) - so\.delivered_at <= interval '14 days' then allowed := array_append\(allowed, 'not_arrived'\)/);
+});

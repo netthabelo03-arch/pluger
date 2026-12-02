@@ -39,6 +39,7 @@ export const PROBLEM_DAYS = 14;      // report a problem within 14 days of deliv
 export const COOLING_OFF_DAYS = 7;   // ECTA s44: change your mind within 7 days of receiving
 export const SHIP_WITHIN_DAYS = 3;   // business days for sellers to send an order
 export const NOT_ARRIVED_AFTER_DAYS = 5;
+export const AUTO_CONFIRM_AFTER_DAYS = 3; // same as AUTO_CONFIRM_DAYS in src/market/orders.js
 export const REFUND_WITHIN_DAYS = 30; // ECTA s44(3)
 export const RECORDS_YEARS = 5;       // Tax Administration Act
 
@@ -59,7 +60,7 @@ export function terms(c = COMPANY) {
         'Prices are in rand and include VAT where the seller is registered for VAT. Pluger adds no delivery fee: each seller arranges delivery with you, and any delivery cost is agreed with the seller directly. You see the full total before you pay.',
         'You pay through PayFast or Paystack. Your order is placed once payment is received. Unpaid orders are cancelled after 30 minutes.',
         `Sellers must send orders within ${SHIP_WITHIN_DAYS} business days with a tracked courier. You can follow the tracking number in Orders.`,
-        'Tap “I got it” when your order arrives. If you don’t, it counts as delivered 14 days after it was sent, unless you have reported a problem.',
+        `Tap “I got it” when your order arrives. If you don’t, it counts as delivered ${AUTO_CONFIRM_AFTER_DAYS} days after it was sent, unless you have reported a problem. If it then still hasn’t arrived, you can report it for ${PROBLEM_DAYS} days.`,
         'Returns, refunds and problems with an order are covered in the Returns and refunds policy, which is part of these terms.',
       ] },
       { heading: 'Studio', points: [
@@ -113,7 +114,7 @@ export function sellerTerms(c = COMPANY) {
       { heading: 'Fees and money', points: [
         'Pluger keeps 14% of the price of the items you sell. Delivery is yours to arrange with each buyer; agree and collect any delivery cost outside Pluger. Payment fees (PayFast, Paystack) are paid by Pluger.',
         'If an item was made from a Studio design, the designer’s 5% comes out of Pluger’s 14%, not your share.',
-        'Your money for an order is released once the buyer confirms delivery, or 14 days after you send it if the buyer has not reported a problem.',
+        `Your money for an order is released once the buyer confirms delivery, or ${AUTO_CONFIRM_AFTER_DAYS} days after you send it if the buyer has not reported a problem. If the buyer later reports it never arrived, the money is held again until Pluger decides.`,
         'New sellers: up to 20 products, R5 000 in sales, and a tracked courier or collection by the buyer (no own delivery) until 2 successful orders. Your money is held until then.',
         'You can be paid out from R100, only to a bank account in the name on your ID.',
         'You are responsible for your own income tax and, if you are registered, VAT.',

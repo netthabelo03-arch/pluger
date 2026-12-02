@@ -44,6 +44,8 @@ export function problemOptions(part, paidAt, now = Date.now()) {
     if (since(part.shipped_at) >= NOT_ARRIVED_AFTER_DAYS) reasons.push('not_arrived');
     reasons.push('damaged', 'wrong_item', 'missing_items', 'not_as_described');
   }
+  // Confirmed by the 3-day rule, not by the buyer: a slow parcel can still be reported.
+  if (part.status === 'delivered' && part.auto_confirmed && since(part.delivered_at) <= PROBLEM_DAYS) reasons.push('not_arrived');
   if (part.status === 'delivered' && since(part.delivered_at) <= PROBLEM_DAYS) {
     reasons.push('damaged', 'wrong_item', 'missing_items', 'not_as_described');
     if (since(part.delivered_at) <= COOLING_OFF_DAYS) reasons.push('changed_mind');

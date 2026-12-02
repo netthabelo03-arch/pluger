@@ -10,8 +10,8 @@ import { SAMPLE_SHOPS, SAMPLE_PRODUCTS } from './seed.js';
 import { problemOptions, checkProblem, openProblem } from './problems.js';
 import { checkMessage } from './messages.js';
 
-const ORDER_COLUMNS = 'id, buyer_id, buyer_email, status, method, total_cents, delivery, provider_ref, created_at, paid_at, parts:shop_orders(id, shop_id, status, items_cents, delivery_cents, commission_cents, seller_earns_cents, courier, tracking, delivery_method, delivery_note, shipped_at, delivered_at, refunded_at, refund_note, shop:shops(name, city), messages:order_messages(id, sender_role, body, created_at), lines:order_lines(id, product_id, title, photo, price_cents, qty), problems:order_problems(id, reason, details, status, seller_reply, decision_note, created_at, closed_at))';
-const PART_COLUMNS = 'id, order_id, shop_id, status, items_cents, delivery_cents, commission_cents, seller_earns_cents, courier, tracking, delivery_method, delivery_note, shipped_at, delivered_at, refunded_at, refund_note, messages:order_messages(id, sender_role, body, created_at), lines:order_lines(id, product_id, title, photo, price_cents, qty), order:orders(id, created_at, delivery, buyer_email, status), problems:order_problems(id, reason, details, status, seller_reply, decision_note, created_at, closed_at)';
+const ORDER_COLUMNS = 'id, buyer_id, buyer_email, status, method, total_cents, delivery, provider_ref, created_at, paid_at, parts:shop_orders(id, shop_id, status, items_cents, delivery_cents, commission_cents, seller_earns_cents, courier, tracking, delivery_method, delivery_note, shipped_at, delivered_at, auto_confirmed, refunded_at, refund_note, shop:shops(name, city), messages:order_messages(id, sender_role, body, created_at), lines:order_lines(id, product_id, title, photo, price_cents, qty), problems:order_problems(id, reason, details, status, seller_reply, decision_note, created_at, closed_at))';
+const PART_COLUMNS = 'id, order_id, shop_id, status, items_cents, delivery_cents, commission_cents, seller_earns_cents, courier, tracking, delivery_method, delivery_note, shipped_at, delivered_at, auto_confirmed, refunded_at, refund_note, messages:order_messages(id, sender_role, body, created_at), lines:order_lines(id, product_id, title, photo, price_cents, qty), order:orders(id, created_at, delivery, buyer_email, status), problems:order_problems(id, reason, details, status, seller_reply, decision_note, created_at, closed_at)';
 
 function fail(error) {
   if (error) throw error;
@@ -162,7 +162,7 @@ const supabaseOrders = {
   async adminProblems() {
     const client = await getClient();
     const { data, error } = await client.from('order_problems')
-      .select('id, reason, details, status, seller_reply, decision_note, created_at, closed_at, part:shop_orders(id, status, items_cents, delivery_cents, courier, tracking, delivery_method, delivery_note, messages:order_messages(id, sender_role, body, created_at), shipped_at, delivered_at, order_id, shop:shops(name, phone), order:orders(buyer_email, delivery, created_at))')
+      .select('id, reason, details, status, seller_reply, decision_note, created_at, closed_at, part:shop_orders(id, status, items_cents, delivery_cents, courier, tracking, delivery_method, delivery_note, messages:order_messages(id, sender_role, body, created_at), shipped_at, delivered_at, auto_confirmed, order_id, shop:shops(name, phone), order:orders(buyer_email, delivery, created_at))')
       .order('created_at', { ascending: false }).limit(100);
     fail(error);
     return data;

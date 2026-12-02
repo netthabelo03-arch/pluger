@@ -13,14 +13,15 @@
 //   payment fees    (PayFast or Paystack) come out of Pluger's commission too
 //
 // A seller's earnings wait as "pending" until the buyer confirms delivery (or
-// 14 days after shipping). New sellers' money is released only once they have
+// 3 days after shipping). New sellers' money is released only once they have
 // 2 successful orders; from then on it is available right after delivery.
 
+import { AUTO_CONFIRM_AFTER_DAYS } from '../legal/content.js';
 import { COMMISSION_RATE, DELIVERY_FEE_CENTS } from './money.js';
 import { NEW_SELLER } from './review.js';
 
 export const ROYALTY_RATE = 0.05;
-export const AUTO_CONFIRM_DAYS = 14;
+export const AUTO_CONFIRM_DAYS = AUTO_CONFIRM_AFTER_DAYS; // 3, set with the legal pages
 export const MIN_PAYOUT_CENTS = 10000; // R100
 
 export const PAYMENT_METHODS = [
