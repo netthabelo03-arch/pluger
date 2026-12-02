@@ -4,7 +4,15 @@ Shop South African brands and makers, vote on new designs in Studio, and run saf
 
 Phone-first web app: plain HTML, CSS and JavaScript (no build step), Supabase for accounts and data (free plan to start), GitHub Pages for hosting. Built sprint by sprint, like Street Property.
 
-## Sprint 6 (this version): Run safe upgrades
+## Sprint 7 (this version): app notifications and the safety circle
+
+- **Notifications on this phone** (Profile, and Run safe, Emergency contacts): turn on, send a test, turn off. Android works in Chrome; iPhone after "Add to Home Screen". Pluger's server makes its own notification keys the first time, so there is no outside account to set up.
+- **Safety circle:** invite up to 5 Pluger members with a one-time link (7 days, WhatsApp ready). When you press SOS, everyone in your circle gets an alert that stays on screen and opens your live map. Free, no SMS. Phone-number contacts stay as the backup for people without Pluger (your phone's Messages app).
+- **Notifications for orders and crews:** new order (seller), on its way (buyer), delivered and paid out (seller), problem reported (seller), someone joined your crew (starter). Sent alongside the emails.
+- **Edge Functions deployed:** all 7 (`push`, `notify`, `pay`, `payfast-itn`, `paystack-webhook`, `send-payout`, `sos-sms`) are live, so real payments only need their secrets now. `npm run bundle` (tools/bundle-functions.mjs) makes the single-file versions the dashboard editor needs.
+- Database: `supabase/008_notifications.sql`. Test cases: `docs/sprint-7-test-cases.md`. Automated checks: `npm test` (116 tests).
+
+## Sprint 6: Run safe upgrades
 
 - **Emergency contacts:** up to 3 people (name and SA cell number), private to you (Run safe, "Emergency contacts for SOS").
 - **SOS texts:** pressing SOS while sharing a run texts your contacts your live location link. Until SMS is switched on, a "Text Mom" button opens the phone's own Messages app with the text ready (works on iPhone and Android, costs the runner a normal SMS). Once BulkSMS is set up, Pluger sends the texts itself: at most 2 per share and 6 a day per person.
@@ -98,7 +106,7 @@ Phone-first web app: plain HTML, CSS and JavaScript (no build step), Supabase fo
 1. **Put the code on GitHub.** Create an empty public repository called `pluger`, upload these files, then in Settings, Pages choose "Deploy from a branch", `main`, `/ (root)`. The app goes live at `https://<your-user>.github.io/pluger/`.
 2. **Connect Supabase (free plan).**
    - Create a project at supabase.com (region: closest to South Africa).
-   - SQL Editor: paste `supabase/001_profiles.sql`, Run. Then the same for `supabase/002_shops_products.sql`, `supabase/003_trust.sql`, `supabase/004_community.sql`, `supabase/005_payments.sql`, `supabase/006_launch.sql` and `supabase/007_run_safe.sql`, in that order (they also make the photo storage buckets).
+   - SQL Editor: paste `supabase/001_profiles.sql`, Run. Then the same for `supabase/002_shops_products.sql`, `supabase/003_trust.sql`, `supabase/004_community.sql`, `supabase/005_payments.sql`, `supabase/006_launch.sql`, `supabase/007_run_safe.sql` and `supabase/008_notifications.sql`, in that order (they also make the photo storage buckets).
    - Authentication, URL Configuration: set the Site URL to the live address from step 1 and add it under Redirect URLs.
    - Project Settings, API Keys: copy the Project URL and the **publishable** key into `src/config.js`. Never the secret key.
    - Run `npm run stamp`, then upload the changed files.

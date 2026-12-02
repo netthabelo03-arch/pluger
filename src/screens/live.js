@@ -1,8 +1,8 @@
 // Sharing my run: a private link for a buddy, my live location while this
 // screen is open, SOS, and ending (which deletes my location).
 
-import { startShare, myShare, sendLocation, setSos, endShare, myContacts, smsOn, sendSosTexts } from '../community/api.js';
-import { sosText, smsLink } from '../community/safety.js';
+import { startShare, myShare, sendLocation, setSos, endShare, myContacts, smsOn, sendSosTexts, myCircle, sendSosPush } from '../community/api.js';
+import { sosText, smsLink, sosPushNote } from '../community/safety.js';
 import { EMERGENCY, SEND_EVERY_MS, whatsappLink, shouldSend, ago, shareEnded } from '../community/rules.js';
 import { screenHead } from '../community/ui.js';
 import { friendlyAuthError } from '../auth/errors.js';
@@ -36,7 +36,7 @@ export async function renderLive({ session, navigate }) {
       el('ul', { class: 'plain-list' }, [
         el('li', { text: 'You get a private link to send to a buddy on WhatsApp.' }),
         el('li', { text: 'Your buddy sees where you are, updated every 15 seconds while this screen is open.' }),
-        el('li', { text: 'SOS shows your buddy an alert with the emergency numbers, and texts your emergency contacts.' }),
+        el('li', { text: 'SOS alerts your buddy and your emergency contacts, with the emergency numbers.' }),
         el('li', { text: 'When you end sharing, your location is deleted. Shares end by themselves after 4 hours.' }),
       ]),
       message.node,
@@ -44,7 +44,13 @@ export async function renderLive({ session, navigate }) {
       el('a', { href: '#/run/contacts', class: 'text-link', text: 'Set up emergency contacts for SOS' }),
     ];
   }
-  const [contacts, serverTexts] = await Promise.all([myContacts(session.user.id).catch(() => []), smsOn().catch(() => false)]);
+  const [contacts, serverTexts, circle] = await Promise.all([
+    myContacts(session.user.id).catch(() => []),
+    smsOn().catch(() => false),
+    myCircle(session.user.id).catch(() => ({ members: [], circles: [] })),
+  ]);
+  const members = circle.members;
+  let pushNote = '';
 
   const url = buddyUrl(share.token);
   const link = el('input', { class: 'input', value: url, readonly: '', 'aria-label': 'Share link' });
@@ -66,9 +72,12 @@ export async function renderLive({ session, navigate }) {
     if (sos) {
       const off = el('button', { type: 'button', class: 'button button--quiet', text: 'I’m safe, turn SOS off' });
       off.addEventListener('click', () => toggleSos(false, off));
-      const contactPart = contacts.length
-        ? [...(textNote ? [el('span', { text: textNote })] : []), ...(textNote.startsWith('Texted') ? [] : [textLink()])]
-        : [el('a', { href: '#/run/contacts', class: 'text-link', text: 'Add emergency contacts so SOS can text them' })];
+      const contactPart = [
+        ...(pushNote ? [el('span', { text: pushNote })] : []),
+        ...(contacts.length
+          ? [...(textNote ? [el('span', { text: textNote })] : []), ...(textNote.startsWith('Texted') ? [] : [textLink()])]
+          : members.length ? [] : [el('a', { href: '#/run/contacts', class: 'text-link', text: 'Add emergency contacts so SOS reaches them' })]),
+      ];
       sosBox.replaceChildren(el('div', { class: 'sos-on', role: 'alert' }, [
         el('b', { text: 'SOS is on' }),
         el('span', { text: 'Your buddy sees an alert and your last location.' }),
@@ -79,7 +88,8 @@ export async function renderLive({ session, navigate }) {
     } else {
       const on = el('button', { type: 'button', class: 'sos', text: 'SOS' });
       on.addEventListener('click', () => toggleSos(true, on));
-      const who = contacts.length ? `your buddy and texts ${contacts.map((c) => c.name).join(', ')}` : 'your buddy';
+      const alerted = ['your buddy', ...members.map((m) => m.name)];
+      const who = `${alerted.length > 1 ? `${alerted.slice(0, -1).join(', ')} and ${alerted.at(-1)}` : alerted[0]}${contacts.length ? `${alerted.length > 1 ? ',' : ''} and texts ${contacts.map((c) => c.name).join(', ')}` : ''}`;
       sosBox.replaceChildren(on, el('p', { class: 'field__hint sos-note', text: `Alerts ${who}. It doesn’t call emergency services.` }));
     }
   }
@@ -90,6 +100,10 @@ export async function renderLive({ session, navigate }) {
         sos = next;
         last = last ? { ...last, sos: next } : last;
         textNote = '';
+        pushNote = '';
+        if (next && members.length) {
+          try { pushNote = sosPushNote(await sendSosPush(share.token), members); } catch { pushNote = 'Couldn’t alert your safety circle on Pluger. Call or text them.'; }
+        }
         if (next && contacts.length && serverTexts) {
           try {
             const result = await sendSosTexts(share.token);

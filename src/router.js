@@ -32,6 +32,7 @@
 //   #/run/crew             start a crew
 //   #/run/route            add a route
 //   #/live/<code>          a buddy's view of a shared run (no account needed)
+//   #/circle/<code>        accept an invite into someone's safety circle
 //   #/signup #/signin #/forgot #/new-password #/profile #/terms #/seller-terms
 //   #/returns #/privacy #/admin/launch
 
@@ -43,7 +44,7 @@ const SINGLE_SCREENS = ['signup', 'signin', 'forgot', 'new-password', 'profile',
 const ID = /^[\w-]{1,64}$/;
 
 /** Screens that only a signed-in person may open. */
-export const PROTECTED_SCREENS = ['profile', 'new-password', 'checkout', 'sell', 'sell-shop', 'sell-new', 'sell-edit', 'admin', 'admin-products', 'admin-designs', 'admin-reports', 'admin-money', 'admin-launch', 'orders', 'order', 'sell-orders', 'sell-wallet', 'studio-new', 'run-live', 'run-crew', 'run-route', 'run-contacts'];
+export const PROTECTED_SCREENS = ['profile', 'new-password', 'checkout', 'sell', 'sell-shop', 'sell-new', 'sell-edit', 'admin', 'admin-products', 'admin-designs', 'admin-reports', 'admin-money', 'admin-launch', 'orders', 'order', 'sell-orders', 'sell-wallet', 'studio-new', 'run-live', 'run-crew', 'run-route', 'run-contacts', 'circle'];
 
 /** Screens that make no sense once signed in. */
 export const GUEST_SCREENS = ['signup', 'signin', 'forgot'];
@@ -63,6 +64,7 @@ export function parseRoute(hash) {
   if (parts.length === 2 && first === 'studio' && second === 'new') return { screen: 'studio-new' };
   if (parts.length === 2 && first === 'run' && ['live', 'crew', 'route', 'contacts'].includes(second)) return { screen: `run-${second}` };
   if (parts.length === 2 && first === 'live' && ID.test(second)) return { screen: 'live', id: second };
+  if (parts.length === 2 && first === 'circle' && ID.test(second)) return { screen: 'circle', id: second };
   if (parts.length === 2 && first === 'sell' && second === 'new') return { screen: 'sell-new' };
   if (parts.length === 3 && first === 'sell' && second === 'edit' && ID.test(third)) return { screen: 'sell-edit', id: third };
   // Anything unknown falls back to Home instead of a blank page.
@@ -100,6 +102,7 @@ export function hashFor(route) {
     case 'run-route': return '#/run/route';
     case 'run-contacts': return '#/run/contacts';
     case 'live': return `#/live/${route.id}`;
+    case 'circle': return `#/circle/${route.id}`;
     case 'sell-new': return '#/sell/new';
     case 'sell-edit': return `#/sell/edit/${route.id}`;
     default: return `#/${route.screen}`;

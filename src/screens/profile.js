@@ -1,6 +1,7 @@
 // Profile: name, cell number, shop or sell, emails, low-data mode and log out.
 
 import { updateProfile, signOut, myInformation, deleteMyAccount } from '../auth/api.js';
+import { notificationsCard } from './contacts.js';
 import { loadViewer, forgetViewer } from '../viewer.js';
 import { ROLES, checkOptionalName, normalizePhone, showPhone } from '../auth/validate.js';
 import { friendlyAuthError } from '../auth/errors.js';
@@ -165,6 +166,7 @@ export async function renderProfile({ session }) {
     ...(admin ? [el('a', { href: '#/admin', class: 'button button--quiet', text: 'Admin: approve shops' })] : []),
     form,
     el('div', { class: 'stack settings' }, [el('h2', { class: 'section-title', text: 'This phone' }), lowData.row]),
+    await notificationsCard(),
     informationSection(),
     el('div', { class: 'stack' }, [logOut, logOutError.node]),
     tabBar('profile'),

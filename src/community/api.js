@@ -6,7 +6,7 @@ import { getClient } from '../auth/client.js';
 import { isConfigured } from '../config.js';
 import { shrinkPhoto, blobToDataUrl } from '../market/photos.js';
 import { upsertRating, HIDE_AFTER_REPORTS, newShareToken } from './rules.js';
-import { checkContact } from './safety.js';
+import { checkContact, MAX_CIRCLE } from './safety.js';
 import { SAMPLE_DESIGNS, SAMPLE_CREWS, SAMPLE_ROUTES } from './seed.js';
 
 const DESIGN_BUCKET = 'design-images';
@@ -172,6 +172,44 @@ const supabaseCommunity = {
     const { data, error } = await client.rpc('get_live_share', { share_token: token });
     if (error) throw error;
     return Array.isArray(data) ? data[0] ?? null : data;
+  },
+
+  async createCircleInvite(userId) {
+    const client = await getClient();
+    const token = newShareToken();
+    const { error } = await client.from('circle_invites').insert({ token, owner_id: userId });
+    if (error) throw error;
+    return token;
+  },
+  async circleInviteInfo(token) {
+    const client = await getClient();
+    const { data, error } = await client.rpc('circle_invite_info', { invite: token });
+    if (error) throw error;
+    return data;
+  },
+  async acceptCircleInvite(token) {
+    const client = await getClient();
+    const { data, error } = await client.rpc('accept_circle_invite', { invite: token });
+    if (error) throw error;
+    return data;
+  },
+  async myCircle() {
+    const client = await getClient();
+    const { data, error } = await client.rpc('my_circle');
+    if (error) throw error;
+    return data;
+  },
+  async leaveCircle(ownerId, memberId) {
+    const client = await getClient();
+    const { error } = await client.from('safety_circle').delete().eq('owner_id', ownerId).eq('member_id', memberId);
+    if (error) throw error;
+  },
+  /** Alert my safety circle (app notifications). */
+  async sendSosPush(token) {
+    const client = await getClient();
+    const { data, error } = await client.functions.invoke('push', { body: { action: 'sos', token } });
+    if (error) throw error;
+    return data;
   },
 
   async myContacts(userId) {
@@ -380,6 +418,48 @@ export function createDemoCommunity(store = pickStore()) {
       return share ? { runner_name: share.runner_name, lat: share.lat, lng: share.lng, accuracy: share.accuracy, sos: share.sos, started_at: share.started_at, updated_at: share.updated_at } : null;
     },
 
+    async createCircleInvite(userId, ownerName = 'A Pluger member') {
+      const data = load();
+      const token = newShareToken();
+      data.invites = { ...(data.invites ?? {}), [token]: { owner_id: userId, owner_name: ownerName, used_by: null, created_at: now() } };
+      save(data);
+      return token;
+    },
+    async circleInviteInfo(token, userId) {
+      const data = load();
+      const invite = data.invites?.[token];
+      if (!invite) return { ok: false, reason: 'This invite link is not valid.' };
+      if (invite.owner_id === userId) return { ok: false, reason: 'This is your own invite. Send it to someone you trust.' };
+      if ((data.circle ?? []).some((c) => c.owner_id === invite.owner_id && c.member_id === userId)) return { ok: false, already: true, owner_name: invite.owner_name, reason: 'You are already in their safety circle.' };
+      if (invite.used_by) return { ok: false, reason: 'This invite link was already used. Ask for a new one.' };
+      return { ok: true, owner_name: invite.owner_name };
+    },
+    async acceptCircleInvite(token, userId, memberName = 'A Pluger member') {
+      const data = load();
+      const info = await this.circleInviteInfo(token, userId);
+      if (!info.ok) throw { code: '22023', message: info.reason };
+      const invite = data.invites[token];
+      if ((data.circle ?? []).filter((c) => c.owner_id === invite.owner_id).length >= MAX_CIRCLE) throw { code: '22023', message: 'Their safety circle is full (5 people).' };
+      data.circle = [...(data.circle ?? []), { owner_id: invite.owner_id, owner_name: invite.owner_name, member_id: userId, member_name: memberName }];
+      invite.used_by = userId;
+      save(data);
+      return invite.owner_name;
+    },
+    async myCircle(userId) {
+      const circle = load().circle ?? [];
+      return {
+        members: circle.filter((c) => c.owner_id === userId).map((c) => ({ id: c.member_id, name: c.member_name, phones: 0 })),
+        circles: circle.filter((c) => c.member_id === userId).map((c) => ({ id: c.owner_id, name: c.owner_name })),
+      };
+    },
+    async leaveCircle(ownerId, memberId) {
+      const data = load();
+      data.circle = (data.circle ?? []).filter((c) => !(c.owner_id === ownerId && c.member_id === memberId));
+      save(data);
+    },
+    async sendSosPush() {
+      return { sent: 0, people: 0, reason: 'demo' };
+    },
     async myContacts(userId) {
       return (load().contacts ?? []).filter((c) => c.user_id === userId).map(({ id, name, phone }) => ({ id, name, phone }));
     },
@@ -464,6 +544,12 @@ export const getShare = (token) => use().getShare(token);
 export const report = (kind, itemId, userId, reason) => use().report(kind, itemId, userId, reason);
 export const openReports = () => use().openReports();
 export const resolveReport = (kind, itemId, hide) => use().resolveReport(kind, itemId, hide);
+export const createCircleInvite = (userId, ownerName) => use().createCircleInvite(userId, ownerName);
+export const circleInviteInfo = (token, userId) => use().circleInviteInfo(token, userId);
+export const acceptCircleInvite = (token, userId, memberName) => use().acceptCircleInvite(token, userId, memberName);
+export const myCircle = (userId) => use().myCircle(userId);
+export const leaveCircle = (ownerId, memberId) => use().leaveCircle(ownerId, memberId);
+export const sendSosPush = (token) => use().sendSosPush(token);
 export const myContacts = (userId) => use().myContacts(userId);
 export const addContact = (userId, contact) => use().addContact(userId, contact);
 export const removeContact = (id) => use().removeContact(id);

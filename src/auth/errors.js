@@ -18,6 +18,8 @@ const BY_CODE = {
   42501: 'You are not allowed to do that.',
   P0001: 'New sellers can list up to 20 products. Hide or remove one, or wait until you have 2 successful orders.',
   23505: 'You already have one of these. Refresh the page to see it.',
+  push_denied: 'Notifications were not allowed. To turn them on later, allow notifications for Pluger in your phone or browser settings.',
+  push_unavailable: 'Pluger can’t send notifications yet: the server part still needs to be set up.',
   demo_full: 'This browser has no room left for more demo photos. Use fewer or smaller photos.',
   'storage/too-large': 'That photo is too big. Choose one under 8 MB.',
   '42P01': SETUP_MISSING,

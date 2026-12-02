@@ -6,6 +6,29 @@ import { normalizePhone, showPhone } from '../auth/validate.js';
 import { EMERGENCY, WEEKDAYS } from './rules.js';
 
 export const MAX_CONTACTS = 3;
+/** People in a safety circle (Pluger members who get an app alert on SOS). */
+export const MAX_CIRCLE = 5;
+
+/** The link a runner sends to invite someone into their safety circle. */
+export function circleInviteUrl(token, base = `${globalThis.location?.origin ?? ''}${globalThis.location?.pathname ?? ''}`) {
+  return `${base}#/circle/${token}`;
+}
+
+/** The WhatsApp message with the invite link. */
+export function circleInviteMessage(name, url) {
+  return `${name || 'I'} added you as a safety contact on Pluger. If I press SOS on a run, you'll get an alert with my live location. Accept here: ${url}`;
+}
+
+/** "Alerted Sipho and Thandi" from a push result. */
+export function sosPushNote(result, members) {
+  if (!result || result.reason === 'demo') return '';
+  if (result.reason === 'limit') return 'Too many alerts today; your circle was not alerted again.';
+  if (!result.people) return '';
+  if (!result.sent) return 'Nobody in your circle has notifications on, so no app alert went out.';
+  const names = members.map((m) => m.name);
+  const who = names.length <= 1 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
+  return `Alerted ${who || 'your safety circle'} on Pluger.`;
+}
 /** SOS texts the server sends per share, so a stuck button can't run up a bill. */
 export const MAX_SOS_TEXTS = 2;
 

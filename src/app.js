@@ -25,7 +25,7 @@ import { renderOrders, renderOrder } from './screens/orders.js';
 import { renderSellOrders, renderSellWallet } from './screens/sell-money.js';
 import { renderStudio, renderStudioNew } from './screens/studio.js';
 import { renderRun, renderRunCrew, renderRunRoute } from './screens/run.js';
-import { renderRunContacts } from './screens/contacts.js';
+import { renderRunContacts, renderCircleInvite } from './screens/contacts.js';
 import { renderLive } from './screens/live.js';
 import { renderBuddy } from './screens/buddy.js';
 
@@ -66,6 +66,7 @@ const SCREENS = {
   'run-route': renderRunRoute,
   'run-contacts': renderRunContacts,
   live: renderBuddy,
+  circle: renderCircleInvite,
 };
 
 const root = document.getElementById('app');

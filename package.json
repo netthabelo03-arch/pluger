@@ -6,6 +6,7 @@
   "description": "Pluger: a South African marketplace for local brands, with Studio and Run safe.",
   "scripts": {
     "test": "node --test",
-    "stamp": "node tools/stamp.mjs"
+    "stamp": "node tools/stamp.mjs",
+    "bundle": "node tools/bundle-functions.mjs"
   }
 }

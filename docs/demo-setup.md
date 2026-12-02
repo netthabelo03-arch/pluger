@@ -35,7 +35,7 @@ PayFast publishes shared sandbox details that anyone may use for testing. They o
 | PAYFAST_SANDBOX | true |
 
 Steps:
-1. Deploy the Edge Functions once. On a computer with Node: `npx supabase login`, then in the project folder `npx supabase link --project-ref vwwelmakmloiylfevnlv` and `npx supabase functions deploy pay payfast-itn paystack-webhook send-payout notify sos-sms --no-verify-jwt` (the PayFast and Paystack callbacks don't send a login, and the functions check the caller themselves).
+1. The Edge Functions are already deployed (Sprint 7), so there is nothing to install.
 2. Supabase: Edge Functions, Secrets: add the 4 values above.
 3. SQL Editor: `update public.app_settings set payfast_on = true;`
 4. Pay for a demo product with PayFast. On the sandbox page, use the sandbox buyer wallet. The order should turn Paid within a minute (test case S3-05).

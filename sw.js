@@ -44,3 +44,40 @@ self.addEventListener('fetch', (event) => {
       .catch(() => caches.match(request).then((saved) => saved ?? Response.error())),
   );
 });
+
+// ---------------------------------------------------------------- Notifications
+// Pluger's server sends { title, body, url, tag, urgent }. Tapping opens the
+// address in Pluger (or focuses Pluger if it is already open).
+
+self.addEventListener('push', (event) => {
+  let data = {};
+  try { data = event.data ? event.data.json() : {}; } catch { data = { body: event.data?.text() ?? '' }; }
+  const title = data.title || 'Pluger';
+  const options = {
+    body: data.body || '',
+    icon: 'icons/icon.svg',
+    badge: 'icons/icon.svg',
+    tag: data.tag || undefined,
+    renotify: Boolean(data.tag),
+    requireInteraction: Boolean(data.urgent),
+    vibrate: data.urgent ? [400, 150, 400, 150, 400] : [120],
+    data: { url: data.url || './' },
+  };
+  event.waitUntil(self.registration.showNotification(title, options));
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const target = new URL(event.notification.data?.url || './', self.registration.scope).href;
+  event.waitUntil((async () => {
+    const open = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const client of open) {
+      if (client.url.startsWith(self.registration.scope) && 'focus' in client) {
+        await client.focus();
+        if ('navigate' in client) await client.navigate(target).catch(() => {});
+        return;
+      }
+    }
+    await self.clients.openWindow(target);
+  })());
+});
