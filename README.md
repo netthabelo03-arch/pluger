@@ -7,6 +7,7 @@ Phone-first web app: plain HTML, CSS and JavaScript (no build step), Supabase fo
 ## Look and admin notes (2 Dec)
 
 - **White by default**, with a **Light/Dark switch** at the end of the bottom bar; the choice stays on that phone and applies before the page paints. Pink text uses a darker pink in light mode so it stays readable.
+- **Laptops (1024 px and wider): the account menu is a sidebar on the left** of every signed-in screen (name, email, Profile, My shop and Wallet for sellers, My orders, Studio, Run safe, Admin for admins, Log out). Phones and tablets keep the round button's dropdown.
 - **Bottom bar spans the full width** on phones and computers (on computers the icons sit beside their labels).
 - **Admin, Launch: My to-do list**: notes only admins see, add, tick off or delete; starts with the steps left before the pilot. Database: `supabase/009_admin_todos.sql`.
 

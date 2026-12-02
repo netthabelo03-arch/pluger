@@ -482,3 +482,23 @@ button.avatar { border: 0; cursor: pointer; font-family: var(--font-heading); }
 .todo__add { display: flex; gap: 8px; }
 .todo__add .input { flex: 1; }
 @media (min-width: 760px) { .todo { max-width: 600px; } }
+
+/* Laptops: the account menu becomes a sidebar on the left, always open. */
+.side-nav { display: none; }
+@media (min-width: 1024px) {
+  .topbar .user-menu { display: none; }
+  .side-nav {
+    position: fixed; top: 0; bottom: 0; left: 0; z-index: 40; width: 248px;
+    display: flex; flex-direction: column; gap: 4px; padding: 28px 16px 96px;
+    background: var(--color-surface); border-right: 1px solid var(--color-line); overflow-y: auto;
+  }
+  .side-nav__head { align-items: flex-start; gap: 4px; padding: 4px 12px 16px; }
+  .side-nav__head b { font-size: 17px; }
+  .side-nav__head .side-nav__avatar { width: 44px; height: 44px; margin-bottom: 8px; font-size: 18px; color: var(--color-on-accent); white-space: normal; overflow: visible; }
+  .side-nav__items { display: flex; flex-direction: column; gap: 2px; }
+  .side-nav .user-menu__item { border-radius: 10px; }
+  .side-nav .user-menu__item[aria-current="page"] { background: var(--color-accent-soft); color: var(--color-link); font-weight: 700; }
+  .side-nav__logout { margin-top: auto; }
+  /* Make room for it: the page sits to the right of the sidebar. */
+  body:has(.side-nav) { padding-left: 248px; }
+}

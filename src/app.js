@@ -4,7 +4,8 @@
 import { parseRoute, resolveRoute, hashFor, PROTECTED_SCREENS, GUEST_SCREENS } from './router.js';
 import { currentSession, onAuthChange } from './auth/api.js';
 import { saveNext, takeNext } from './next.js';
-import { forgetViewer } from './viewer.js';
+import { forgetViewer, loadViewer } from './viewer.js';
+import { sideNav } from './shell.js';
 import { isLowData } from './settings.js';
 import { el, brand } from './dom.js';
 import { renderHome } from './screens/home.js';
@@ -117,6 +118,13 @@ async function show() {
     ];
   }
   if (thisRender !== latestRender) return;
+  // Laptops: the account menu on the left of every signed-in screen (not on full-screen run pages).
+  const fullScreen = GUEST_SCREENS.includes(route.screen) || ['live', 'run-live'].includes(route.screen);
+  if (signedIn && !fullScreen) {
+    const viewer = await loadViewer(session).catch(() => ({ profile: null, admin: false }));
+    if (thisRender !== latestRender) return;
+    content = [...content, sideNav({ profile: viewer.profile, session, admin: viewer.admin })];
+  }
   root.replaceChildren(...content);
   root.focus({ preventScroll: true });
   window.scrollTo(0, 0);

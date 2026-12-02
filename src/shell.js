@@ -63,6 +63,49 @@ export function menuLinks(profile, admin) {
   return links;
 }
 
+/** The page a menu link points to, or a page inside it (#/sell for #/sell/orders). */
+const isCurrent = (href) => window.location.hash === href || (href !== '#/' && window.location.hash.startsWith(`${href}/`));
+
+function logOutButton(button, error, after = () => {}) {
+  button.addEventListener('click', () => whileBusy(button, 'Logging out…', async () => {
+    error.hidden = true;
+    try {
+      await signOut();
+      after();
+    } catch (problem) {
+      error.textContent = friendlyAuthError(problem);
+      error.hidden = false;
+    }
+  }));
+}
+
+/**
+ * On laptops the account menu sits on the left of every signed-in screen,
+ * always open (app.js adds it; CSS shows it from 1024 px wide, where the
+ * round button's dropdown is hidden).
+ */
+export function sideNav({ profile, session, admin = false }) {
+  const name = displayName(profile, session);
+  const logOut = el('button', { type: 'button', class: 'user-menu__item user-menu__item--danger side-nav__logout', text: 'Log out' });
+  const error = el('p', { class: 'user-menu__error', role: 'alert' });
+  error.hidden = true;
+  logOutButton(logOut, error);
+  return el('nav', { class: 'side-nav', 'aria-label': 'Your account' }, [
+    el('div', { class: 'user-menu__head side-nav__head' }, [
+      el('span', { class: 'avatar side-nav__avatar', 'aria-hidden': 'true', text: initial(profile, session) }),
+      el('b', { text: profile?.full_name?.trim() || name }),
+      el('span', { text: session.user?.email ?? '' }),
+    ]),
+    el('div', { class: 'side-nav__items' }, menuLinks(profile, admin === true).map(({ href, text }) => {
+      const link = el('a', { href, class: 'user-menu__item', text });
+      if (isCurrent(href)) link.setAttribute('aria-current', 'page');
+      return link;
+    })),
+    logOut,
+    error,
+  ]);
+}
+
 /**
  * The top bar. Signed out: Log in. Signed in: the round button with the
  * person's initial, which opens a small menu (as in Pulsespot) with their
@@ -97,7 +140,7 @@ export function topBar({ profile, session, admin = null }) {
   function drawLinks(isAdmin) {
     items.replaceChildren(...menuLinks(profile, isAdmin).map(({ href, text }) => {
       const link = el('a', { href, class: 'user-menu__item', role: 'menuitem', text });
-      if (window.location.hash === href) link.setAttribute('aria-current', 'page');
+      if (isCurrent(href)) link.setAttribute('aria-current', 'page');
       link.addEventListener('click', close);
       return link;
     }));
@@ -126,16 +169,7 @@ export function topBar({ profile, session, admin = null }) {
     document.removeEventListener('keydown', onKey);
   }
   button.addEventListener('click', () => (list.hidden ? open() : close()));
-  logOut.addEventListener('click', () => whileBusy(logOut, 'Logging out…', async () => {
-    error.hidden = true;
-    try {
-      await signOut();
-      close();
-    } catch (problem) {
-      error.textContent = friendlyAuthError(problem);
-      error.hidden = false;
-    }
-  }));
+  logOutButton(logOut, error, close);
 
   return el('header', { class: 'topbar' }, [brand(), menu]);
 }

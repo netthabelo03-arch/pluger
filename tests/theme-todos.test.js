@@ -89,3 +89,14 @@ test('the to-do table is for admins only', () => {
   assert.doesNotMatch(sql, /to anon/);
   assert.match(sql, /where not exists \(select 1 from public\.admin_todos\)/, 'starter list added once');
 });
+
+test('laptops get the account menu as a left sidebar on every signed-in screen', () => {
+  const css = readFileSync(new URL('../src/app.css', import.meta.url), 'utf8');
+  const laptop = css.slice(css.indexOf('@media (min-width: 1024px) {\n  .topbar .user-menu'));
+  assert.match(laptop, /\.topbar \.user-menu \{ display: none; \}/);
+  assert.match(laptop, /position: fixed; top: 0; bottom: 0; left: 0;/);
+  assert.match(laptop, /body:has\(\.side-nav\) \{ padding-left: 248px; \}/);
+  assert.match(css, /^\.side-nav \{ display: none; \}/m, 'hidden on phones and tablets');
+  const app = readFileSync(new URL('../src/app.js', import.meta.url), 'utf8');
+  assert.match(app, /if \(signedIn && !fullScreen\)/);
+});
