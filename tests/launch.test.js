@@ -172,7 +172,7 @@ test('demo accounts: download my information, then delete the account', async ()
 test('the Sprint 5 database script holds money, checks windows and closes sign-ins', () => {
   const sql = readFileSync(new URL('../supabase/006_launch.sql', import.meta.url), 'utf8');
   assert.match(sql, /set released = false where shop_order_id = shop_order/);
-  assert.match(sql, /interval '7 days' then allowed := allowed \|\| 'changed_mind'/);
+  assert.match(sql, /interval '7 days' then allowed := array_append\(allowed, 'changed_mind'\)/);
   assert.match(sql, /banned_until = 'infinity'/);
   assert.match(sql, /grant execute on function public\.launch_status\(\) to authenticated/);
   assert.doesNotMatch(sql, /grant (insert|update|delete)[^;]*order_problems/i, 'problems change only through functions');
@@ -195,4 +195,12 @@ test('demo company details are flagged, and demo sellers are clearly marked', ()
     assert.match(m[2], /^Demo shop for trying Pluger, not a real seller\./);
   }
   assert.match(sql, /banned_until\)\nvalues .*'infinity'\)/);
+});
+
+test('D-005: report_problem adds single reasons with array_append', async () => {
+  const { readFileSync } = await import('node:fs');
+  for (const file of ['006_launch.sql', '015_fix_report_problem.sql']) {
+    const sql = readFileSync(new URL(`../supabase/${file}`, import.meta.url), 'utf8');
+    assert.doesNotMatch(sql, /allowed := allowed \|\| '/, `${file} still appends a bare string`);
+  }
 });

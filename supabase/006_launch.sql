@@ -144,14 +144,14 @@ begin
   end if;
   if char_length(clean) < 10 or char_length(clean) > 1000 then raise exception 'Tell us what happened in 10 to 1 000 characters.' using errcode = '22023'; end if;
 
-  if so.status = 'paid' and now() - so.paid_at >= interval '5 days' then allowed := allowed || 'not_arrived'; end if;
+  if so.status = 'paid' and now() - so.paid_at >= interval '5 days' then allowed := array_append(allowed, 'not_arrived'); end if;
   if so.status = 'shipped' then
-    if now() - so.shipped_at >= interval '5 days' then allowed := allowed || 'not_arrived'; end if;
+    if now() - so.shipped_at >= interval '5 days' then allowed := array_append(allowed, 'not_arrived'); end if;
     allowed := allowed || array['damaged', 'wrong_item', 'missing_items', 'not_as_described'];
   end if;
   if so.status = 'delivered' and now() - so.delivered_at <= interval '14 days' then
     allowed := allowed || array['damaged', 'wrong_item', 'missing_items', 'not_as_described'];
-    if now() - so.delivered_at <= interval '7 days' then allowed := allowed || 'changed_mind'; end if;
+    if now() - so.delivered_at <= interval '7 days' then allowed := array_append(allowed, 'changed_mind'); end if;
   end if;
   if not (why = any (allowed)) then raise exception 'That can’t be reported for this order now.' using errcode = '22023'; end if;
 
