@@ -34,7 +34,7 @@ export function launchChecks({ status = {}, missing = [], reviewed = false }) {
       todo: `Schedule with pg_cron: ${missingJobs.join(', ')} (see the end of supabase/006_launch.sql).` },
     { id: 'pay', title: 'Real payments switched on', ok: payOn,
       done: `On: ${[status.payfast_on && 'PayFast', status.paystack_on && 'Paystack'].filter(Boolean).join(' and ')}.`,
-      todo: 'Deploy the Edge Functions, add the PayFast or Paystack keys as secrets, then switch them on in app_settings (README, “Switching on real payments”).' },
+      todo: 'The server functions are deployed: add the PayFast (or Paystack) keys under Edge Functions, Secrets, then switch them on (docs/demo-setup.md).' },
     { id: 'test', title: 'Test payments switched off', ok: status.test_payments === false,
       done: 'Nobody can place an order without paying.',
       todo: 'Last step before real buyers: update public.app_settings set test_payments = false;' },
