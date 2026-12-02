@@ -34,7 +34,7 @@ test('paid, sent with tracking, confirmed: earnings move from pending to the wal
   let w = await api.wallet('shop-kasi');
   assert.equal(walletTotals(w.ledger, w.established).pending, part.seller_earns_cents);
   await assert.rejects(api.confirmDelivery(part.id), { message: /not on its way/ });
-  await api.ship(part.id, 'Pargo', 'PG12345678');
+  await api.ship(part.id, { courier: 'Pargo', tracking: 'PG12345678' });
   await api.confirmDelivery(part.id);
   w = await api.wallet('shop-kasi');
   const totals = walletTotals(w.ledger, w.established);
@@ -50,7 +50,7 @@ test('after 2 successful orders the money is available and can be paid out once'
     const id = await api.placeOrder('buyer', [{ productId: 'p-slides', qty: 1 }], delivery, 'test');
     await api.payTest(id);
     const [part] = (await api.getOrder(id, 'buyer')).parts;
-    await api.ship(part.id, 'Pargo', `PG0000000${i}`);
+    await api.ship(part.id, { courier: 'Pargo', tracking: `PG0000000${i}` });
     await api.confirmDelivery(part.id);
   }
   let w = await api.wallet('shop-kasi');

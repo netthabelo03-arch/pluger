@@ -8,9 +8,10 @@ import { DELIVERY_FEE_CENTS } from './money.js';
 import { isLive, stampSoldOut } from './catalog.js';
 import { SAMPLE_SHOPS, SAMPLE_PRODUCTS } from './seed.js';
 import { problemOptions, checkProblem, openProblem } from './problems.js';
+import { checkMessage } from './messages.js';
 
-const ORDER_COLUMNS = 'id, buyer_id, buyer_email, status, method, total_cents, delivery, provider_ref, created_at, paid_at, parts:shop_orders(id, shop_id, status, items_cents, delivery_cents, commission_cents, seller_earns_cents, courier, tracking, shipped_at, delivered_at, refunded_at, refund_note, shop:shops(name, city), lines:order_lines(id, product_id, title, photo, price_cents, qty), problems:order_problems(id, reason, details, status, seller_reply, decision_note, created_at, closed_at))';
-const PART_COLUMNS = 'id, order_id, shop_id, status, items_cents, delivery_cents, commission_cents, seller_earns_cents, courier, tracking, shipped_at, delivered_at, refunded_at, refund_note, lines:order_lines(id, product_id, title, photo, price_cents, qty), order:orders(id, created_at, delivery, buyer_email, status), problems:order_problems(id, reason, details, status, seller_reply, decision_note, created_at, closed_at)';
+const ORDER_COLUMNS = 'id, buyer_id, buyer_email, status, method, total_cents, delivery, provider_ref, created_at, paid_at, parts:shop_orders(id, shop_id, status, items_cents, delivery_cents, commission_cents, seller_earns_cents, courier, tracking, delivery_method, delivery_note, shipped_at, delivered_at, refunded_at, refund_note, shop:shops(name, city), messages:order_messages(id, sender_role, body, created_at), lines:order_lines(id, product_id, title, photo, price_cents, qty), problems:order_problems(id, reason, details, status, seller_reply, decision_note, created_at, closed_at))';
+const PART_COLUMNS = 'id, order_id, shop_id, status, items_cents, delivery_cents, commission_cents, seller_earns_cents, courier, tracking, delivery_method, delivery_note, shipped_at, delivered_at, refunded_at, refund_note, messages:order_messages(id, sender_role, body, created_at), lines:order_lines(id, product_id, title, photo, price_cents, qty), order:orders(id, created_at, delivery, buyer_email, status), problems:order_problems(id, reason, details, status, seller_reply, decision_note, created_at, closed_at)';
 
 function fail(error) {
   if (error) throw error;
@@ -61,11 +62,17 @@ const supabaseOrders = {
     fail(error);
     return data.sort((a, b) => String(b.order?.created_at).localeCompare(String(a.order?.created_at)));
   },
-  async ship(partId, courier, tracking) {
+  async ship(partId, { method = 'courier', courier = '', tracking = '', note = '' }) {
     const client = await getClient();
-    const { error } = await client.rpc('ship_shop_order', { shop_order: partId, courier_name: courier, tracking_number: tracking });
+    const { error } = await client.rpc('send_shop_order', { shop_order: partId, method, courier_name: courier, tracking_number: tracking, note });
     fail(error);
     client.functions.invoke('notify', { body: { event: 'shipped', shop_order_id: partId } }).catch(() => {});
+  },
+  async sendMessage(partId, body) {
+    const client = await getClient();
+    const { error } = await client.rpc('send_order_message', { shop_order: partId, body });
+    fail(error);
+    client.functions.invoke('notify', { body: { event: 'message', shop_order_id: partId } }).catch(() => {});
   },
   async confirmDelivery(partId) {
     const client = await getClient();
@@ -155,7 +162,7 @@ const supabaseOrders = {
   async adminProblems() {
     const client = await getClient();
     const { data, error } = await client.from('order_problems')
-      .select('id, reason, details, status, seller_reply, decision_note, created_at, closed_at, part:shop_orders(id, status, items_cents, delivery_cents, courier, tracking, shipped_at, delivered_at, order_id, shop:shops(name, phone), order:orders(buyer_email, delivery, created_at))')
+      .select('id, reason, details, status, seller_reply, decision_note, created_at, closed_at, part:shop_orders(id, status, items_cents, delivery_cents, courier, tracking, delivery_method, delivery_note, messages:order_messages(id, sender_role, body, created_at), shipped_at, delivered_at, order_id, shop:shops(name, phone), order:orders(buyer_email, delivery, created_at))')
       .order('created_at', { ascending: false }).limit(100);
     fail(error);
     return data;
@@ -283,11 +290,23 @@ export function createDemoOrders(store = pickStore(), isAdminUser = () => false)
       const d = load();
       return d.orders.flatMap((o) => o.parts.filter((p) => p.shop_id === shopId && !['awaiting_payment', 'cancelled'].includes(p.status)).map((p) => ({ ...p, order: { id: o.id, created_at: o.created_at, delivery: o.delivery, buyer_email: o.buyer_email, status: o.status } })));
     },
-    async ship(partId, courier, tracking) {
+    async ship(partId, { method = 'courier', courier = '', tracking = '', note = '' }) {
       const d = load();
       const { part } = findPart(d, partId);
       if (!part || part.status !== 'paid') throw { code: '22023', message: 'This order cannot be shipped now.' };
-      Object.assign(part, { status: 'shipped', courier, tracking, shipped_at: now() });
+      Object.assign(part, { status: 'shipped', delivery_method: method, courier: method === 'courier' ? courier : null, tracking: method === 'courier' ? tracking : null, delivery_note: method === 'courier' ? '' : note, shipped_at: now() });
+      save(d);
+    },
+    async sendMessage(partId, body, userId) {
+      const d = load();
+      const { order, part } = findPart(d, partId);
+      if (!part) throw { code: '42501' };
+      const check = checkMessage(body);
+      if (!check.ok) throw { code: '22023', message: check.error };
+      if (['awaiting_payment', 'cancelled'].includes(part.status)) throw { code: '22023', message: 'Messages open once the order is paid.' };
+      const owner = market()?.shops.find((x) => x.id === part.shop_id)?.owner_id;
+      const role = order.buyer_id === userId ? 'buyer' : owner === userId || !owner ? 'shop' : 'admin';
+      part.messages = [...(part.messages ?? []), { id: crypto.randomUUID(), sender_role: role, body: check.value, created_at: now() }];
       save(d);
     },
     async confirmDelivery(partId) {
@@ -447,7 +466,8 @@ export const startPayment = (orderId) => use().startPayment(orderId);
 export const myOrders = (userId) => use().myOrders(userId);
 export const getOrder = (orderId, userId) => use().getOrder(orderId, userId);
 export const shopOrders = (shopId) => use().shopOrders(shopId);
-export const shipOrder = (partId, courier, tracking) => use().ship(partId, courier, tracking);
+export const shipOrder = (partId, details) => use().ship(partId, details);
+export const sendOrderMessage = (partId, body, userId) => use().sendMessage(partId, body, userId);
 export const confirmDelivery = (partId) => use().confirmDelivery(partId);
 export const wallet = (shopId) => use().wallet(shopId);
 export const saveBank = (shopId, bank) => use().saveBank(shopId, bank);

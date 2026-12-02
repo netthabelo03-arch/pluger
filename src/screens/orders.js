@@ -1,9 +1,10 @@
 // Orders (the Orders tab): the buyer's orders, and one order with each
 // shop's part, tracking, and "I got it" to confirm delivery.
 
-import { myOrders, getOrder, confirmDelivery, startPayment, postToPayFast, reportProblem, withdrawProblem } from '../market/orders-api.js';
+import { myOrders, getOrder, confirmDelivery, startPayment, postToPayFast, reportProblem, withdrawProblem, sendOrderMessage } from '../market/orders-api.js';
+import { checkMessage, canMessage, sortMessages, senderLabel, offPlatformWarning, MESSAGE_TIP } from '../market/messages.js';
 import { PROBLEM_REASONS, PROBLEM_STATUS, problemOptions, checkProblem, reasonLabel } from '../market/problems.js';
-import { SHOP_ORDER_STATUS, orderNumber, autoConfirmAt } from '../market/orders.js';
+import { SHOP_ORDER_STATUS, orderNumber, autoConfirmAt, sentText } from '../market/orders.js';
 import { formatRand } from '../market/money.js';
 import { productPhoto } from '../market/ui.js';
 import { friendlyAuthError } from '../auth/errors.js';
@@ -86,14 +87,15 @@ export async function renderOrder({ session, route, navigate }) {
       el('h2', { class: 'bag-shop__name' }, [part.shop?.name ?? 'Shop', el('span', { class: 'bag-shop__city', text: part.shop?.city ? ` · ${part.shop.city}` : '' })]),
       el('span', { class: `status status--${tone(part.status)}`, text: info.tag }),
       el('p', { class: 'line__meta', text: info.buyer }),
-      ...(part.tracking ? [el('p', { class: 'line__meta', text: `${part.courier} · tracking ${part.tracking}` })] : []),
+      ...(part.shipped_at ? [el('p', { class: 'line__meta', text: sentText(part) })] : []),
       ...(part.status === 'refunded' && part.refund_note ? [el('p', { class: 'line__meta', text: part.refund_note })] : []),
       ...part.lines.map((l) => el('div', { class: 'line' }, [
         el('a', { href: `#/product/${l.product_id}`, class: 'line__photo' }, [productPhoto(l.photo, l.title)]),
         el('div', { class: 'line__body' }, [el('span', { class: 'line__title', text: l.title }), el('span', { class: 'line__meta', text: `${l.qty} × ${formatRand(l.price_cents)}` })]),
       ])),
-      ...(part.delivery_cents ? [el('div', { class: 'sum-row sum-row--small' }, [el('span', { text: 'Delivery' }), el('span', { text: formatRand(part.delivery_cents) })])] : [el('p', { class: 'line__meta', text: 'Delivery: arranged with the seller.' })]),
+      ...(part.delivery_cents ? [el('div', { class: 'sum-row sum-row--small' }, [el('span', { text: 'Delivery' }), el('span', { text: formatRand(part.delivery_cents) })])] : [el('p', { class: 'line__meta', text: 'Delivery: arranged with the seller in the messages below.' })]),
       ...actions,
+      ...(canMessage(part) ? [messageThread(part, 'buyer', session.user.id, () => navigate(`#/orders/${order.id}`), part.shop?.name)] : []),
       ...problems,
       ...(reportBox ? [reportBox] : []),
     ]);
@@ -166,4 +168,44 @@ function problemForm(part, order, session, navigate) {
     });
   });
   return el('details', { class: 'danger-zone' }, [el('summary', { text: 'Report a problem' }), form]);
+}
+
+/**
+ * The private messages on one shop order, between the buyer and the shop
+ * (Pluger's admins can read and write too). Opens automatically when there are
+ * messages or the order still has to be sent.
+ */
+export function messageThread(part, reader, userId, refresh, shopName = 'The shop') {
+  const messages = sortMessages(part.messages);
+  const list = el('ol', { class: 'thread__list' }, messages.length
+    ? messages.map((m) => el('li', { class: `thread__msg${m.sender_role === reader ? ' thread__msg--mine' : ''}${m.sender_role === 'admin' ? ' thread__msg--pluger' : ''}` }, [
+      el('span', { class: 'thread__who', text: `${senderLabel(m, reader, shopName)} · ${new Date(m.created_at).toLocaleString('en-ZA', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}` }),
+      el('span', { class: 'thread__body', text: m.body }),
+    ]))
+    : [el('li', { class: 'thread__empty', text: reader === 'shop' ? 'No messages yet. Say hello and agree how to get the order to the buyer.' : 'No messages yet. The seller will message you here to arrange delivery, or you can start.' })]);
+  const box = el('textarea', { id: `msg-${part.id}`, class: 'input', rows: '2', maxlength: '1000', placeholder: reader === 'shop' ? 'Like: I can send with Pargo tomorrow, or you can collect in Hatfield.' : 'Like: Can I collect on Saturday?' });
+  const warn = el('p', { class: 'field__hint thread__warn' });
+  warn.hidden = true;
+  box.addEventListener('input', () => { const w = offPlatformWarning(box.value); warn.textContent = w ?? ''; warn.hidden = !w; });
+  const message = messageBox();
+  const send = el('button', { type: 'submit', class: 'button button--primary button--small', text: 'Send' });
+  const form = el('form', { class: 'thread__form', novalidate: '' }, [el('label', { class: 'visually-hidden', for: `msg-${part.id}`, text: 'Message' }), box, send]);
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const check = checkMessage(box.value);
+    if (!check.ok) { message.show(check.error); return; }
+    whileBusy(send, 'Sending…', async () => {
+      try { await sendOrderMessage(part.id, check.value, userId); refresh(); } catch (error) { message.show(friendlyAuthError(error)); }
+    });
+  });
+  const details = el('details', { class: 'thread' }, [
+    el('summary', { text: `Messages${messages.length ? ` (${messages.length})` : ''}` }),
+    el('p', { class: 'field__hint', text: MESSAGE_TIP }),
+    list,
+    form,
+    warn,
+    message.node,
+  ]);
+  if (messages.length || part.status === 'paid') details.open = true;
+  return details;
 }

@@ -4,8 +4,8 @@
 import { myShop } from '../market/api.js';
 import { shopOrders, shipOrder, wallet, saveBank, requestPayout, replyProblem } from '../market/orders-api.js';
 import { openProblem } from '../market/problems.js';
-import { problemCard } from './orders.js';
-import { SHOP_ORDER_STATUS, COURIERS, BANKS, checkTracking, checkBank, walletTotals, payoutBlocked, orderNumber, autoConfirmAt } from '../market/orders.js';
+import { problemCard, messageThread } from './orders.js';
+import { SHOP_ORDER_STATUS, COURIERS, BANKS, checkSend, checkBank, walletTotals, payoutBlocked, orderNumber, autoConfirmAt, DELIVERY_METHODS, sentText, isEstablished } from '../market/orders.js';
 import { NEW_SELLER } from '../market/review.js';
 import { formatRand } from '../market/money.js';
 import { input, select, showErrors, productPhoto } from '../market/ui.js';
@@ -28,6 +28,8 @@ export async function renderSellOrders({ session, navigate }) {
   if (!found) return [];
   const { profile, shop } = found;
   const parts = await shopOrders(shop.id);
+  // New sellers send with a tracked courier until 2 successful orders.
+  const established = isEstablished(parts.filter((p) => p.status === 'delivered').length);
   const toSend = parts.filter((p) => p.status === 'paid' && !openProblem(p));
   const rest = parts.filter((p) => p.status !== 'paid' && !openProblem(p));
 
@@ -50,28 +52,44 @@ export async function renderSellOrders({ session, navigate }) {
       ]),
     ];
     if (part.status === 'paid') {
+      const methods = established ? DELIVERY_METHODS : DELIVERY_METHODS.filter((m) => m.id === 'courier');
       const fields = {
+        method: select({ id: `${part.id}-method`, label: 'How did it go out?', options: methods, value: 'courier', placeholder: 'Choose…' }),
         courier: select({ id: `${part.id}-courier`, label: 'Courier (tracked only)', options: COURIERS.map((c) => ({ id: c, name: c })) }),
         tracking: input({ id: `${part.id}-tracking`, label: 'Tracking number', hint: 'From the courier slip or app.' }),
+        note: input({ id: `${part.id}-note`, label: 'Where and when', hint: 'Like "Collected at Menlyn Park, 2 Dec".' }),
       };
+      const showFor = () => {
+        const courier = fields.method.input.value !== 'collection' && fields.method.input.value !== 'own';
+        fields.courier.node.hidden = !courier;
+        fields.tracking.node.hidden = !courier;
+        fields.note.node.hidden = courier;
+      };
+      fields.method.input.addEventListener('change', showFor);
+      showFor();
       const message = messageBox();
       const ship = el('button', { type: 'submit', class: 'button button--primary', text: 'Mark as sent' });
-      const form = el('form', { class: 'form', novalidate: '' }, [fields.courier.node, fields.tracking.node, message.node, ship]);
+      const form = el('form', { class: 'form', novalidate: '' }, [
+        fields.method.node, fields.courier.node, fields.tracking.node, fields.note.node,
+        ...(established ? [] : [el('p', { class: 'field__hint', text: `New sellers send with a tracked courier until their first ${NEW_SELLER.ordersToGraduate} successful orders. Then collection and own delivery open up.` })]),
+        message.node, ship,
+      ]);
       form.addEventListener('submit', async (event) => {
         event.preventDefault();
-        const { ok, errors, value } = checkTracking({ courier: fields.courier.input.value, tracking: fields.tracking.input.value });
+        const { ok, errors, value } = checkSend({ method: fields.method.input.value, courier: fields.courier.input.value, tracking: fields.tracking.input.value, note: fields.note.input.value }, { established });
         showErrors(fields, errors);
-        if (!ok) return;
+        if (!ok) { if (errors.method) message.show(errors.method); return; }
         await whileBusy(ship, 'Saving…', async () => {
-          try { await shipOrder(part.id, value.courier, value.tracking); navigate('#/sell/orders'); } catch (error) { message.show(friendlyAuthError(error)); }
+          try { await shipOrder(part.id, value); navigate('#/sell/orders'); } catch (error) { message.show(friendlyAuthError(error)); }
         });
       });
       body.push(form);
     } else if (part.status === 'shipped') {
-      body.push(el('p', { class: 'line__meta', text: `${part.courier} · ${part.tracking}. Counts as delivered on ${day(autoConfirmAt(part.shipped_at))} if the buyer doesn’t confirm sooner.` }));
+      body.push(el('p', { class: 'line__meta', text: `${sentText(part)}. Counts as delivered on ${day(autoConfirmAt(part.shipped_at))} if the buyer doesn’t confirm sooner.` }));
     } else if (part.status === 'refunded') {
       body.push(el('p', { class: 'line__meta', text: `Refunded by Pluger${part.refund_note ? `: ${part.refund_note}` : ''}` }));
     }
+    body.push(messageThread(part, 'shop', session.user.id, () => navigate('#/sell/orders'), shop.name));
     for (const problem of part.problems ?? []) body.push(problemCard(problem, 'seller'));
     const open = openProblem(part);
     if (open) {

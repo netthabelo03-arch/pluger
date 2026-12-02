@@ -75,3 +75,19 @@ export async function notifyProblem(db: SupabaseClient, shopOrderId: string): Pr
   await sendEmail(owner.email, `A buyer reported a problem with order ${number(part.order_id)}`,
     `The buyer reported a problem with their order from ${owner.name}. Your money for this order is on hold until Pluger decides.\n\nPlease answer within 2 business days: ${APP_URL}#/sell/orders`);
 }
+
+/** A new order message: an app notification to the other side (no email, to keep inboxes quiet). */
+export async function notifyMessage(db: SupabaseClient, shopOrderId: string, message: { sender_role: string; body: string }): Promise<void> {
+  const { data: part } = await db.from('shop_orders').select('order_id, shop_id').eq('id', shopOrderId).single();
+  if (!part) return;
+  const preview = message.body.length > 90 ? `${message.body.slice(0, 87)}…` : message.body;
+  const owner = await ownerEmail(db, part.shop_id);
+  const { data: order } = await db.from('orders').select('buyer_id').eq('id', part.order_id).single();
+  const tag = `msg-${shopOrderId}`;
+  if (message.sender_role !== 'shop') {
+    await push(db, owner.id, { title: `Message about order ${number(part.order_id)}`, body: preview, url: '#/sell/orders', tag });
+  }
+  if (message.sender_role !== 'buyer') {
+    await push(db, order?.buyer_id, { title: `${message.sender_role === 'admin' ? 'Pluger' : owner.name} sent you a message`, body: preview, url: `#/orders/${part.order_id}`, tag });
+  }
+}

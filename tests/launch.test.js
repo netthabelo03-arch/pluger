@@ -60,7 +60,7 @@ test('a reported problem holds the seller’s money; closing it releases it', as
   const id = await api.placeOrder('buyer', [{ productId: 'p-runner', qty: 1 }], delivery, 'test');
   await api.payTest(id);
   const [part] = (await api.getOrder(id, 'buyer')).parts;
-  await api.ship(part.id, 'Pargo', 'PG12345678');
+  await api.ship(part.id, { courier: 'Pargo', tracking: 'PG12345678' });
   await assert.rejects(api.reportProblem(part.id, 'damaged', 'The box was crushed and the shoe is torn', 'stranger'), { code: '42501' });
   await api.reportProblem(part.id, 'damaged', 'The box was crushed and the shoe is torn', 'buyer');
   await assert.rejects(api.reportProblem(part.id, 'wrong_item', 'Also the wrong size', 'buyer'), { message: /Choose what went wrong/ }, 'only one open at a time');
@@ -86,7 +86,7 @@ test('refunding a problem cancels the seller’s earnings and restocks', async (
   const id = await api.placeOrder('buyer', [{ productId: 'p-runner', qty: 1 }], delivery, 'test');
   await api.payTest(id);
   const [part] = (await api.getOrder(id, 'buyer')).parts;
-  await api.ship(part.id, 'Pargo', 'PG12345678');
+  await api.ship(part.id, { courier: 'Pargo', tracking: 'PG12345678' });
   await api.reportProblem(part.id, 'wrong_item', 'I got a size 6 instead of 8', 'buyer');
   const [problem] = await api.adminProblems();
   await api.decideProblem(problem.id, 'refund', 'Wrong size sent');
@@ -103,7 +103,7 @@ test('the buyer can close their own report', async () => {
   const id = await api.placeOrder('buyer', [{ productId: 'p-runner', qty: 1 }], delivery, 'test');
   await api.payTest(id);
   const [part] = (await api.getOrder(id, 'buyer')).parts;
-  await api.ship(part.id, 'Pargo', 'PG12345678');
+  await api.ship(part.id, { courier: 'Pargo', tracking: 'PG12345678' });
   await api.reportProblem(part.id, 'missing_items', 'Only one sock in the box', 'buyer');
   const [problem] = await api.adminProblems();
   await assert.rejects(api.withdrawProblem(problem.id, 'stranger'));

@@ -112,6 +112,41 @@ export function checkTracking({ courier, tracking }) {
   return { ok: Object.keys(errors).length === 0, errors, value };
 }
 
+/**
+ * How a seller got an order to the buyer (delivery is arranged outside Pluger).
+ * New sellers send with a tracked courier only, until 2 successful orders.
+ */
+export const DELIVERY_METHODS = [
+  { id: 'courier', name: 'Courier, with tracking' },
+  { id: 'collection', name: 'The buyer collected it' },
+  { id: 'own', name: 'I delivered it myself' },
+];
+
+/** Check "Mark as sent". */
+export function checkSend({ method, courier, tracking, note }, { established = false } = {}) {
+  const how = DELIVERY_METHODS.some((m) => m.id === method) ? method : 'courier';
+  const cleanNote = String(note ?? '').trim().replace(/\s+/g, ' ');
+  if (!established && how !== 'courier') {
+    return { ok: false, errors: { method: 'New sellers send with a tracked courier until their first 2 successful orders.' }, value: null };
+  }
+  if (how === 'courier') {
+    const t = checkTracking({ courier, tracking });
+    return { ok: t.ok, errors: t.errors, value: { method: 'courier', ...t.value, note: '' } };
+  }
+  const errors = {};
+  if (cleanNote.length < 3 || cleanNote.length > 120) {
+    errors.note = how === 'collection' ? 'Say where and when, like "Collected at Menlyn Park, 2 Dec".' : 'Say where and when, like "Dropped off at the buyer’s gate, 2 Dec".';
+  }
+  return { ok: !errors.note, errors, value: { method: how, courier: '', tracking: '', note: cleanNote } };
+}
+
+/** What the buyer and seller read about how an order went out. */
+export function sentText(part) {
+  if ((part.delivery_method ?? 'courier') === 'collection') return `Collected by the buyer${part.delivery_note ? `: ${part.delivery_note}` : ''}`;
+  if (part.delivery_method === 'own') return `Delivered by the seller${part.delivery_note ? `: ${part.delivery_note}` : ''}`;
+  return `${part.courier ?? ''} · tracking ${part.tracking ?? ''}`;
+}
+
 export const COURIERS = ['The Courier Guy', 'Pargo', 'PAXI (PEP)', 'PostNet', 'Aramex', 'Fastway', 'Dawn Wing', 'Other tracked courier'];
 
 /** South African banks with their universal branch codes (as Paystack lists them). */

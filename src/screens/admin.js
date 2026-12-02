@@ -16,7 +16,7 @@ import { designsToReview, reviewDesign, openReports, resolveReport } from '../co
 import { VOTE_GOAL, DESIGN_KINDS } from '../community/rules.js';
 import { adminOrders, refundShopOrder, adminPayouts, accountNumber, sendPayout, finishPayout, setIdName, adminProblems, decideProblem, launchStatus } from '../market/orders-api.js';
 import { reasonLabel } from '../market/problems.js';
-import { problemCard } from './orders.js';
+import { problemCard, messageThread } from './orders.js';
 import { COMPANY, missingCompanyDetails } from '../legal/content.js';
 import { launchChecks } from '../launch.js';
 import { listTodos, addTodo, setTodoDone, removeTodo, checkTodo } from '../admin-todos.js';
@@ -351,6 +351,7 @@ export async function renderAdminMoney({ session }) {
         el('span', { class: 'line__meta', text: `${SHOP_ORDER_STATUS[part.status]?.tag ?? part.status}${part.tracking ? ` · ${part.courier} ${part.tracking}` : ''} · open ${waitedDays} day${waitedDays === 1 ? '' : 's'}${waitedDays >= 5 ? ' (decide now: 5 business days promised)' : ''}` }),
         el('span', { class: 'line__meta', text: `Buyer ${part.order?.buyer_email ?? ''}${d.phone ? ` · ${showPhone(d.phone)}` : ''} · Seller ${part.shop?.phone ? showPhone(part.shop.phone) : ''}` }),
         problemCard(pr, 'admin'),
+        messageThread({ ...part, messages: part.messages ?? [] }, 'admin', session.user.id, () => draw(), part.shop?.name),
         ...(pr.seller_reply ? [] : [el('p', { class: 'field__hint', text: 'The seller has not answered yet. Call them if it has been 2 business days.' })]),
         note,
         message.node,
