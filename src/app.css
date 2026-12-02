@@ -260,6 +260,14 @@ input[type="file"].visually-hidden:focus-visible + * { outline: 2px solid var(--
 .status--pending { background: var(--color-warning-bg); color: var(--color-warning); }
 .status--approved { background: var(--color-success-bg); color: var(--color-success-text); }
 .status--suspended { background: var(--color-danger-bg); color: var(--color-danger); }
+.order-fold { display: block; }
+.order-fold__head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; cursor: pointer; list-style: none; }
+.order-fold__head::-webkit-details-marker { display: none; }
+.order-fold__head::after { content: 'Show'; order: 1; margin-left: auto; font-size: 14px; font-weight: 700; color: var(--color-link); }
+.order-fold[open] .order-fold__head::after { content: 'Hide'; }
+.order-fold__head > .line__meta { flex-basis: 100%; order: 2; }
+.order-fold__head > .line__meta:empty { display: none; }
+.order-fold__body { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
 .admin-shop { display: flex; flex-direction: column; gap: 6px; padding: 14px; border-radius: var(--radius-card); background: var(--color-surface); border: 1px solid var(--color-line); }
 .admin-shop__name { font-family: var(--font-heading); font-weight: 900; font-size: 17px; }
 .tabbar__tab { position: relative; }

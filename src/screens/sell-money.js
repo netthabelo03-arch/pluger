@@ -23,6 +23,10 @@ async function shopOrBack(session, navigate) {
   return { profile, shop };
 }
 
+// The order just marked as sent, for a short confirmation on the next draw.
+let justSent = '';
+const messageCount = (part) => (part.messages?.length ? `${part.messages.length} message${part.messages.length === 1 ? '' : 's'}` : '');
+
 export async function renderSellOrders({ session, navigate }) {
   const found = await shopOrBack(session, navigate);
   if (!found) return [];
@@ -80,7 +84,7 @@ export async function renderSellOrders({ session, navigate }) {
         showErrors(fields, errors);
         if (!ok) { if (errors.method) message.show(errors.method); return; }
         await whileBusy(ship, 'Saving…', async () => {
-          try { await shipOrder(part.id, value); navigate('#/sell/orders'); } catch (error) { message.show(friendlyAuthError(error)); }
+          try { await shipOrder(part.id, value); justSent = orderNumber(part.order_id); navigate('#/sell/orders'); } catch (error) { message.show(friendlyAuthError(error)); }
         });
       });
       body.push(form);
@@ -106,13 +110,25 @@ export async function renderSellOrders({ session, navigate }) {
       });
       body.push(form);
     }
+    // Sent and done orders fold away: tap to see items, address and messages.
+    if (part.status !== 'paid' && !open) {
+      const [title, tag, ...details] = body;
+      const short = part.status === 'shipped' ? sentText(part) : part.status === 'delivered' ? `Delivered ${day(part.delivered_at)}` : '';
+      return el('details', { class: 'admin-shop order-fold' }, [
+        el('summary', { class: 'order-fold__head' }, [title, tag, el('span', { class: 'line__meta', text: [short, messageCount(part)].filter(Boolean).join(' · ') })]),
+        el('div', { class: 'order-fold__body' }, details),
+      ]);
+    }
     return el('div', { class: 'admin-shop' }, body);
   }
   const withProblem = parts.filter((p) => openProblem(p));
 
+  const sent = justSent;
+  justSent = '';
   return [
     topBar({ profile, session }),
     el('h1', { class: 'title', text: 'Orders to send' }),
+    ...(sent ? [el('p', { class: 'message message--success', role: 'status', text: `${sent} marked as sent. The buyer can see it, and it is under Sent and done.` })] : []),
     ...(withProblem.length ? [el('section', { class: 'stack' }, [el('h2', { class: 'section-title', text: `Problems to answer (${withProblem.length})` }), ...withProblem.map(card)])] : []),
     el('p', { class: 'lead', text: 'Pack each order well, send it with a tracked courier within 3 working days, then add the tracking number.' }),
     el('section', { class: 'stack' }, [el('h2', { class: 'section-title', text: `To send (${toSend.length})` }), ...(toSend.length ? toSend.map(card) : [el('p', { class: 'lead', text: 'Nothing to send right now.' })])]),
