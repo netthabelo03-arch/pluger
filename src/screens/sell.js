@@ -209,7 +209,10 @@ export async function renderSell({ session, navigate }) {
       el('h1', { class: 'title', text: shop.name }),
       el('p', { class: `status status--${shop.status}`, text: status.tag }),
       el('p', { class: 'lead', text: status.text }),
-      el('a', { href: '#/sell/shop', class: 'text-link', text: 'Edit shop details' }),
+      el('div', { class: 'link-row' }, [
+        el('a', { href: '#/sell/shop', class: 'text-link', text: 'Edit shop details' }),
+        el('a', { href: `#/shop/${shop.id}`, class: 'text-link', text: 'See your shop page and reviews' }),
+      ]),
     ]),
     ...(shop.status === 'approved' ? [el('div', { class: 'feature-cards' }, [
       el('a', { href: '#/sell/orders', class: 'feature-card' }, [el('b', { class: 'feature-card__title', text: 'Orders to send' }), el('span', { class: 'feature-card__about', text: 'Add tracking numbers' })]),

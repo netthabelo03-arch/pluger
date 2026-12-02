@@ -80,7 +80,7 @@ test('refunds: unpaid-out earnings are cancelled and the stock comes back', asyn
   await assert.rejects(api.refund(part.id, ''), { message: /Say why/ });
   await api.refund(part.id, 'Parcel never arrived');
   const w = await api.wallet('shop-glow');
-  assert.deepEqual(walletTotals(w.ledger, w.established), { pending: 0, held: 0, available: 0, paidOut: 0 });
+  assert.deepEqual(walletTotals(w.ledger, w.established), { pending: 0, held: 0, available: 0, soon: 0, soonFrom: null, paidOut: 0 });
   assert.equal(stockOf(store, 'p-shea'), 30);
   assert.equal((await api.getOrder(id, 'buyer')).parts[0].status, 'refunded');
 });

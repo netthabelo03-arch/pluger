@@ -83,7 +83,7 @@ const supabaseOrders = {
   async wallet(shopId) {
     const client = await getClient();
     const [ledger, payouts, bank, parts] = await Promise.all([
-      client.from('ledger').select('kind, amount, released, cancelled, created_at, shop_order_id').eq('shop_id', shopId).order('created_at', { ascending: false }),
+      client.from('ledger').select('kind, amount, released, cancelled, payable_from, created_at, shop_order_id').eq('shop_id', shopId).order('created_at', { ascending: false }),
       client.from('payouts').select('id, amount, status, note, created_at, paid_at').eq('shop_id', shopId).order('created_at', { ascending: false }),
       client.from('bank_accounts').select('bank_code, last4, holder, name_matches').eq('shop_id', shopId).maybeSingle(),
       client.from('shop_orders').select('status, items_cents').eq('shop_id', shopId),

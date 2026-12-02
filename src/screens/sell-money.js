@@ -1,6 +1,8 @@
 // For sellers: orders to send (with a tracked courier), and the wallet
 // (earnings, payouts, bank account).
 
+import { reviewsForParts, replyReview, flagReview, checkReply, checkFlag, starsText } from '../market/reviews.js';
+import { reviewCard } from './shop.js';
 import { myShop } from '../market/api.js';
 import { shopOrders, shipOrder, wallet, saveBank, requestPayout, replyProblem } from '../market/orders-api.js';
 import { openProblem } from '../market/problems.js';
@@ -32,6 +34,7 @@ export async function renderSellOrders({ session, navigate }) {
   if (!found) return [];
   const { profile, shop } = found;
   const parts = await shopOrders(shop.id);
+  const reviews = await reviewsForParts(parts.filter((p) => p.status === 'delivered').map((p) => p.id)).catch(() => []);
   // New sellers: courier or collection until 2 successful orders; then own delivery too.
   const established = isEstablished(parts.filter((p) => p.status === 'delivered').length);
   const toSend = parts.filter((p) => p.status === 'paid' && !openProblem(p));
@@ -93,6 +96,8 @@ export async function renderSellOrders({ session, navigate }) {
     } else if (part.status === 'refunded') {
       body.push(el('p', { class: 'line__meta', text: `Refunded by Pluger${part.refund_note ? `: ${part.refund_note}` : ''}` }));
     }
+    const review = reviews.find((r) => r.shop_order_id === part.id);
+    if (review) body.push(sellerReviewBox(review, session.user.id, () => navigate('#/sell/orders'), shop.name));
     body.push(messageThread(part, 'shop', session.user.id, () => navigate('#/sell/orders'), shop.name));
     for (const problem of part.problems ?? []) body.push(problemCard(problem, 'seller'));
     const open = openProblem(part);
@@ -113,7 +118,8 @@ export async function renderSellOrders({ session, navigate }) {
     // Sent and done orders fold away: tap to see items, address and messages.
     if (part.status !== 'paid' && !open) {
       const [title, tag, ...details] = body;
-      const short = part.status === 'shipped' ? sentText(part) : part.status === 'delivered' ? `Delivered ${day(part.delivered_at)}` : '';
+      const stars = reviews.find((r) => r.shop_order_id === part.id)?.stars;
+      const short = part.status === 'shipped' ? sentText(part) : part.status === 'delivered' ? `Delivered ${day(part.delivered_at)}${stars ? ` · rated ${starsText(stars)}` : ''}` : '';
       return el('details', { class: 'admin-shop order-fold' }, [
         el('summary', { class: 'order-fold__head' }, [title, tag, el('span', { class: 'line__meta', text: [short, messageCount(part)].filter(Boolean).join(' · ') })]),
         el('div', { class: 'order-fold__body' }, details),
@@ -157,9 +163,10 @@ export async function renderSellWallet({ session, navigate }) {
   const tiles = el('div', { class: 'money-tiles' }, [
     ['Available', totals.available, 'Ready to pay out'],
     ['Held', totals.held, w.established ? '' : `Released after ${NEW_SELLER.ordersToGraduate} successful orders`],
+    ['Soon', totals.soon, totals.soonFrom ? `From ${day(totals.soonFrom)}: the buyer didn\u2019t tap \u201cI got it\u201d, so it waits 7 days` : ''],
     ['Pending', totals.pending, 'Waiting for delivery'],
     ['Paid out', totals.paidOut, 'To your bank so far'],
-  ].filter(([label, , note]) => label !== 'Held' || note).map(([label, cents, note]) => el('div', { class: 'money-tile' }, [el('span', { class: 'money-tile__label', text: label }), el('b', { class: 'money-tile__value', text: formatRand(cents) }), el('span', { class: 'money-tile__note', text: note })])));
+  ].filter(([label, cents, note]) => (label !== 'Held' || note) && (label !== 'Soon' || cents > 0)).map(([label, cents, note]) => el('div', { class: 'money-tile' }, [el('span', { class: 'money-tile__label', text: label }), el('b', { class: 'money-tile__value', text: formatRand(cents) }), el('span', { class: 'money-tile__note', text: note })])));
 
   // Bank account: saved encrypted; only the last 4 digits are shown back.
   const fields = {
@@ -200,4 +207,39 @@ export async function renderSellWallet({ session, navigate }) {
     el('a', { href: '#/sell', class: 'text-link', text: 'Back to your shop' }),
     tabBar('sell'),
   ];
+}
+
+/** The buyer's review on a delivered order: answer once, or flag it to Pluger. */
+function sellerReviewBox(review, userId, refresh, shopName) {
+  const box = el('div', { class: 'review-box' }, [el('b', { text: 'The buyer’s review' }), reviewCard(review, shopName)]);
+  if (review.hidden) { box.append(el('p', { class: 'field__hint', text: 'Pluger hid this review.' })); return box; }
+  const error = el('p', { class: 'field__error', role: 'alert' });
+  error.hidden = true;
+  const fail = (e) => { error.textContent = typeof e === 'string' ? e : friendlyAuthError(e); error.hidden = false; };
+  if (!review.replied_at) {
+    const reply = el('textarea', { class: 'input', rows: '2', maxlength: '500', 'aria-label': 'Your answer', placeholder: 'Thank the buyer, or explain kindly. Shown under the review; you can answer once.' });
+    const send = el('button', { type: 'submit', class: 'button button--primary button--small', text: 'Answer' });
+    const form = el('form', { class: 'review-form', novalidate: '' }, [reply, send]);
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const check = checkReply(reply.value);
+      if (!check.ok) { fail(check.error); return; }
+      whileBusy(send, '…', async () => { try { await replyReview(review.id, check.value, userId); refresh(); } catch (e) { fail(e); } });
+    });
+    box.append(form);
+  }
+  if (review.flagged) {
+    box.append(el('p', { class: 'field__hint', text: 'You flagged this review. Pluger will look at it.' }));
+  } else {
+    const why = el('input', { class: 'input', maxlength: '300', 'aria-label': 'Why is this review unfair?', placeholder: 'Why is it unfair or abusive?' });
+    const flag = el('button', { type: 'button', class: 'text-button', text: 'Flag to Pluger' });
+    flag.addEventListener('click', () => {
+      const check = checkFlag(why.value);
+      if (!check.ok) { fail(check.error); why.focus(); return; }
+      whileBusy(flag, '…', async () => { try { await flagReview(review.id, check.value, userId); refresh(); } catch (e) { fail(e); } });
+    });
+    box.append(el('details', { class: 'review-flag' }, [el('summary', { text: 'Unfair or abusive?' }), why, flag]));
+  }
+  box.append(error);
+  return box;
 }

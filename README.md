@@ -4,6 +4,13 @@ Shop South African brands and makers, vote on new designs in Studio, and run saf
 
 Phone-first web app: plain HTML, CSS and JavaScript (no build step), Supabase for accounts and data (free plan to start), GitHub Pages for hosting. Built sprint by sprint, like Street Property.
 
+## Sprint 10: trust for buyers (2 Dec)
+
+- **Shop pages** (`#/shop/<id>`): name, rating, where it sends from, how long it has been on Pluger, orders delivered, its products (most popular first) and its reviews. The shop box on every product links there, with the rating; sellers find "See your shop page and reviews" under Sell.
+- **Reviews:** once an order is delivered, the buyer rates the shop 1 to 5 stars with an optional comment (one per order, can be changed for 7 days, written within 60 days). Reviews show "Verified buyer", never a name. The seller answers once from Orders to send and can flag an unfair review; admins hide or keep flagged reviews under Reports. Deleting an account blanks its comments.
+- **Payout window:** money from orders that counted as delivered by the 3-day rule can be paid out 7 days later (shown as "Soon" in the wallet), so a late "It never arrived" report can still hold it.
+- Database: `supabase/018_shop_trust.sql`.
+
 ## Delivered after 3 days (2 Dec)
 
 - If the buyer doesn't tap **I got it**, the order counts as delivered **3 days** after the seller marks it sent (was 14), unless a problem is open. The job runs every hour.
@@ -152,7 +159,7 @@ Phone-first web app: plain HTML, CSS and JavaScript (no build step), Supabase fo
 1. **Put the code on GitHub.** Create an empty public repository called `pluger`, upload these files, then in Settings, Pages choose "Deploy from a branch", `main`, `/ (root)`. The app goes live at `https://<your-user>.github.io/pluger/`.
 2. **Connect Supabase (free plan).**
    - Create a project at supabase.com (region: closest to South Africa).
-   - SQL Editor: paste `supabase/001_profiles.sql`, Run. Then the same for `supabase/002_shops_products.sql`, `supabase/003_trust.sql`, `supabase/004_community.sql`, `supabase/005_payments.sql`, `supabase/006_launch.sql`, `supabase/007_run_safe.sql`, `supabase/008_notifications.sql`, `supabase/009_admin_todos.sql`, `supabase/010_no_delivery_fee.sql`, `supabase/011_sold_out.sql`, `supabase/012_delivery_messages.sql`, `supabase/013_crew_approval.sql`, `supabase/014_popular.sql`, `supabase/015_fix_report_problem.sql`, `supabase/016_pilot_tools.sql` and `supabase/017_three_day_confirm.sql`, in that order (they also make the photo storage buckets).
+   - SQL Editor: paste `supabase/001_profiles.sql`, Run. Then the same for `supabase/002_shops_products.sql`, `supabase/003_trust.sql`, `supabase/004_community.sql`, `supabase/005_payments.sql`, `supabase/006_launch.sql`, `supabase/007_run_safe.sql`, `supabase/008_notifications.sql`, `supabase/009_admin_todos.sql`, `supabase/010_no_delivery_fee.sql`, `supabase/011_sold_out.sql`, `supabase/012_delivery_messages.sql`, `supabase/013_crew_approval.sql`, `supabase/014_popular.sql`, `supabase/015_fix_report_problem.sql`, `supabase/016_pilot_tools.sql`, `supabase/017_three_day_confirm.sql` and `supabase/018_shop_trust.sql`, in that order (they also make the photo storage buckets).
    - Authentication, URL Configuration: set the Site URL to the live address from step 1 and add it under Redirect URLs.
    - Project Settings, API Keys: copy the Project URL and the **publishable** key into `src/config.js`. Never the secret key.
    - Run `npm run stamp`, then upload the changed files.

@@ -1,0 +1,210 @@
+// Buyer reviews of shops (supabase/018_shop_trust.sql): 1 to 5 stars and an
+// optional comment once an order is delivered, one per shop order, editable for
+// 7 days. Shown as "Verified buyer", never with the buyer's name. The seller
+// answers once and can flag a review; admins hide unfair ones.
+
+import { getClient } from '../auth/client.js';
+import { isConfigured } from '../config.js';
+
+export const REVIEW_KEY = 'pluger.reviews.v1';
+export const EDIT_DAYS = 7;
+export const REVIEW_WITHIN_DAYS = 60;
+const DAY = 86400000;
+const REVIEW_COLUMNS = 'id, shop_order_id, shop_id, stars, comment, seller_reply, replied_at, flagged, hidden, created_at, updated_at';
+
+export const STAR_WORDS = ['', 'Bad', 'Poor', 'OK', 'Good', 'Great'];
+
+export function checkReview({ stars, comment }) {
+  const n = Number(stars);
+  const text = String(comment ?? '').trim().replace(/\s+/g, ' ');
+  const errors = {};
+  if (!Number.isInteger(n) || n < 1 || n > 5) errors.stars = 'Choose 1 to 5 stars.';
+  if (text.length > 500) errors.comment = 'Keep it under 500 characters.';
+  return { ok: Object.keys(errors).length === 0, errors, value: { stars: n, comment: text } };
+}
+
+export function checkReply(raw) {
+  const value = String(raw ?? '').trim().replace(/\s+/g, ' ');
+  if (value.length < 2 || value.length > 500) return { ok: false, error: 'Write 2 to 500 characters.', value };
+  return { ok: true, error: null, value };
+}
+
+export function checkFlag(raw) {
+  const value = String(raw ?? '').trim().replace(/\s+/g, ' ');
+  if (value.length < 5 || value.length > 300) return { ok: false, error: 'Say why in 5 to 300 characters.', value };
+  return { ok: true, error: null, value };
+}
+
+/** "★★★★☆" for 4 stars. */
+export function starsText(stars) {
+  const n = Math.max(0, Math.min(5, Math.round(Number(stars) || 0)));
+  return '★'.repeat(n) + '☆'.repeat(5 - n);
+}
+
+/** "4.5 ★ (12 reviews)", or "No reviews yet". */
+export function ratingText(stats) {
+  if (!stats?.reviews) return 'No reviews yet';
+  return `${Number(stats.rating).toFixed(1)} ★ (${stats.reviews} review${stats.reviews === 1 ? '' : 's'})`;
+}
+
+/** Can the buyer write or change a review for this shop order now? */
+export function reviewWindow(part, review, now = Date.now()) {
+  if (part.status !== 'delivered') return { open: false, why: 'You can review once it is delivered.' };
+  if (review) {
+    const open = now - Date.parse(review.created_at) <= EDIT_DAYS * DAY;
+    return { open, why: open ? null : 'Reviews can be changed for 7 days.' };
+  }
+  const open = now - Date.parse(part.delivered_at) <= REVIEW_WITHIN_DAYS * DAY;
+  return { open, why: open ? null : 'Reviews are written within 60 days of delivery.' };
+}
+
+/** "Joined Nov 2026 · 12 orders delivered". */
+export function shopFacts(stats) {
+  const parts = [];
+  if (stats?.since) parts.push(`On Pluger since ${new Date(stats.since).toLocaleDateString('en-ZA', { month: 'short', year: 'numeric' })}`);
+  parts.push(`${stats?.delivered ?? 0} order${stats?.delivered === 1 ? '' : 's'} delivered`);
+  return parts.join(' · ');
+}
+
+// ---------------------------------------------------------------- Demo (this browser)
+
+export function createDemoReviews(storage = globalThis.localStorage) {
+  const read = (key, fallback) => { try { return JSON.parse(storage.getItem(key)) ?? fallback; } catch { return fallback; } };
+  const load = () => read(REVIEW_KEY, []);
+  const save = (list) => storage.setItem(REVIEW_KEY, JSON.stringify(list));
+  const findPart = (partId) => {
+    for (const o of read('hamba.orders.v1', { orders: [] }).orders ?? []) {
+      const part = o.parts.find((p) => p.id === partId);
+      if (part) return { order: o, part };
+    }
+    return {};
+  };
+  const shopOwner = (shopId) => read('hamba.market.v1', { shops: [] }).shops.find((s) => s.id === shopId)?.owner_id;
+  const publicView = ({ buyer_id, flag_reason, ...r }) => r;
+  return {
+    async leave(partId, stars, comment, userId) {
+      const { order, part } = findPart(partId);
+      if (!part || order.buyer_id !== userId) throw { code: '42501' };
+      const check = checkReview({ stars, comment });
+      if (!check.ok) throw { code: '22023', message: Object.values(check.errors)[0] };
+      const list = load();
+      const existing = list.find((r) => r.shop_order_id === partId);
+      const win = reviewWindow(part, existing);
+      if (!win.open) throw { code: '22023', message: win.why };
+      const now = new Date().toISOString();
+      if (existing) Object.assign(existing, { stars: check.value.stars, comment: check.value.comment, updated_at: now });
+      else list.unshift({ id: crypto.randomUUID(), shop_order_id: partId, shop_id: part.shop_id, buyer_id: userId, stars: check.value.stars, comment: check.value.comment, seller_reply: '', replied_at: null, flagged: false, flag_reason: '', hidden: false, created_at: now, updated_at: now });
+      save(list);
+    },
+    async forParts(partIds) {
+      return load().filter((r) => partIds.includes(r.shop_order_id)).map(publicView);
+    },
+    async forShop(shopId, limit = 20) {
+      return load().filter((r) => r.shop_id === shopId && !r.hidden).slice(0, limit).map(publicView);
+    },
+    async reply(reviewId, reply, userId) {
+      const list = load();
+      const r = list.find((x) => x.id === reviewId);
+      if (!r || shopOwner(r.shop_id) !== userId) throw { code: '42501' };
+      if (r.replied_at) throw { code: '22023', message: 'You already answered this review.' };
+      const check = checkReply(reply);
+      if (!check.ok) throw { code: '22023', message: check.error };
+      Object.assign(r, { seller_reply: check.value, replied_at: new Date().toISOString() });
+      save(list);
+    },
+    async flag(reviewId, reason, userId) {
+      const list = load();
+      const r = list.find((x) => x.id === reviewId);
+      if (!r || shopOwner(r.shop_id) !== userId) throw { code: '42501' };
+      const check = checkFlag(reason);
+      if (!check.ok) throw { code: '22023', message: check.error };
+      Object.assign(r, { flagged: true, flag_reason: check.value });
+      save(list);
+    },
+    async flagged() {
+      const shops = read('hamba.market.v1', { shops: [] }).shops;
+      return load().filter((r) => r.flagged && !r.hidden).map((r) => ({ ...publicView(r), flag_reason: r.flag_reason, shop_name: shops.find((s) => s.id === r.shop_id)?.name ?? 'Shop' }));
+    },
+    async decide(reviewId, hide) {
+      const list = load();
+      const r = list.find((x) => x.id === reviewId);
+      if (r) Object.assign(r, { hidden: hide, flagged: false });
+      save(list);
+    },
+    async stats(shopId) {
+      const visible = load().filter((r) => r.shop_id === shopId && !r.hidden);
+      const shop = read('hamba.market.v1', { shops: [] }).shops.find((s) => s.id === shopId);
+      const delivered = (read('hamba.orders.v1', { orders: [] }).orders ?? []).flatMap((o) => o.parts).filter((p) => p.shop_id === shopId && p.status === 'delivered').length;
+      return {
+        rating: visible.length ? Math.round((visible.reduce((s, r) => s + r.stars, 0) / visible.length) * 10) / 10 : null,
+        reviews: visible.length,
+        delivered,
+        since: shop?.status === 'approved' ? shop.created_at : null,
+      };
+    },
+  };
+}
+
+// ---------------------------------------------------------------- Supabase
+
+const supabaseReviews = {
+  async leave(partId, stars, comment) {
+    const check = checkReview({ stars, comment });
+    if (!check.ok) throw { code: '22023', message: Object.values(check.errors)[0] };
+    const client = await getClient();
+    const { error } = await client.rpc('leave_review', { shop_order: partId, stars: check.value.stars, comment: check.value.comment });
+    if (error) throw error;
+  },
+  async forParts(partIds) {
+    if (!partIds.length) return [];
+    const client = await getClient();
+    const { data, error } = await client.from('shop_reviews').select(REVIEW_COLUMNS).in('shop_order_id', partIds);
+    if (error) throw error;
+    return data;
+  },
+  async forShop(shopId, limit = 20) {
+    const client = await getClient();
+    const { data, error } = await client.from('shop_reviews').select(REVIEW_COLUMNS).eq('shop_id', shopId).eq('hidden', false).order('created_at', { ascending: false }).limit(limit);
+    if (error) throw error;
+    return data;
+  },
+  async reply(reviewId, reply) {
+    const client = await getClient();
+    const { error } = await client.rpc('reply_review', { review: reviewId, reply });
+    if (error) throw error;
+  },
+  async flag(reviewId, reason) {
+    const client = await getClient();
+    const { error } = await client.rpc('flag_review', { review: reviewId, reason });
+    if (error) throw error;
+  },
+  async flagged() {
+    const client = await getClient();
+    const { data, error } = await client.rpc('admin_flagged_reviews');
+    if (error) throw error;
+    return data;
+  },
+  async decide(reviewId, hide) {
+    const client = await getClient();
+    const { error } = await client.rpc('decide_review', { review: reviewId, hide });
+    if (error) throw error;
+  },
+  async stats(shopId) {
+    const client = await getClient();
+    const { data, error } = await client.rpc('shop_stats', { shop: shopId });
+    if (error) throw error;
+    return data ?? { rating: null, reviews: 0, delivered: 0, since: null };
+  },
+};
+
+let demo = null;
+const use = () => (isConfigured() ? supabaseReviews : (demo ??= createDemoReviews()));
+
+export const leaveReview = (partId, stars, comment, userId) => use().leave(partId, stars, comment, userId);
+export const reviewsForParts = (partIds) => use().forParts(partIds);
+export const shopReviews = (shopId, limit) => use().forShop(shopId, limit);
+export const replyReview = (reviewId, reply, userId) => use().reply(reviewId, reply, userId);
+export const flagReview = (reviewId, reason, userId) => use().flag(reviewId, reason, userId);
+export const flaggedReviews = () => use().flagged();
+export const decideReview = (reviewId, hide) => use().decide(reviewId, hide);
+export const shopStats = (shopId) => use().stats(shopId);

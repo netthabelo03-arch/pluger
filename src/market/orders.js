@@ -77,12 +77,21 @@ export function isEstablished(successfulOrders) {
  * @param {{ kind: string, amount: number, released?: boolean }[]} entries
  * @param {boolean} established whether money may be released yet
  */
-export function walletTotals(entries, established) {
+export function walletTotals(entries, established, now = Date.now()) {
   let pending = 0;
   let earned = 0;
   let paidOut = 0;
+  // Orders that counted as delivered by the 3-day rule are payable 7 days later.
+  let soon = 0;
+  let soonFrom = null;
   for (const e of entries) {
-    if (e.kind === 'sale' && !e.cancelled) (e.released ? (earned += e.amount) : (pending += e.amount));
+    if (e.kind === 'sale' && !e.cancelled) {
+      if (!e.released) pending += e.amount;
+      else if (e.payable_from && Date.parse(e.payable_from) > now) {
+        soon += e.amount;
+        if (!soonFrom || e.payable_from < soonFrom) soonFrom = e.payable_from;
+      } else earned += e.amount;
+    }
     if (e.kind === 'refund') earned -= e.amount;
     if (e.kind === 'payout') paidOut += e.amount;
     if (e.kind === 'payout_failed') paidOut -= e.amount;
@@ -90,8 +99,10 @@ export function walletTotals(entries, established) {
   const releasable = earned - paidOut;
   return {
     pending,
-    held: established ? 0 : Math.max(0, releasable),
+    held: established ? 0 : Math.max(0, releasable) + soon,
     available: established ? Math.max(0, releasable) : 0,
+    soon: established ? soon : 0,
+    soonFrom: established ? soonFrom : null,
     paidOut,
   };
 }

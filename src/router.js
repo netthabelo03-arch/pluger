@@ -36,6 +36,7 @@
 //   #/live/<code>          a buddy's view of a shared run (no account needed)
 //   #/circle/<code>        accept an invite into someone's safety circle
 //   #/invite/<code>        a trusted seller's personal invite link
+//   #/shop/<id>            a shop's page: about, rating, reviews and products
 //   #/signup #/signin #/forgot #/new-password #/profile #/terms #/seller-terms
 //   #/returns #/privacy #/admin/launch
 
@@ -60,6 +61,7 @@ export function parseRoute(hash) {
   if (parts.length === 1 && SINGLE_SCREENS.includes(first)) return { screen: first };
   if (parts.length === 2 && first === 'search' && isCategory(second)) return { screen: 'search', category: second };
   if (parts.length === 2 && first === 'product' && ID.test(second)) return { screen: 'product', id: second };
+  if (parts.length === 2 && first === 'shop' && ID.test(second)) return { screen: 'shop', id: second };
   if (parts.length === 2 && first === 'sell' && second === 'shop') return { screen: 'sell-shop' };
   if (parts.length === 2 && first === 'sell' && ['orders', 'wallet'].includes(second)) return { screen: `sell-${second}` };
   if (parts.length === 2 && first === 'orders' && ID.test(second)) return { screen: 'order', id: second };
@@ -91,6 +93,7 @@ export function hashFor(route) {
     case 'home': return '#/';
     case 'search': return route.category ? `#/search/${route.category}` : '#/search';
     case 'product': return `#/product/${route.id}`;
+    case 'shop': return `#/shop/${route.id}`;
     case 'sell-shop': return '#/sell/shop';
     case 'admin-products': return '#/admin/products';
     case 'admin-designs': return '#/admin/designs';

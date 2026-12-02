@@ -42,8 +42,8 @@ test('wallet: pending until delivered; new sellers’ money is held until they g
     { kind: 'payout', amount: 10000 },
     { kind: 'refund', amount: 5000 },
   ];
-  assert.deepEqual(walletTotals(entries, true), { pending: 30000, held: 0, available: 65000, paidOut: 10000 });
-  assert.deepEqual(walletTotals(entries, false), { pending: 30000, held: 65000, available: 0, paidOut: 10000 });
+  assert.deepEqual(walletTotals(entries, true), { pending: 30000, held: 0, available: 65000, soon: 0, soonFrom: null, paidOut: 10000 });
+  assert.deepEqual(walletTotals(entries, false), { pending: 30000, held: 65000, available: 0, soon: 0, soonFrom: null, paidOut: 10000 });
 });
 
 test('payouts need a bank account, R100 and no payout already on its way', () => {

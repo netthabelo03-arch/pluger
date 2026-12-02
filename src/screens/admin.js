@@ -23,6 +23,7 @@ import { listTodos, addTodo, setTodoDone, removeTodo, checkTodo } from '../admin
 import { SHOP_ORDER_STATUS, BANKS, orderNumber, namesMatch } from '../market/orders.js';
 import { goLive, createInvite, listInvites, cancelInvite, userInformation, adminUsage, inviteUrl, inviteMessage, inviteState, usageLevel, sizeText, downloadJson, FREE_PLAN } from '../admin-tools.js';
 import { adminTabCounts, refreshTabCounts } from '../admin-counts.js';
+import { flaggedReviews, decideReview, starsText } from '../market/reviews.js';
 
 const TABS = [
   ['admin', '#/admin', 'Shops', 'shops'],
@@ -316,7 +317,7 @@ export async function renderAdminReports({ session }) {
   const head = el('div');
   const kinds = { design: 'Design', crew: 'Crew', route: 'Route' };
   async function draw() {
-    const [problems, reports] = await Promise.all([adminProblems(), openReports()]);
+    const [problems, reports, flagged] = await Promise.all([adminProblems(), openReports(), flaggedReviews().catch(() => [])]);
     head.replaceChildren(tabs('admin-reports'));
     const openProblems = problems.filter((p) => p.status === 'open')
       .sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
@@ -363,10 +364,31 @@ export async function renderAdminReports({ session }) {
         el('div', { class: 'line__actions' }, [hide, keep]),
       ]);
     });
+    const reviewCards = flagged.map((r) => {
+      const hide = el('button', { type: 'button', class: 'button button--primary button--small', text: 'Hide review' });
+      const keep = el('button', { type: 'button', class: 'button button--quiet button--small', text: 'Keep it' });
+      for (const [button, hidden] of [[hide, true], [keep, false]]) {
+        button.addEventListener('click', () => whileBusy(button, '…', async () => {
+          try { await decideReview(r.id, hidden); await draw(); } catch (error) { errorAfter(button, error); }
+        }));
+      }
+      return el('div', { class: 'admin-shop' }, [
+        el('b', { class: 'admin-shop__name', text: `${r.shop_name} · ${starsText(r.stars)} · ${String(r.created_at).slice(0, 10)}` }),
+        el('p', { class: 'body-text', text: r.comment || '(no comment, stars only)' }),
+        ...(r.seller_reply ? [el('p', { class: 'line__meta', text: `Seller answered: ${r.seller_reply}` })] : []),
+        el('p', { class: 'message message--warning', text: `Seller says: ${r.flag_reason}` }),
+        el('div', { class: 'line__actions' }, [hide, keep]),
+        el('p', { class: 'field__hint', text: 'Hide only reviews that are abusive, about something else, or clearly false. A low score on its own is not a reason.' }),
+      ]);
+    });
     body.replaceChildren(
       el('section', { class: 'stack' }, [
         el('h2', { class: 'section-title', text: `Order disputes (${openProblems.length})` }),
         ...(problemCards.length ? problemCards : [el('p', { class: 'lead', text: 'None. Buyers report problems from their order; the seller\u2019s money is held until you decide.' })]),
+      ]),
+      el('section', { class: 'stack' }, [
+        el('h2', { class: 'section-title', text: `Reviews flagged by sellers (${flagged.length})` }),
+        ...(reviewCards.length ? reviewCards : [el('p', { class: 'lead', text: 'None. Sellers can flag a review they think is unfair; you decide whether to hide it.' })]),
       ]),
       el('section', { class: 'stack' }, [
         el('h2', { class: 'section-title', text: `Reported designs, crews and routes (${reports.length})` }),

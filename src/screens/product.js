@@ -9,6 +9,7 @@ import { productPhoto, stepper } from '../market/ui.js';
 import { loadViewer } from '../viewer.js';
 import { topBar, tabBar } from '../shell.js';
 import { el, messageBox } from '../dom.js';
+import { shopStats, ratingText } from '../market/reviews.js';
 
 export async function renderProduct({ session, route }) {
   const [{ profile }, product] = await Promise.all([loadViewer(session), getProduct(route.id, session?.user?.id ?? null)]);
@@ -22,6 +23,8 @@ export async function renderProduct({ session, route }) {
   }
 
   const own = product.shop?.owner_id && product.shop.owner_id === session?.user?.id;
+  const rating = el('span', { class: 'shop-box__rating', text: '' });
+  shopStats(product.shop_id).then((stats) => { rating.textContent = ratingText(stats); }).catch(() => {});
   // Counts towards "Most popular" (once a day per person, never the shop's owner).
   if (!own && product.status === 'approved') countView(product.id, session?.user?.id ?? null);
   const photos = (product.photos?.length ? product.photos : ['']).map((path, i) => el('div', { class: 'gallery__item' }, [productPhoto(path, `${product.title}, photo ${i + 1}`, { large: true })]));
@@ -74,10 +77,12 @@ export async function renderProduct({ session, route }) {
     el('div', { class: 'stack' }, [holder, add, message.node, view]),
     ...(own ? [el('a', { href: `#/sell/edit/${product.id}`, class: 'button button--quiet', text: 'Edit this product' })] : []),
     el('p', { class: 'body-text', text: product.description }),
-    el('div', { class: 'shop-box' }, [
+    el('a', { class: 'shop-box shop-box--link', href: `#/shop/${product.shop_id}` }, [
       el('span', { class: 'shop-box__name', text: product.shop?.name ?? '' }),
+      rating,
       el('span', { class: 'shop-box__city', text: `Sends from ${product.shop?.city ?? ''}` }),
       el('span', { class: 'shop-box__city', text: DELIVERY_NOTE }),
+      el('span', { class: 'shop-box__more', text: 'See the shop and its reviews' }),
     ]),
     tabBar('search'),
   ];

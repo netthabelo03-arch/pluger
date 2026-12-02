@@ -6,7 +6,7 @@
 import { getClient } from '../auth/client.js';
 import { isConfigured, SUPABASE_URL } from '../config.js';
 import { demoInvited } from '../admin-tools.js';
-import { filterProducts, cleanFilters, isLive, soldOutCutoff, stampSoldOut, popularFirst } from './catalog.js';
+import { filterProducts, cleanFilters, isLive, soldOutCutoff, stampSoldOut, popularFirst, soldOutTooLong } from './catalog.js';
 import { needsReview, canAddProduct } from './review.js';
 import { SAMPLE_SHOPS, SAMPLE_PRODUCTS } from './seed.js';
 import { shrinkPhoto, blobToDataUrl } from './photos.js';
@@ -48,6 +48,21 @@ const supabaseMarket = {
     else if (f.sort === 'price-high') query = query.order('price_cents', { ascending: false });
     query = query.order('created_at', { ascending: false }).limit(limit);
     const { data, error } = await query;
+    if (error) throw error;
+    return data;
+  },
+  async getShop(shopId) {
+    const client = await getClient();
+    const { data, error } = await client.from('shops').select(SHOP_COLUMNS).eq('id', shopId).maybeSingle();
+    if (error) throw error;
+    return data;
+  },
+  async shopListing(shopId) {
+    const client = await getClient();
+    const { data, error } = await client.from('products').select(PRODUCT_COLUMNS)
+      .eq('shop_id', shopId).eq('hidden', false).eq('status', 'approved').eq('shop.status', 'approved')
+      .or(`stock.gt.0,sold_out_at.is.null,sold_out_at.gt.${soldOutCutoff()}`)
+      .order('sold_count', { ascending: false }).order('view_count', { ascending: false }).order('created_at', { ascending: false }).limit(200);
     if (error) throw error;
     return data;
   },
@@ -269,6 +284,13 @@ export function createDemoMarket(store = pickStore()) {
       save(data);
       return found;
     },
+    async getShop(shopId) {
+      return load().shops.find((s) => s.id === shopId) ?? null;
+    },
+    async shopListing(shopId) {
+      const data = load();
+      return data.products.filter((p) => p.shop_id === shopId).map((p) => withShop(data, p)).filter(isLive).filter((p) => !soldOutTooLong(p)).sort(popularFirst);
+    },
     async countView(productId, viewer, viewerId = null) {
       const data = load();
       const product = data.products.find((p) => p.id === productId);
@@ -375,6 +397,8 @@ function use() {
 
 export const listProducts = (filters, limit) => use().listProducts(filters, limit);
 export const getProduct = (id, viewerId, admin) => use().getProduct(id, viewerId, admin);
+export const getShop = (shopId) => use().getShop(shopId);
+export const shopListing = (shopId) => use().shopListing(shopId);
 /** Count one view of a product (once a day per person; the shop's owner is not counted). Never throws. */
 export function countView(productId, viewerId = null) {
   let viewer = viewerId;
