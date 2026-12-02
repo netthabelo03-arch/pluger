@@ -14,7 +14,7 @@ import { shrinkPhoto, blobToDataUrl } from './photos.js';
 const BUCKET = 'product-photos';
 const CHECKS_BUCKET = 'seller-checks';
 const CHECK_COLUMNS = 'shop_id, owner_id, id_photo, selfie, stock_photo, checklist, call_notes, decided_by, decided_at, documents_deleted_at, created_at';
-const SHOP_COLUMNS = 'id, owner_id, name, about, city, phone, status, invited, demo, created_at';
+const SHOP_COLUMNS = 'id, owner_id, name, about, city, phone, status, invited, demo, logo_path, cover_path, created_at';
 const PRODUCT_COLUMNS = `id, shop_id, title, description, category, subcategory, audience, status, review_note, price_cents, stock, sold_out_at, sold_count, view_count, photos, hidden, created_at, shop:shops!inner(${SHOP_COLUMNS})`;
 
 /** A saved photo path as an address the browser can show. */
@@ -50,6 +50,11 @@ const supabaseMarket = {
     const { data, error } = await query;
     if (error) throw error;
     return data;
+  },
+  async clearShopLook(shopId) {
+    const client = await getClient();
+    const { error } = await client.rpc('admin_clear_shop_look', { shop: shopId });
+    if (error) throw error;
   },
   async getShop(shopId) {
     const client = await getClient();
@@ -289,6 +294,12 @@ export function createDemoMarket(store = pickStore()) {
     async getShop(shopId) {
       return load().shops.find((s) => s.id === shopId) ?? null;
     },
+    async clearShopLook(shopId) {
+      const data = load();
+      const shop = data.shops.find((s) => s.id === shopId);
+      if (shop) Object.assign(shop, { logo_path: null, cover_path: null });
+      save(data);
+    },
     async shopListing(shopId) {
       const data = load();
       return data.products.filter((p) => p.shop_id === shopId).map((p) => withShop(data, p)).filter(isLive).filter((p) => !soldOutTooLong(p)).sort(popularFirst);
@@ -400,6 +411,7 @@ function use() {
 export const listProducts = (filters, limit) => use().listProducts(filters, limit);
 export const getProduct = (id, viewerId, admin) => use().getProduct(id, viewerId, admin);
 export const getShop = (shopId) => use().getShop(shopId);
+export const clearShopLook = (shopId) => use().clearShopLook(shopId);
 export const shopListing = (shopId) => use().shopListing(shopId);
 /** Count one view of a product (once a day per person; the shop's owner is not counted). Never throws. */
 export function countView(productId, viewerId = null) {

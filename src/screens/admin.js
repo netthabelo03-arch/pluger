@@ -1,7 +1,7 @@
 // Admin: check and approve shops (ID, selfie, stock photo, a phone call with
 // notes), and review products before shoppers see them.
 
-import { allShops, setShopStatus, getChecks, saveCheckProgress, decideShop, productsToReview, reviewProduct } from '../market/api.js';
+import { allShops, setShopStatus, getChecks, saveCheckProgress, decideShop, productsToReview, reviewProduct, clearShopLook, photoUrl } from '../market/api.js';
 import { SHOP_CHECKLIST, CALL_GUIDE, checklistComplete, brandsMentioned } from '../market/review.js';
 import { categoryLabel, AUDIENCES } from '../market/catalog.js';
 import { formatRand } from '../market/money.js';
@@ -173,10 +173,20 @@ async function decidedShopCard(shop, actions, redraw) {
     }));
     return button;
   });
+  // The shop's logo and cover (chosen by the seller, not checked first): admins can remove them.
+  const look = [shop.logo_path, shop.cover_path].filter(Boolean);
+  if (look.length) {
+    const clear = el('button', { type: 'button', class: 'button button--quiet button--small', text: 'Remove logo and cover' });
+    clear.addEventListener('click', () => whileBusy(clear, '…', async () => {
+      try { await clearShopLook(shop.id); await redraw(); } catch (error) { errorAfter(clear, error); }
+    }));
+    buttons.push(clear);
+  }
   return el('div', { class: 'admin-shop' }, [
-    el('b', { class: 'admin-shop__name', text: shop.name }),
+    el('b', { class: 'admin-shop__name' }, [el('a', { href: `#/shop/${shop.id}`, class: 'text-link', text: shop.name })]),
     el('span', { class: 'line__meta', text: `${shop.city} · ${showPhone(shop.phone)}${checks?.decided_at ? ` · checked ${checks.decided_at.slice(0, 10)}, ID photos deleted` : ''}` }),
     ...(checks?.call_notes ? [el('p', { class: 'body-text', text: `Call notes: ${checks.call_notes}` })] : []),
+    ...(look.length ? [el('div', { class: 'admin-look' }, look.map((path) => el('img', { src: photoUrl(path), alt: path === shop.logo_path ? 'Shop logo' : 'Shop cover' })))] : []),
     el('div', { class: 'line__actions' }, buttons),
   ]);
 }

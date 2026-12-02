@@ -1,14 +1,22 @@
-// #/shop/<id>: one shop's page for buyers: about, where it sends from, how
-// long it has been on Pluger, delivered orders, rating, reviews and products.
+// #/shop/<id>: one shop's page for buyers, laid out like a storefront: cover
+// and logo, "Checked by Pluger", a stats card, Follow and Share, then tabs for
+// Products (types and sorting), Reviews (with the star breakdown) and About
+// (the trust strip and a highlighted review).
 
-import { getShop, shopListing } from '../market/api.js';
-import { shopStats, shopReviews, ratingText, starsText, shopFacts } from '../market/reviews.js';
-import { productGrid } from '../market/ui.js';
+import { getShop, shopListing, photoUrl } from '../market/api.js';
+import { shopStats, shopReviews, starsText } from '../market/reviews.js';
+import { followedIds, setFollow, savedIds, setSaved } from '../market/saved.js';
+import { shopInitials, shopCategories, sortShopProducts, bestSellerId, starBreakdown, highlightReview, SHOP_SORTS } from '../market/shop-page.js';
+import { productCard, productPhoto } from '../market/ui.js';
 import { loadViewer } from '../viewer.js';
 import { topBar, tabBar } from '../shell.js';
 import { el } from '../dom.js';
-import { followedIds, setFollow, followersText } from '../market/saved.js';
 import { saveNext } from '../next.js';
+
+const CHECK = '<svg viewBox="0 0 16 16" aria-hidden="true" width="14" height="14"><path d="M3 8.5l3 3 7-7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const SHARE = '<svg viewBox="0 0 24 24" aria-hidden="true" width="20" height="20"><path d="M12 3v12M7 8l5-5 5 5M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const icon = (svg) => { const span = el('span', { class: 'icon' }); span.innerHTML = svg; return span; };
+const monthYear = (iso) => new Date(iso).toLocaleDateString('en-ZA', { month: 'short', year: 'numeric' });
 
 export function reviewCard(review, shopName) {
   return el('article', { class: 'review' }, [
@@ -21,6 +29,17 @@ export function reviewCard(review, shopName) {
   ]);
 }
 
+/** Cover photo, or a pink band of the shop's top products when there is none. */
+function cover(shop, products) {
+  if (shop.cover_path) return el('div', { class: 'shop-cover' }, [el('img', { src: photoUrl(shop.cover_path), alt: '', loading: 'lazy' })]);
+  return el('div', { class: 'shop-cover shop-cover--made', 'aria-hidden': 'true' }, products.slice(0, 6).map((p) => el('div', { class: 'shop-cover__item' }, [productPhoto(p.photos?.[0], '')])));
+}
+
+function logo(shop) {
+  if (shop.logo_path) return el('div', { class: 'shop-logo' }, [el('img', { src: photoUrl(shop.logo_path), alt: `${shop.name} logo` })]);
+  return el('div', { class: 'shop-logo shop-logo--initials', 'aria-hidden': 'true', text: shopInitials(shop.name) });
+}
+
 export async function renderShop({ session, route, navigate }) {
   const [{ profile }, shop] = await Promise.all([loadViewer(session), getShop(route.id).catch(() => null)]);
   const bar = topBar({ profile, session });
@@ -31,56 +50,181 @@ export async function renderShop({ session, route, navigate }) {
       el('a', { href: '#/search', class: 'button button--primary', text: 'Keep shopping' }),
     ]), tabBar('search')];
   }
-  const [stats, products, reviews] = await Promise.all([
+  const userId = session?.user?.id ?? null;
+  const [stats, products, reviews, followed, saved] = await Promise.all([
     shopStats(shop.id).catch(() => null),
     shopListing(shop.id).catch(() => []),
-    shopReviews(shop.id, 20).catch(() => []),
+    shopReviews(shop.id, 50).catch(() => []),
+    userId ? followedIds(userId).catch(() => []) : [],
+    userId ? savedIds(userId).catch(() => []) : [],
   ]);
-  const own = shop.owner_id === session?.user?.id;
+  const own = shop.owner_id === userId;
+  const checked = shop.status === 'approved' && !shop.demo;
+  const reviewCount = Number(stats?.reviews ?? reviews.length);
+  const rating = Number(stats?.rating ?? 0);
+  const needLogin = () => { saveNext(window.location.hash); navigate('#/signin'); };
 
-  // Follow: hear when Pluger approves this shop's next product.
+  // ---- Stats card and Follow
   let followers = Number(stats?.followers ?? 0);
-  let following = session ? (await followedIds(session.user.id).catch(() => [])).includes(shop.id) : false;
-  const count = el('span', { class: 'line__meta' });
-  const follow = el('button', { type: 'button', class: 'button button--small', 'aria-pressed': 'false' });
-  const paint = () => {
+  let following = followed.includes(shop.id);
+  const followersValue = el('b', { class: 'shop-stats__value' });
+  const followersLabel = el('span', { class: 'shop-stats__label' });
+  const follow = el('button', { type: 'button', 'aria-pressed': 'false' });
+  const paintFollow = () => {
     follow.textContent = following ? 'Following' : 'Follow';
-    follow.className = following ? 'button button--quiet button--small' : 'button button--primary button--small';
+    follow.className = `button ${following ? 'button--quiet' : 'button--primary'} shop-actions__main`;
     follow.setAttribute('aria-pressed', String(following));
-    count.textContent = followersText(followers);
+    followersValue.textContent = String(followers);
+    followersLabel.textContent = followers === 1 ? 'follower' : 'followers';
   };
-  paint();
+  paintFollow();
   follow.addEventListener('click', async () => {
-    if (!session) { saveNext(window.location.hash); navigate('#/signin'); return; }
+    if (!userId) { needLogin(); return; }
     following = !following;
     followers += following ? 1 : -1;
-    paint();
-    try { await setFollow(shop.id, session.user.id, following); } catch (e) {
-      following = !following; followers += following ? 1 : -1; paint();
-      count.textContent = e?.message ?? 'Could not follow. Try again.';
-    }
+    paintFollow();
+    try { await setFollow(shop.id, userId, following); } catch { following = !following; followers += following ? 1 : -1; paintFollow(); }
   });
+  const stat = (value, label) => el('div', { class: 'shop-stats__item' }, [value, label]);
+  const statsCard = el('div', { class: 'shop-stats' }, [
+    stat(el('b', { class: 'shop-stats__value', text: reviewCount ? `${rating.toFixed(1)} ★` : 'New' }), el('span', { class: 'shop-stats__label', text: reviewCount ? `${reviewCount} review${reviewCount === 1 ? '' : 's'}` : 'no reviews yet' })),
+    stat(el('b', { class: 'shop-stats__value', text: String(stats?.delivered ?? 0) }), el('span', { class: 'shop-stats__label', text: 'delivered' })),
+    stat(followersValue, followersLabel),
+  ]);
+
+  // ---- Share
+  const shared = el('span', { class: 'line__meta', role: 'status' });
+  const share = el('button', { type: 'button', class: 'button button--quiet shop-actions__share', 'aria-label': `Share ${shop.name}` }, [icon(SHARE)]);
+  share.addEventListener('click', async () => {
+    const url = window.location.href;
+    try {
+      if (navigator.share) await navigator.share({ title: `${shop.name} on Pluger`, text: shop.about.slice(0, 120), url });
+      else { await navigator.clipboard.writeText(url); shared.textContent = 'Link copied.'; }
+    } catch { /* the share sheet was closed */ }
+  });
+
+  // ---- Products tab
+  const types = shopCategories(products);
+  let sort = 'popular';
+  let type = '';
+  const best = bestSellerId(products);
+  const grid = el('div', { class: 'grid shop-grid' });
+  const countLine = el('span', { class: 'line__meta' });
+  const chips = el('div', { class: 'chips shop-chips', role: 'group', 'aria-label': 'Types' });
+  function drawChips() {
+    chips.replaceChildren(...[{ name: 'All', value: '' }, ...types.map((t) => ({ name: t.name, value: t.name }))].map((t) => {
+      const b = el('button', { type: 'button', class: 'chip-link', 'aria-pressed': String(type === t.value), text: t.name });
+      if (type === t.value) b.setAttribute('aria-current', 'true');
+      b.addEventListener('click', () => { type = t.value; drawChips(); drawProducts(); });
+      return b;
+    }));
+  }
+  const sortSelect = el('select', { class: 'input input--small', 'aria-label': 'Sort products' }, SHOP_SORTS.map((s) => el('option', { value: s.id, text: s.name })));
+  sortSelect.addEventListener('change', () => { sort = sortSelect.value; drawProducts(); });
+  function drawProducts() {
+    const list = sortShopProducts(products, sort, type);
+    countLine.textContent = `${list.length} product${list.length === 1 ? '' : 's'}`;
+    grid.replaceChildren(...list.map((p) => {
+      let on = saved.includes(p.id);
+      const heart = el('button', { type: 'button', class: 'card-heart', 'aria-label': `Save ${p.title}`, 'aria-pressed': String(on), text: on ? '♥' : '♡' });
+      const paint = () => { heart.textContent = on ? '♥' : '♡'; heart.setAttribute('aria-pressed', String(on)); heart.classList.toggle('card-heart--on', on); };
+      paint();
+      heart.addEventListener('click', async () => {
+        if (!userId) { needLogin(); return; }
+        on = !on;
+        paint();
+        try {
+          await setSaved(p.id, userId, on);
+          if (on) saved.push(p.id); else saved.splice(saved.indexOf(p.id), 1);
+        } catch { on = !on; paint(); }
+      });
+      return el('div', { class: 'card-wrap' }, [
+        productCard(p),
+        ...(p.id === best ? [el('span', { class: 'card-tag', text: 'Best seller' })] : []),
+        ...(own ? [] : [heart]),
+      ]);
+    }));
+  }
+  if (types.length > 1) drawChips();
+  drawProducts();
+  const productsPanel = el('div', { class: 'stack' }, products.length ? [
+    ...(types.length > 1 ? [chips] : []),
+    el('div', { class: 'shop-sortbar' }, [countLine, sortSelect]),
+    grid,
+  ] : [el('p', { class: 'lead', text: own ? 'No products showing yet. Add them from Sell; each one shows here once Pluger approves it.' : 'Nothing for sale right now. Follow the shop to hear when something new is added.' })]);
+
+  // ---- Reviews tab
+  const reviewsPanel = el('div', { class: 'stack' }, reviews.length ? [
+    el('div', { class: 'review-summary' }, [
+      el('div', { class: 'review-summary__score' }, [
+        el('b', { text: rating.toFixed(1) }),
+        el('span', { class: 'review__stars', 'aria-hidden': 'true', text: starsText(rating) }),
+        el('span', { class: 'line__meta', text: `${reviewCount} review${reviewCount === 1 ? '' : 's'}` }),
+      ]),
+      el('div', { class: 'review-summary__bars' }, starBreakdown(reviews).map((b) => el('div', { class: 'review-bar', 'aria-label': `${b.stars} stars: ${b.count}` }, [
+        el('span', { 'aria-hidden': 'true', text: `${b.stars} ★` }),
+        el('span', { class: 'review-bar__track', 'aria-hidden': 'true' }, [el('span', { class: 'review-bar__fill', style: `width:${b.percent}%` })]),
+        el('span', { 'aria-hidden': 'true', text: String(b.count) }),
+      ]))),
+    ]),
+    ...reviews.map((r) => reviewCard(r, shop.name)),
+  ] : [el('p', { class: 'lead', text: 'No reviews yet. Buyers can review a shop once their order is delivered.' })]);
+
+  // ---- About tab: trust strip and a highlighted review
+  const highlight = highlightReview(reviews);
+  const trustItem = (iconEl, title, line) => el('div', { class: 'trust-strip__item' }, [iconEl, el('b', { text: title }), el('span', { text: line })]);
+  const aboutPanel = el('div', { class: 'stack' }, [
+    el('div', { class: 'trust-strip' }, [
+      ...(checked ? [trustItem(el('span', { class: 'trust-strip__icon trust-strip__icon--ok' }, [icon(CHECK)]), 'Checked', 'ID and a call by Pluger')] : []),
+      trustItem(el('span', { class: 'trust-strip__icon trust-strip__icon--star', text: '★' }), reviewCount ? `${rating.toFixed(1)} rating` : 'New shop', reviewCount ? `${reviewCount} review${reviewCount === 1 ? '' : 's'}` : 'no reviews yet'),
+      trustItem(el('span', { class: 'trust-strip__icon trust-strip__icon--count', text: String(stats?.delivered ?? 0) }), 'Delivered', stats?.since ? `since ${monthYear(stats.since)}` : 'orders'),
+    ]),
+    el('h2', { class: 'section-title', text: `About ${shop.name}` }),
+    el('p', { class: 'body-text', text: shop.about }),
+    el('p', { class: 'line__meta', text: `Sends from ${shop.city}${stats?.since ? ` · On Pluger since ${monthYear(stats.since)}` : ''} · Delivery is arranged with the seller in the order messages.` }),
+    ...(highlight ? [el('h2', { class: 'section-title', text: 'What buyers say' }), reviewCard(highlight, shop.name)] : []),
+  ]);
+
+  // ---- Tabs
+  const panels = { products: productsPanel, reviews: reviewsPanel, about: aboutPanel };
+  const tabDefs = [['products', 'Products', products.length], ['reviews', 'Reviews', reviewCount], ['about', 'About', null]];
+  const panelBox = el('div', { class: 'shop-panel', role: 'tabpanel' });
+  const tabs = tabDefs.map(([id, label, count]) => {
+    const t = el('button', { type: 'button', role: 'tab', class: 'shop-tab', id: `shop-tab-${id}`, 'aria-selected': 'false' }, [label, ...(count === null ? [] : [el('span', { class: 'shop-tab__count', text: String(count) })])]);
+    t.addEventListener('click', () => pick(id));
+    return t;
+  });
+  function pick(id) {
+    tabs.forEach((t, i) => t.setAttribute('aria-selected', String(tabDefs[i][0] === id)));
+    panelBox.setAttribute('aria-labelledby', `shop-tab-${id}`);
+    panelBox.replaceChildren(panels[id]);
+  }
+  pick('products');
 
   return [
     bar,
-    el('section', { class: 'shop-head' }, [
-      el('h1', { class: 'title', text: shop.name }),
-      el('p', { class: 'shop-head__rating', text: ratingText(stats) }),
-      el('p', { class: 'line__meta', text: `Sends from ${shop.city}` }),
-      el('p', { class: 'line__meta', text: shopFacts(stats) }),
-      el('div', { class: 'follow-row' }, [...(own || shop.status !== 'approved' ? [] : [follow]), count]),
-      ...(own ? [] : [el('p', { class: 'field__hint', text: 'Follow to get a notification when this shop adds something new.' })]),
-      ...(shop.demo ? [el('p', { class: 'notice', text: 'Demo shop for trying Pluger, not a real seller.' })] : []),
-      ...(shop.status !== 'approved' ? [el('p', { class: 'notice', text: 'Only you can see this page until Pluger approves your shop.' })] : []),
-      el('p', { class: 'body-text', text: shop.about }),
-      ...(own ? [el('a', { href: '#/sell/shop', class: 'button button--quiet', text: 'Edit your shop' })] : []),
+    el('section', { class: 'shop-hero' }, [
+      cover(shop, products),
+      el('div', { class: 'shop-hero__body' }, [
+        logo(shop),
+        el('div', { class: 'shop-hero__name' }, [
+          el('h1', { class: 'title', text: shop.name }),
+          ...(checked ? [el('span', { class: 'badge-checked' }, [icon(CHECK), 'Checked by Pluger'])] : []),
+        ]),
+        el('p', { class: 'line__meta', text: `${shop.city}${stats?.since ? ` · On Pluger since ${monthYear(stats.since)}` : ''}` }),
+        ...(shop.demo ? [el('p', { class: 'notice', text: 'Demo shop for trying Pluger, not a real seller.' })] : []),
+        ...(shop.status !== 'approved' ? [el('p', { class: 'notice', text: 'Only you can see this page until Pluger approves your shop.' })] : []),
+        statsCard,
+        el('div', { class: 'shop-actions' }, [
+          ...(own ? [el('a', { href: '#/sell/shop', class: 'button button--quiet shop-actions__main', text: 'Edit your shop' })] : [follow]),
+          share,
+        ]),
+        shared,
+        el('p', { class: 'body-text shop-hero__about', text: shop.about }),
+      ]),
     ]),
-    el('div', { class: 'section-head' }, [el('h2', { class: 'section-title', text: `Products (${products.length})` })]),
-    products.length ? productGrid(products) : el('p', { class: 'lead', text: 'Nothing for sale right now.' }),
-    el('div', { class: 'section-head' }, [el('h2', { class: 'section-title', text: `Reviews (${stats?.reviews ?? reviews.length})` })]),
-    ...(reviews.length
-      ? reviews.map((r) => reviewCard(r, shop.name))
-      : [el('p', { class: 'lead', text: 'No reviews yet. Buyers can review a shop once their order is delivered.' })]),
+    el('div', { class: 'shop-tabs', role: 'tablist', 'aria-label': shop.name }, tabs),
+    panelBox,
     tabBar('search'),
   ];
 }

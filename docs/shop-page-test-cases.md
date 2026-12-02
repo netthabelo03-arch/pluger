@@ -1,0 +1,19 @@
+# Test cases: the new shop page
+
+Live app, a buyer and a seller with an approved shop. `supabase/020_shop_look.sql` is applied.
+
+| ID | Test Scenario | Test Case Description | Test Steps | Expected Result | Actual Result |
+|----|---------------|-----------------------|------------|-----------------|---------------|
+| SP-01 | Look | No logo or cover yet | Open a shop that has none | Its top products on a pink cover, its initials in a black circle. | |
+| SP-02 | Look | Seller adds a logo | Seller, Sell, Shop details, Add logo, choose a square photo | "Logo saved"; the button says "Change logo"; the shop page shows it in the circle. | |
+| SP-03 | Look | Seller adds a cover | Add cover photo, choose a wide photo | The shop page shows it across the top (rounded on a laptop). | |
+| SP-04 | Look | Remove | Tap Remove under the logo | Back to the initials. | |
+| SP-05 | Look | Admin removes | Admin, Shops, a live shop with a logo, "Remove logo and cover" | Both gone from the shop page. | |
+| SP-06 | Trust | Badge | Open an approved shop | "Checked by Pluger" next to the name; demo shops do not show it. | |
+| SP-07 | Stats | Card | Open a shop with reviews | Rating with reviews, orders delivered and followers; Follow changes the follower number. | |
+| SP-08 | Share | Share | Tap the share button on a phone | The phone's share sheet with the shop link (on a laptop: "Link copied."). | |
+| SP-09 | Products | Types and sort | A shop with products in 2 types | Chips "All" and each type filter the grid; the sort changes the order; the count updates. | |
+| SP-10 | Products | Best seller and hearts | A shop where something sold | "Best seller" on that product; ♡ on each card saves it (logged out: goes to log in). | |
+| SP-11 | Reviews | Breakdown | Reviews tab | The score, stars, and a 5-to-1 bar breakdown, then every review with the seller's answers. | |
+| SP-12 | About | Trust and review | About tab | Checked / rating / delivered strip, the about text, and "What buyers say" with the best review that has words. | |
+| SP-13 | Look | Phone, laptop, dark | Open on a phone, a laptop and in Dark | Everything readable; the cover fills the width; the logo circle stands out in Dark. | |

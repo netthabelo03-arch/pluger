@@ -1,0 +1,55 @@
+// The new shop page (Option A): initials, the shop's types, sorting, best seller, review breakdown.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { shopInitials, shopCategories, sortShopProducts, bestSellerId, starBreakdown, highlightReview } from '../src/market/shop-page.js';
+
+const P = [
+  { id: 'a', subcategory: 'Sneakers', price_cents: 89900, sold_count: 3, view_count: 1, created_at: '2026-11-02' },
+  { id: 'b', subcategory: 'Sneakers', price_cents: 119900, sold_count: 0, view_count: 9, created_at: '2026-11-05' },
+  { id: 'c', subcategory: 'Sandals & slides', price_cents: 24900, sold_count: 1, view_count: 0, created_at: '2026-11-01' },
+];
+
+test('initials for shops without a logo', () => {
+  assert.equal(shopInitials('Kasi Kicks'), 'KK');
+  assert.equal(shopInitials('klop'), 'K');
+  assert.equal(shopInitials('Ilala Weave (demo)'), 'IW');
+  assert.equal(shopInitials(''), '?');
+});
+
+test('the shop’s own types, most used first', () => {
+  assert.deepEqual(shopCategories(P), [{ name: 'Sneakers', count: 2 }, { name: 'Sandals & slides', count: 1 }]);
+  assert.deepEqual(shopCategories([{ subcategory: '' }]), []);
+});
+
+test('sorting and filtering in the shop', () => {
+  assert.deepEqual(sortShopProducts(P, 'popular').map((p) => p.id), ['a', 'c', 'b']);
+  assert.deepEqual(sortShopProducts(P, 'new').map((p) => p.id), ['b', 'a', 'c']);
+  assert.deepEqual(sortShopProducts(P, 'price-low').map((p) => p.id), ['c', 'a', 'b']);
+  assert.deepEqual(sortShopProducts(P, 'price-high', 'Sneakers').map((p) => p.id), ['b', 'a']);
+});
+
+test('best seller only when something sold', () => {
+  assert.equal(bestSellerId(P), 'a');
+  assert.equal(bestSellerId([{ id: 'x', sold_count: 0 }]), null);
+});
+
+test('review breakdown and the highlighted review', () => {
+  const reviews = [
+    { stars: 5, comment: '', created_at: '2026-12-01' },
+    { stars: 4, comment: 'Good', created_at: '2026-12-02' },
+    { stars: 5, comment: 'Great fit', created_at: '2026-11-30' },
+    { stars: 1, comment: 'Late', created_at: '2026-12-02' },
+  ];
+  assert.deepEqual(starBreakdown(reviews).map((b) => [b.stars, b.count, b.percent]), [[5, 2, 50], [4, 1, 25], [3, 0, 0], [2, 0, 0], [1, 1, 25]]);
+  assert.equal(highlightReview(reviews).comment, 'Great fit', 'words, most stars');
+  assert.equal(highlightReview([{ stars: 5, comment: '' }]), null);
+});
+
+test('the database keeps logos and covers inside the shop’s own folder; admins can remove them', () => {
+  const sql = readFileSync(new URL('../supabase/020_shop_look.sql', import.meta.url), 'utf8');
+  assert.match(sql, /split_part\(new\.logo_path, '\/', 1\) <> new\.id::text/);
+  assert.match(sql, /split_part\(new\.cover_path, '\/', 1\) <> new\.id::text/);
+  assert.match(sql, /grant update \(logo_path, cover_path\) on public\.shops to authenticated;/);
+  assert.match(sql, /function public\.admin_clear_shop_look[\s\S]*is_admin\(\)/);
+});

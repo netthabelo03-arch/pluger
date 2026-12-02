@@ -1,7 +1,8 @@
 // Sell: apply to open a shop (with the trust checks), wait for approval, then
 // manage products. Also the shop details form (#/sell/shop).
 
-import { myShop, openShop, updateShop, shopProducts, setHidden, submitChecks, getChecks } from '../market/api.js';
+import { myShop, openShop, updateShop, shopProducts, setHidden, submitChecks, getChecks, uploadPhoto, photoUrl } from '../market/api.js';
+import { shopInitials } from '../market/shop-page.js';
 import { checkShop, checkApplicationPhotos, PHOTO_TYPES } from '../market/validate.js';
 import { formatRand, sellerShare, COMMISSION_RATE } from '../market/money.js';
 import { PRODUCT_STATUS, NEW_SELLER, canAddProduct } from '../market/review.js';
@@ -238,8 +239,68 @@ export async function renderSellShop({ session, navigate }) {
   return [
     topBar({ profile, session }),
     el('h1', { class: 'title', text: 'Shop details' }),
+    shopLook(shop),
+    el('h2', { class: 'section-title', text: 'Details' }),
     shopForm({ shop, profile, session, withPhotos: false, onSaved: (_saved, message) => message.show('Saved.', 'success') }),
-    el('a', { href: '#/sell', class: 'text-link', text: 'Back to your shop' }),
+    el('div', { class: 'link-row' }, [
+      el('a', { href: '#/sell', class: 'text-link', text: 'Back to your shop' }),
+      el('a', { href: `#/shop/${shop.id}`, class: 'text-link', text: 'See your shop page' }),
+    ]),
     tabBar('sell'),
   ];
+}
+
+/** Logo and cover for the shop page; saved as soon as they are chosen. */
+function shopLook(shop) {
+  const message = messageBox();
+  const piece = (key, label, hint, preview) => {
+    const id = `look-${key}`;
+    const picker = el('input', { type: 'file', id, accept: PHOTO_TYPES.join(','), class: 'visually-hidden' });
+    const choose = el('label', { for: id, class: 'button button--quiet button--small', text: shop[`${key}_path`] ? `Change ${label.toLowerCase()}` : `Add ${label.toLowerCase()}` });
+    const remove = el('button', { type: 'button', class: 'text-button', text: 'Remove' });
+    remove.hidden = !shop[`${key}_path`];
+    const box = el('div', { class: `look-preview look-preview--${key}` });
+    const draw = () => box.replaceChildren(preview());
+    draw();
+    const save = async (path) => {
+      const saved = await updateShop(shop.id, { [`${key}_path`]: path });
+      Object.assign(shop, { [`${key}_path`]: saved?.[`${key}_path`] ?? path });
+      draw();
+      remove.hidden = !shop[`${key}_path`];
+    };
+    const relabel = () => { choose.textContent = shop[`${key}_path`] ? `Change ${label.toLowerCase()}` : `Add ${label.toLowerCase()}`; };
+    picker.addEventListener('change', () => {
+      const file = picker.files?.[0];
+      picker.value = '';
+      if (!file) return;
+      if (!PHOTO_TYPES.includes(file.type)) { message.show('Choose a JPG, PNG or WebP photo.'); return; }
+      if (file.size > 8 * 1024 * 1024) { message.show('That photo is too big. Choose one under 8 MB.'); return; }
+      whileBusy(choose, 'Uploading…', async () => {
+        try { await save(await uploadPhoto(shop.id, file)); message.show(`${label} saved. It shows on your shop page now.`, 'success'); } catch (e) { message.show(friendlyAuthError(e)); }
+      }).then(relabel);
+    });
+    remove.addEventListener('click', () => whileBusy(remove, '…', async () => {
+      try { await save(null); message.show(`${label} removed.`, 'success'); } catch (e) { message.show(friendlyAuthError(e)); }
+    }).then(relabel));
+    return el('div', { class: 'look-piece' }, [
+      el('b', { text: label }),
+      box,
+      el('p', { class: 'field__hint', text: hint }),
+      el('div', { class: 'line__actions' }, [choose, remove]),
+      picker,
+    ]);
+  };
+  return el('section', { class: 'stack look' }, [
+    el('h2', { class: 'section-title', text: 'How your shop page looks' }),
+    el('p', { class: 'field__hint', text: 'A logo and a cover photo make your shop page feel like your own brand. Only use photos you own; Pluger removes ones that break the rules.' }),
+    el('div', { class: 'look-grid' }, [
+      piece('logo', 'Logo', 'Square works best. Without one, your initials show.', () => (shop.logo_path
+        ? el('img', { src: photoUrl(shop.logo_path), alt: 'Your logo' })
+        : el('span', { class: 'look-initials', text: shopInitials(shop.name) }))),
+      piece('cover', 'Cover photo', 'Wide, like 1200 by 400. Without one, your top products show on pink.', () => (shop.cover_path
+        ? el('img', { src: photoUrl(shop.cover_path), alt: 'Your cover photo' })
+        : el('span', { class: 'look-empty', text: 'Your top products on pink' }))),
+    ]),
+    message.node,
+  ]);
 }
