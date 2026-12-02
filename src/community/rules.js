@@ -87,9 +87,21 @@ export function crewSchedule(crew) {
   return `${list} ${crew.time}`.trim();
 }
 
+/**
+ * A distance as people type it: "0.7", "0,7", "0.7 km", "0.7(km)", "5km",
+ * or metres: "700 m", "700m". NaN when there is no number.
+ */
+export function parseKm(raw) {
+  const t = String(raw ?? '').trim().toLowerCase();
+  const m = /(\d+(?:[.,]\d+)?)\s*\(?\s*(km|kilometres?|kilometers?|m|metres?|meters?)?\s*\)?\s*$/.exec(t) ?? /(\d+(?:[.,]\d+)?)/.exec(t);
+  if (!m) return NaN;
+  const n = Number(m[1].replace(',', '.'));
+  return m[2] && /^m(etres?|eters?)?$/.test(m[2]) ? n / 1000 : n;
+}
+
 export function checkRoute({ name, area, distanceKm, tip }) {
   const errors = {};
-  const km = Number(String(distanceKm ?? '').replace(',', '.'));
+  const km = parseKm(distanceKm);
   const value = { name: text(name), area: text(area), distance_km: Math.round(km * 10) / 10, tip: text(tip) };
   if (value.name.length < 3 || value.name.length > 60) errors.name = 'Name the route, like "Vilakazi St to Orlando Stadium".';
   if (value.area.length < 2 || value.area.length > 40) errors.area = 'Enter the area, like Soweto.';

@@ -231,7 +231,7 @@ export function renderRunRoute({ session, navigate }) {
   const fields = {
     name: input({ id: 'r-name', label: 'Route name', hint: 'Start and end, like "Vilakazi St to Orlando Stadium".' }),
     area: input({ id: 'r-area', label: 'Area' }),
-    distanceKm: input({ id: 'r-km', label: 'Distance (km)', inputmode: 'decimal' }),
+    distanceKm: input({ id: 'r-km', label: 'Distance', inputmode: 'decimal', suffix: 'km', hint: 'Like 0.7 or 5. A comma works too.' }),
     tip: input({ id: 'r-tip', label: 'Safety tip (optional)', hint: 'Like "best before 18:00" or "lit until 19:00".' }),
   };
   const pin = pinControl({ label: 'Pin the start (I’m there now)', hint: 'Optional: runners get directions to the start. Pin a public place, never your home.' });

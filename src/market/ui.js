@@ -71,11 +71,17 @@ export function select({ id, label, options, value = '', placeholder = 'Chooseâ€
 }
 
 /** Labelled text box with extra attributes such as inputmode. */
-export function input({ id, label, value = '', type = 'text', autocomplete = 'off', inputmode = null, hint = '', prefix = '' }) {
+export function input({ id, label, value = '', type = 'text', autocomplete = 'off', inputmode = null, hint = '', prefix = '', suffix = '' }) {
   const box = el('input', { id, name: id, type, autocomplete, class: 'input' });
   if (inputmode) box.setAttribute('inputmode', inputmode);
   box.value = value;
-  const control = prefix ? el('div', { class: 'affix' }, [el('span', { class: 'affix__text', 'aria-hidden': 'true', text: prefix }), box]) : box;
+  const control = prefix || suffix
+    ? el('div', { class: 'affix' }, [
+      ...(prefix ? [el('span', { class: 'affix__text', 'aria-hidden': 'true', text: prefix })] : []),
+      box,
+      ...(suffix ? [el('span', { class: 'affix__text affix__text--after', 'aria-hidden': 'true', text: suffix })] : []),
+    ])
+    : box;
   const made = labelled(id, label, control, hint);
   return { ...made, input: box };
 }

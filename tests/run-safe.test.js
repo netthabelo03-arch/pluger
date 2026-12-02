@@ -135,3 +135,14 @@ test('the Sprint 6 database script keeps contacts private and places in South Af
   assert.match(fn, /MAX_SENDS = 2/);
   assert.match(fn, /api\.bulksms\.com\/v1\/messages/);
 });
+
+test('route distance accepts the ways people type it (bug: "0.7(km)" was refused)', async () => {
+  const { checkRoute, parseKm } = await import('../src/community/rules.js');
+  for (const typed of ['0.7(km)', '0,7', '0.7 km', '0.7km', '700 m', '700m', ' 0.7 ']) assert.equal(parseKm(typed), 0.7, typed);
+  assert.equal(parseKm('5 kilometres'), 5);
+  assert.ok(Number.isNaN(parseKm('far')));
+  const ok = checkRoute({ name: 'Hartfield', area: 'Pretoria', distanceKm: '0.7(km)', tip: '15:00 until 17:45' });
+  assert.equal(ok.ok, true, JSON.stringify(ok.errors));
+  assert.equal(ok.value.distance_km, 0.7);
+  assert.match(checkRoute({ name: 'Hartfield', area: 'Pretoria', distanceKm: '0.3', tip: '' }).errors.distanceKm, /between 0\.5 and 100/);
+});
