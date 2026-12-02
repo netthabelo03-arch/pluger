@@ -12,20 +12,22 @@ export const LEGAL_VERSION = '2026-12-02';
 
 /** Who runs Pluger. ECTA section 43 says these must be shown. Fill in before launch. */
 export const COMPANY = {
-  name: '[Company name] (Pty) Ltd',
-  registration: '[Company registration number]',
+  // DEMO VALUES for trying the pilot. Every "(demo)" must be replaced with the
+  // real details before Pluger opens to the public; Admin, Launch flags them.
+  name: 'Pluger (Pty) Ltd (demo)',
+  registration: '2026/000000/07 (demo)',
   vat: '', // VAT number, once registered
-  address: '[Street address, suburb, city, postal code]',
-  email: '[support email address]',
-  phone: '[support phone number]',
-  informationOfficer: '[Name of the Information Officer]',
+  address: '1 Demo Street, Orlando West, Soweto, 1804 (demo)',
+  email: 'support@pluger.example (demo)',
+  phone: '010 000 0000 (demo)',
+  informationOfficer: 'Pluger founder (demo)',
   reviewed: false, // true once a lawyer has checked these pages
 };
 
 /** Text still waiting to be filled in, so the Launch checklist can flag it. */
 export function missingCompanyDetails(company = COMPANY) {
   const labels = { name: 'Company name', registration: 'Registration number', address: 'Address', email: 'Support email', phone: 'Support phone', informationOfficer: 'Information Officer' };
-  return Object.entries(labels).filter(([key]) => !company[key] || /\[.*\]/.test(company[key])).map(([, label]) => label);
+  return Object.entries(labels).filter(([key]) => !company[key] || /\[.*\]|\(demo\)/i.test(company[key])).map(([, label]) => label);
 }
 
 const who = (c) => [

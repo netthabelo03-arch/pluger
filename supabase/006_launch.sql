@@ -392,7 +392,8 @@ begin
     'admins', (select count(*) from public.admins),
     'approved_shops', (select count(*) from public.shops where status = 'approved'),
     'open_problems', (select count(*) from public.order_problems where status = 'open'),
-    'overdue_problems', (select count(*) from public.order_problems where status = 'open' and created_at < now() - interval '5 days')
+    'overdue_problems', (select count(*) from public.order_problems where status = 'open' and created_at < now() - interval '5 days'),
+    'demo_shops', (select count(*) from public.shops where status = 'approved' and name like '%(demo)' and about like 'Demo shop for trying Pluger%')
   );
 end;
 $$;

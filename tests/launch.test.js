@@ -177,3 +177,22 @@ test('the Sprint 5 database script holds money, checks windows and closes sign-i
   assert.match(sql, /grant execute on function public\.launch_status\(\) to authenticated/);
   assert.doesNotMatch(sql, /grant (insert|update|delete)[^;]*order_problems/i, 'problems change only through functions');
 });
+
+test('demo shops don’t count as pilot shops and must be taken off before launch', () => {
+  const checks = Object.fromEntries(launchChecks({ status: { approved_shops: 5, demo_shops: 4 }, missing: [] }).map((c) => [c.id, c]));
+  assert.equal(checks.shops.ok, false);
+  assert.match(checks.shops.todo, /1 real shops approved so far \(plus 4 demo\)/);
+  assert.equal(checks.demo.ok, false);
+  assert.match(checks.demo.todo, /remove-demo-sellers\.sql/);
+});
+
+test('demo company details are flagged, and demo sellers are clearly marked', () => {
+  assert.ok(missingCompanyDetails({ name: 'Pluger (Pty) Ltd (demo)', registration: '2026/1/07', address: 'x', email: 'a@b.co', phone: '1', informationOfficer: 'y' }).includes('Company name'));
+  const sql = readFileSync(new URL('../supabase/demo/demo-sellers.sql', import.meta.url), 'utf8');
+  assert.equal((sql.match(/insert into public\.shops/g) ?? []).length, 4);
+  for (const m of sql.matchAll(/insert into public\.shops \([^)]*\) values \([^,]*, [^,]*, '([^']*)', '([^']*)'/g)) {
+    assert.match(m[1], /\(demo\)$/);
+    assert.match(m[2], /^Demo shop for trying Pluger, not a real seller\./);
+  }
+  assert.match(sql, /banned_until\)\nvalues .*'infinity'\)/);
+});

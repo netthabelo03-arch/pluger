@@ -14,10 +14,12 @@ export function launchChecks({ status = {}, missing = [], reviewed = false }) {
   const missingJobs = CRON_JOBS.filter((j) => !jobs.includes(j));
   const rlsOff = status.rls_off_tables ?? [];
   const payOn = Boolean(status.payfast_on || status.paystack_on);
+  const demoShops = status.demo_shops ?? 0;
+  const realShops = Math.max(0, (status.approved_shops ?? 0) - demoShops);
   return [
     { id: 'company', title: 'Company details on the legal pages', ok: missing.length === 0,
       done: 'Name, registration, address, contact details and Information Officer are filled in.',
-      todo: `Fill in src/legal/content.js (COMPANY): ${missing.join(', ')}.` },
+      todo: `Replace the demo or missing details in src/legal/content.js (COMPANY): ${missing.join(', ')}.` },
     { id: 'lawyer', title: 'Legal pages checked by a lawyer', ok: reviewed,
       done: 'Terms, Seller terms, Returns and Privacy are final.',
       todo: 'Have a lawyer read the four pages, then set reviewed: true in src/legal/content.js. The pages say “Draft” until then.' },
@@ -36,9 +38,12 @@ export function launchChecks({ status = {}, missing = [], reviewed = false }) {
     { id: 'test', title: 'Test payments switched off', ok: status.test_payments === false,
       done: 'Nobody can place an order without paying.',
       todo: 'Last step before real buyers: update public.app_settings set test_payments = false;' },
-    { id: 'shops', title: `At least ${PILOT_SHOPS} pilot shops approved`, ok: (status.approved_shops ?? 0) >= PILOT_SHOPS,
-      done: `${status.approved_shops} shops are open.`,
-      todo: `${status.approved_shops ?? 0} approved so far. Invite trusted sellers and check them on the Shops tab.` },
+    { id: 'shops', title: `At least ${PILOT_SHOPS} real pilot shops approved`, ok: realShops >= PILOT_SHOPS,
+      done: `${realShops} real shops are open.`,
+      todo: `${realShops} real shops approved so far${demoShops ? ` (plus ${demoShops} demo)` : ''}. Invite trusted sellers and check them on the Shops tab.` },
+    { id: 'demo', title: 'Demo shops taken off', ok: !status.error && demoShops === 0,
+      done: 'Only real sellers are on Pluger.',
+      todo: `${demoShops} demo shop(s) are still open. Before the public launch run supabase/demo/remove-demo-sellers.sql.` },
     { id: 'problems', title: 'No order problems waiting too long', ok: (status.overdue_problems ?? 0) === 0,
       done: 'Every reported problem was answered within 5 days.',
       todo: `${status.overdue_problems} problem(s) open for more than 5 days. Decide them on the Money tab.` },
