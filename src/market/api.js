@@ -5,6 +5,7 @@
 
 import { getClient } from '../auth/client.js';
 import { isConfigured, SUPABASE_URL } from '../config.js';
+import { demoInvited } from '../admin-tools.js';
 import { filterProducts, cleanFilters, isLive, soldOutCutoff, stampSoldOut, popularFirst } from './catalog.js';
 import { needsReview, canAddProduct } from './review.js';
 import { SAMPLE_SHOPS, SAMPLE_PRODUCTS } from './seed.js';
@@ -13,7 +14,7 @@ import { shrinkPhoto, blobToDataUrl } from './photos.js';
 const BUCKET = 'product-photos';
 const CHECKS_BUCKET = 'seller-checks';
 const CHECK_COLUMNS = 'shop_id, owner_id, id_photo, selfie, stock_photo, checklist, call_notes, decided_by, decided_at, documents_deleted_at, created_at';
-const SHOP_COLUMNS = 'id, owner_id, name, about, city, phone, status, created_at';
+const SHOP_COLUMNS = 'id, owner_id, name, about, city, phone, status, invited, demo, created_at';
 const PRODUCT_COLUMNS = `id, shop_id, title, description, category, subcategory, audience, status, review_note, price_cents, stock, sold_out_at, sold_count, view_count, photos, hidden, created_at, shop:shops!inner(${SHOP_COLUMNS})`;
 
 /** A saved photo path as an address the browser can show. */
@@ -256,7 +257,7 @@ export function createDemoMarket(store = pickStore()) {
     async openShop(userId, shop) {
       const data = load();
       if (data.shops.some((s) => s.owner_id === userId)) throw { code: '23505', message: 'You already have a shop.' };
-      const created = { id: `shop-${crypto.randomUUID()}`, owner_id: userId, ...shop, status: 'pending', created_at: now() };
+      const created = { id: `shop-${crypto.randomUUID()}`, owner_id: userId, ...shop, status: 'pending', invited: demoInvited(userId, store), created_at: now() };
       data.shops.push(created);
       save(data);
       return created;

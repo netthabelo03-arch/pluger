@@ -5,7 +5,7 @@ import { myShop } from '../market/api.js';
 import { shopOrders, shipOrder, wallet, saveBank, requestPayout, replyProblem } from '../market/orders-api.js';
 import { openProblem } from '../market/problems.js';
 import { problemCard, messageThread } from './orders.js';
-import { SHOP_ORDER_STATUS, COURIERS, BANKS, checkSend, checkBank, walletTotals, payoutBlocked, orderNumber, autoConfirmAt, DELIVERY_METHODS, sentText, isEstablished } from '../market/orders.js';
+import { SHOP_ORDER_STATUS, COURIERS, BANKS, checkSend, checkBank, walletTotals, payoutBlocked, orderNumber, autoConfirmAt, DELIVERY_METHODS, sentText, isEstablished, sendMethodsFor } from '../market/orders.js';
 import { NEW_SELLER } from '../market/review.js';
 import { formatRand } from '../market/money.js';
 import { input, select, showErrors, productPhoto } from '../market/ui.js';
@@ -32,7 +32,7 @@ export async function renderSellOrders({ session, navigate }) {
   if (!found) return [];
   const { profile, shop } = found;
   const parts = await shopOrders(shop.id);
-  // New sellers send with a tracked courier until 2 successful orders.
+  // New sellers: courier or collection until 2 successful orders; then own delivery too.
   const established = isEstablished(parts.filter((p) => p.status === 'delivered').length);
   const toSend = parts.filter((p) => p.status === 'paid' && !openProblem(p));
   const rest = parts.filter((p) => p.status !== 'paid' && !openProblem(p));
@@ -56,7 +56,7 @@ export async function renderSellOrders({ session, navigate }) {
       ]),
     ];
     if (part.status === 'paid') {
-      const methods = established ? DELIVERY_METHODS : DELIVERY_METHODS.filter((m) => m.id === 'courier');
+      const methods = sendMethodsFor(established);
       const fields = {
         method: select({ id: `${part.id}-method`, label: 'How did it go out?', options: methods, value: 'courier', placeholder: 'Choose…' }),
         courier: select({ id: `${part.id}-courier`, label: 'Courier (tracked only)', options: COURIERS.map((c) => ({ id: c, name: c })) }),
@@ -75,7 +75,7 @@ export async function renderSellOrders({ session, navigate }) {
       const ship = el('button', { type: 'submit', class: 'button button--primary', text: 'Mark as sent' });
       const form = el('form', { class: 'form', novalidate: '' }, [
         fields.method.node, fields.courier.node, fields.tracking.node, fields.note.node,
-        ...(established ? [] : [el('p', { class: 'field__hint', text: `New sellers send with a tracked courier until their first ${NEW_SELLER.ordersToGraduate} successful orders. Then collection and own delivery open up.` })]),
+        ...(established ? [] : [el('p', { class: 'field__hint', text: `New sellers send with a tracked courier, or the buyer collects (they confirm with \u201cI got it\u201d). Delivering it yourself opens up after your first ${NEW_SELLER.ordersToGraduate} successful orders.` })]),
         message.node, ship,
       ]);
       form.addEventListener('submit', async (event) => {
@@ -130,7 +130,7 @@ export async function renderSellOrders({ session, navigate }) {
     el('h1', { class: 'title', text: 'Orders to send' }),
     ...(sent ? [el('p', { class: 'message message--success', role: 'status', text: `${sent} marked as sent. The buyer can see it, and it is under Sent and done.` })] : []),
     ...(withProblem.length ? [el('section', { class: 'stack' }, [el('h2', { class: 'section-title', text: `Problems to answer (${withProblem.length})` }), ...withProblem.map(card)])] : []),
-    el('p', { class: 'lead', text: 'Pack each order well, send it with a tracked courier within 3 working days, then add the tracking number.' }),
+    el('p', { class: 'lead', text: 'Pack each order well and send it within 3 working days with a tracked courier, or hand it to the buyer as you agreed in the messages. Then mark it as sent.' }),
     el('section', { class: 'stack' }, [el('h2', { class: 'section-title', text: `To send (${toSend.length})` }), ...(toSend.length ? toSend.map(card) : [el('p', { class: 'lead', text: 'Nothing to send right now.' })])]),
     el('section', { class: 'stack' }, [el('h2', { class: 'section-title', text: 'Sent and done' }), ...(rest.length ? rest.map(card) : [el('p', { class: 'lead', text: 'None yet.' })])]),
     el('a', { href: '#/sell', class: 'text-link', text: 'Back to your shop' }),

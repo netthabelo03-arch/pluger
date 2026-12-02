@@ -4,6 +4,17 @@ Shop South African brands and makers, vote on new designs in Studio, and run saf
 
 Phone-first web app: plain HTML, CSS and JavaScript (no build step), Supabase for accounts and data (free plan to start), GitHub Pages for hosting. Built sprint by sprint, like Street Property.
 
+## Sprint 9: tools for the pilot (2 Dec)
+
+- **Admin tabs show counts:** Shops, Products, Designs, Reports, Money, People and Launch each show how many items wait inside, like "Reports (2)".
+- **Disputes under Reports:** buyers' order problems moved from Money to Reports ("Order disputes"), above reported designs, crews and routes.
+- **Go live (Launch tab):** one switch hides the demo shops and turns off test payments. It stays locked until the needed checklist items pass and real payments (PayFast or Paystack) are on; you can switch back while testing.
+- **Seller invites (People tab):** make a personal link for a trusted seller and send it on WhatsApp. They sign up or log in with it; their shop shows "Invited by you" and comes first under Shops. Each link works once, for 30 days.
+- **Information requests (People tab):** when someone emails for a copy of their information, download it by their account email. Each download is logged.
+- **Usage (Launch tab):** database, photo storage and active people against the free plan, with a link to Supabase for data sent out.
+- **Collection for new sellers:** new sellers can mark "The buyer collected it"; delivering it themselves still needs 2 successful orders. The buyer confirms with "I got it".
+- Database: `supabase/016_pilot_tools.sql` (after this, `supabase/demo/demo-sellers.sql` marks its shops as demo).
+
 ## Most popular first (2 Dec)
 
 - **Home** shows "Popular now": most bought first, then most viewed, then newest. **Search** opens on "Most popular" (Newest and price sorts are still there). **My shop** lists your products the same way and shows "3 sold · 120 views" on each.
@@ -136,7 +147,7 @@ Phone-first web app: plain HTML, CSS and JavaScript (no build step), Supabase fo
 1. **Put the code on GitHub.** Create an empty public repository called `pluger`, upload these files, then in Settings, Pages choose "Deploy from a branch", `main`, `/ (root)`. The app goes live at `https://<your-user>.github.io/pluger/`.
 2. **Connect Supabase (free plan).**
    - Create a project at supabase.com (region: closest to South Africa).
-   - SQL Editor: paste `supabase/001_profiles.sql`, Run. Then the same for `supabase/002_shops_products.sql`, `supabase/003_trust.sql`, `supabase/004_community.sql`, `supabase/005_payments.sql`, `supabase/006_launch.sql`, `supabase/007_run_safe.sql`, `supabase/008_notifications.sql`, `supabase/009_admin_todos.sql`, `supabase/010_no_delivery_fee.sql`, `supabase/011_sold_out.sql`, `supabase/012_delivery_messages.sql`, `supabase/013_crew_approval.sql`, `supabase/014_popular.sql` and `supabase/015_fix_report_problem.sql`, in that order (they also make the photo storage buckets).
+   - SQL Editor: paste `supabase/001_profiles.sql`, Run. Then the same for `supabase/002_shops_products.sql`, `supabase/003_trust.sql`, `supabase/004_community.sql`, `supabase/005_payments.sql`, `supabase/006_launch.sql`, `supabase/007_run_safe.sql`, `supabase/008_notifications.sql`, `supabase/009_admin_todos.sql`, `supabase/010_no_delivery_fee.sql`, `supabase/011_sold_out.sql`, `supabase/012_delivery_messages.sql`, `supabase/013_crew_approval.sql`, `supabase/014_popular.sql`, `supabase/015_fix_report_problem.sql` and `supabase/016_pilot_tools.sql`, in that order (they also make the photo storage buckets).
    - Authentication, URL Configuration: set the Site URL to the live address from step 1 and add it under Redirect URLs.
    - Project Settings, API Keys: copy the Project URL and the **publishable** key into `src/config.js`. Never the secret key.
    - Run `npm run stamp`, then upload the changed files.

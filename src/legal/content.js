@@ -114,7 +114,7 @@ export function sellerTerms(c = COMPANY) {
         'Pluger keeps 14% of the price of the items you sell. Delivery is yours to arrange with each buyer; agree and collect any delivery cost outside Pluger. Payment fees (PayFast, Paystack) are paid by Pluger.',
         'If an item was made from a Studio design, the designer’s 5% comes out of Pluger’s 14%, not your share.',
         'Your money for an order is released once the buyer confirms delivery, or 14 days after you send it if the buyer has not reported a problem.',
-        'New sellers: up to 20 products, R5 000 in sales and tracked courier only until 2 successful orders. Your money is held until then.',
+        'New sellers: up to 20 products, R5 000 in sales, and a tracked courier or collection by the buyer (no own delivery) until 2 successful orders. Your money is held until then.',
         'You can be paid out from R100, only to a bank account in the name on your ID.',
         'You are responsible for your own income tax and, if you are registered, VAT.',
       ] },

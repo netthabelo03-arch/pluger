@@ -7,25 +7,25 @@ insert into auth.users (id, instance_id, aud, role, email, encrypted_password, r
 values ('00000000-0000-4000-a000-000000000001', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'demo-seller-1@pluger.invalid', '', '{"full_name":"Demo seller","role":"seller","demo":true}', now(), now(), 'infinity')
 on conflict (id) do nothing;
 update public.profiles set role = 'seller', full_name = 'Demo seller' where id = '00000000-0000-4000-a000-000000000001';
-insert into public.shops (id, owner_id, name, about, city, phone, status) values ('00000000-0000-4000-b000-000000000001', '00000000-0000-4000-a000-000000000001', 'Kasi Kicks (demo)', 'Demo shop for trying Pluger, not a real seller. Hand-finished sneakers and slides, made in Soweto.', 'Soweto', '+27600000001', 'approved')
+insert into public.shops (id, owner_id, name, about, city, phone, status, demo) values ('00000000-0000-4000-b000-000000000001', '00000000-0000-4000-a000-000000000001', 'Kasi Kicks (demo)', 'Demo shop for trying Pluger, not a real seller. Hand-finished sneakers and slides, made in Soweto.', 'Soweto', '+27600000001', 'approved', true)
 on conflict (id) do update set status = 'approved';
 insert into auth.users (id, instance_id, aud, role, email, encrypted_password, raw_user_meta_data, created_at, updated_at, banned_until)
 values ('00000000-0000-4000-a000-000000000002', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'demo-seller-2@pluger.invalid', '', '{"full_name":"Demo seller","role":"seller","demo":true}', now(), now(), 'infinity')
 on conflict (id) do nothing;
 update public.profiles set role = 'seller', full_name = 'Demo seller' where id = '00000000-0000-4000-a000-000000000002';
-insert into public.shops (id, owner_id, name, about, city, phone, status) values ('00000000-0000-4000-b000-000000000002', '00000000-0000-4000-a000-000000000002', 'Run Jozi (demo)', 'Demo shop for trying Pluger, not a real seller. Running kit for Joburg streets: quick-dry tees, caps and reflective gear.', 'Johannesburg', '+27600000002', 'approved')
+insert into public.shops (id, owner_id, name, about, city, phone, status, demo) values ('00000000-0000-4000-b000-000000000002', '00000000-0000-4000-a000-000000000002', 'Run Jozi (demo)', 'Demo shop for trying Pluger, not a real seller. Running kit for Joburg streets: quick-dry tees, caps and reflective gear.', 'Johannesburg', '+27600000002', 'approved', true)
 on conflict (id) do update set status = 'approved';
 insert into auth.users (id, instance_id, aud, role, email, encrypted_password, raw_user_meta_data, created_at, updated_at, banned_until)
 values ('00000000-0000-4000-a000-000000000003', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'demo-seller-3@pluger.invalid', '', '{"full_name":"Demo seller","role":"seller","demo":true}', now(), now(), 'infinity')
 on conflict (id) do nothing;
 update public.profiles set role = 'seller', full_name = 'Demo seller' where id = '00000000-0000-4000-a000-000000000003';
-insert into public.shops (id, owner_id, name, about, city, phone, status) values ('00000000-0000-4000-b000-000000000003', '00000000-0000-4000-a000-000000000003', 'Glow Durban (demo)', 'Demo shop for trying Pluger, not a real seller. Small-batch shea butter, body oils and lip balm from Durban.', 'Durban', '+27600000003', 'approved')
+insert into public.shops (id, owner_id, name, about, city, phone, status, demo) values ('00000000-0000-4000-b000-000000000003', '00000000-0000-4000-a000-000000000003', 'Glow Durban (demo)', 'Demo shop for trying Pluger, not a real seller. Small-batch shea butter, body oils and lip balm from Durban.', 'Durban', '+27600000003', 'approved', true)
 on conflict (id) do update set status = 'approved';
 insert into auth.users (id, instance_id, aud, role, email, encrypted_password, raw_user_meta_data, created_at, updated_at, banned_until)
 values ('00000000-0000-4000-a000-000000000004', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'demo-seller-4@pluger.invalid', '', '{"full_name":"Demo seller","role":"seller","demo":true}', now(), now(), 'infinity')
 on conflict (id) do nothing;
 update public.profiles set role = 'seller', full_name = 'Demo seller' where id = '00000000-0000-4000-a000-000000000004';
-insert into public.shops (id, owner_id, name, about, city, phone, status) values ('00000000-0000-4000-b000-000000000004', '00000000-0000-4000-a000-000000000004', 'Ilala Weave (demo)', 'Demo shop for trying Pluger, not a real seller. Woven ilala palm baskets and homeware from KwaZulu-Natal.', 'Eshowe', '+27600000004', 'approved')
+insert into public.shops (id, owner_id, name, about, city, phone, status, demo) values ('00000000-0000-4000-b000-000000000004', '00000000-0000-4000-a000-000000000004', 'Ilala Weave (demo)', 'Demo shop for trying Pluger, not a real seller. Woven ilala palm baskets and homeware from KwaZulu-Natal.', 'Eshowe', '+27600000004', 'approved', true)
 on conflict (id) do update set status = 'approved';
 select set_config('request.jwt.claims', json_build_object('sub', (select user_id from public.admins order by added_at limit 1), 'role', 'authenticated')::text, true);
 select set_config('hamba.reviewing', 'on', true);

@@ -122,12 +122,17 @@ export const DELIVERY_METHODS = [
   { id: 'own', name: 'I delivered it myself' },
 ];
 
+/** The ways a seller may send: new sellers have no own delivery yet. */
+export function sendMethodsFor(established) {
+  return established ? DELIVERY_METHODS : DELIVERY_METHODS.filter((m) => m.id !== 'own');
+}
+
 /** Check "Mark as sent". */
 export function checkSend({ method, courier, tracking, note }, { established = false } = {}) {
   const how = DELIVERY_METHODS.some((m) => m.id === method) ? method : 'courier';
   const cleanNote = String(note ?? '').trim().replace(/\s+/g, ' ');
-  if (!established && how !== 'courier') {
-    return { ok: false, errors: { method: 'New sellers send with a tracked courier until their first 2 successful orders.' }, value: null };
+  if (!established && how === 'own') {
+    return { ok: false, errors: { method: 'New sellers use a tracked courier, or the buyer collects, until their first 2 successful orders.' }, value: null };
   }
   if (how === 'courier') {
     const t = checkTracking({ courier, tracking });

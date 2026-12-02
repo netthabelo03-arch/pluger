@@ -21,10 +21,14 @@ test('three ways out: courier, collected, delivered by the seller', () => {
   assert.match(checkSend({ method: 'own', note: 'x' }, { established: true }).errors.note, /where and when/);
 });
 
-test('new sellers send with a tracked courier only', () => {
-  const r = checkSend({ method: 'collection', note: 'Collected at Menlyn' }, { established: false });
+test('new sellers send with a courier or the buyer collects; own delivery comes later', async () => {
+  const { sendMethodsFor } = await import('../src/market/orders.js');
+  assert.equal(checkSend({ method: 'collection', note: 'Collected at Menlyn' }, { established: false }).ok, true);
+  const r = checkSend({ method: 'own', note: 'Dropped at the gate' }, { established: false });
   assert.equal(r.ok, false);
-  assert.match(r.errors.method, /tracked courier until their first 2 successful orders/);
+  assert.match(r.errors.method, /until their first 2 successful orders/);
+  assert.deepEqual(sendMethodsFor(false).map((m) => m.id), ['courier', 'collection']);
+  assert.deepEqual(sendMethodsFor(true).map((m) => m.id), ['courier', 'collection', 'own']);
   assert.equal(checkSend({ method: 'courier', courier: 'Pargo', tracking: 'PG123456' }, { established: false }).ok, true);
 });
 

@@ -19,8 +19,10 @@
 //   #/admin                check, approve and suspend shops (admins only)
 //   #/admin/products       review new and changed products (admins only)
 //   #/admin/designs        review Studio designs; mark winners as made (admins only)
-//   #/admin/reports        reported designs, crews and routes (admins only)
+//   #/admin/reports        order disputes, and reported designs, crews and routes (admins only)
 //   #/admin/money          payouts to send and refunds (admins only)
+//   #/admin/launch         to-dos, go live, usage and the launch checklist (admins only)
+//   #/admin/people         invite sellers; a person's information when they ask (admins only)
 //   #/orders               my orders
 //   #/orders/<id>          one order
 //   #/sell/orders          orders my shop must send
@@ -33,6 +35,7 @@
 //   #/run/route            add a route
 //   #/live/<code>          a buddy's view of a shared run (no account needed)
 //   #/circle/<code>        accept an invite into someone's safety circle
+//   #/invite/<code>        a trusted seller's personal invite link
 //   #/signup #/signin #/forgot #/new-password #/profile #/terms #/seller-terms
 //   #/returns #/privacy #/admin/launch
 
@@ -44,7 +47,7 @@ const SINGLE_SCREENS = ['signup', 'signin', 'forgot', 'new-password', 'profile',
 const ID = /^[\w-]{1,64}$/;
 
 /** Screens that only a signed-in person may open. */
-export const PROTECTED_SCREENS = ['profile', 'new-password', 'checkout', 'sell', 'sell-shop', 'sell-new', 'sell-edit', 'admin', 'admin-products', 'admin-designs', 'admin-reports', 'admin-money', 'admin-launch', 'orders', 'order', 'sell-orders', 'sell-wallet', 'studio-new', 'run-live', 'run-crew', 'run-route', 'run-contacts', 'circle'];
+export const PROTECTED_SCREENS = ['profile', 'new-password', 'checkout', 'sell', 'sell-shop', 'sell-new', 'sell-edit', 'admin', 'admin-products', 'admin-designs', 'admin-reports', 'admin-money', 'admin-launch', 'admin-people', 'orders', 'order', 'sell-orders', 'sell-wallet', 'studio-new', 'run-live', 'run-crew', 'run-route', 'run-contacts', 'circle', 'invite'];
 
 /** Screens that make no sense once signed in. */
 export const GUEST_SCREENS = ['signup', 'signin', 'forgot'];
@@ -60,11 +63,12 @@ export function parseRoute(hash) {
   if (parts.length === 2 && first === 'sell' && second === 'shop') return { screen: 'sell-shop' };
   if (parts.length === 2 && first === 'sell' && ['orders', 'wallet'].includes(second)) return { screen: `sell-${second}` };
   if (parts.length === 2 && first === 'orders' && ID.test(second)) return { screen: 'order', id: second };
-  if (parts.length === 2 && first === 'admin' && ['products', 'designs', 'reports', 'money', 'launch'].includes(second)) return { screen: `admin-${second}` };
+  if (parts.length === 2 && first === 'admin' && ['products', 'designs', 'reports', 'money', 'launch', 'people'].includes(second)) return { screen: `admin-${second}` };
   if (parts.length === 2 && first === 'studio' && second === 'new') return { screen: 'studio-new' };
   if (parts.length === 2 && first === 'run' && ['live', 'crew', 'route', 'contacts'].includes(second)) return { screen: `run-${second}` };
   if (parts.length === 2 && first === 'live' && ID.test(second)) return { screen: 'live', id: second };
   if (parts.length === 2 && first === 'circle' && ID.test(second)) return { screen: 'circle', id: second };
+  if (parts.length === 2 && first === 'invite' && ID.test(second)) return { screen: 'invite', id: second };
   if (parts.length === 2 && first === 'sell' && second === 'new') return { screen: 'sell-new' };
   if (parts.length === 3 && first === 'sell' && second === 'edit' && ID.test(third)) return { screen: 'sell-edit', id: third };
   // Anything unknown falls back to Home instead of a blank page.
@@ -93,6 +97,7 @@ export function hashFor(route) {
     case 'admin-reports': return '#/admin/reports';
     case 'admin-money': return '#/admin/money';
     case 'admin-launch': return '#/admin/launch';
+    case 'admin-people': return '#/admin/people';
     case 'order': return `#/orders/${route.id}`;
     case 'sell-orders': return '#/sell/orders';
     case 'sell-wallet': return '#/sell/wallet';
@@ -103,6 +108,7 @@ export function hashFor(route) {
     case 'run-contacts': return '#/run/contacts';
     case 'live': return `#/live/${route.id}`;
     case 'circle': return `#/circle/${route.id}`;
+    case 'invite': return `#/invite/${route.id}`;
     case 'sell-new': return '#/sell/new';
     case 'sell-edit': return `#/sell/edit/${route.id}`;
     default: return `#/${route.screen}`;

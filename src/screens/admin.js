@@ -21,20 +21,35 @@ import { COMPANY, missingCompanyDetails } from '../legal/content.js';
 import { launchChecks } from '../launch.js';
 import { listTodos, addTodo, setTodoDone, removeTodo, checkTodo } from '../admin-todos.js';
 import { SHOP_ORDER_STATUS, BANKS, orderNumber, namesMatch } from '../market/orders.js';
+import { goLive, createInvite, listInvites, cancelInvite, userInformation, adminUsage, inviteUrl, inviteMessage, inviteState, usageLevel, sizeText, downloadJson, FREE_PLAN } from '../admin-tools.js';
+import { adminTabCounts, refreshTabCounts } from '../admin-counts.js';
 
-function tabs(current, counts = {}) {
-  return el('nav', { class: 'chips', 'aria-label': 'Admin' }, [
-    ['admin', '#/admin', `Shops${counts.shops ? ` (${counts.shops})` : ''}`],
-    ['admin-products', '#/admin/products', `Products${counts.products ? ` (${counts.products})` : ''}`],
-    ['admin-designs', '#/admin/designs', 'Designs'],
-    ['admin-reports', '#/admin/reports', 'Reports'],
-    ['admin-money', '#/admin/money', `Money${counts.problems ? ` (${counts.problems})` : ''}`],
-    ['admin-launch', '#/admin/launch', 'Launch'],
-  ].map(([id, href, text]) => {
-    const link = el('a', { href, class: 'chip-link', text });
+const TABS = [
+  ['admin', '#/admin', 'Shops', 'shops'],
+  ['admin-products', '#/admin/products', 'Products', 'products'],
+  ['admin-designs', '#/admin/designs', 'Designs', 'designs'],
+  ['admin-reports', '#/admin/reports', 'Reports', 'reports'],
+  ['admin-money', '#/admin/money', 'Money', 'money'],
+  ['admin-people', '#/admin/people', 'People', 'people'],
+  ['admin-launch', '#/admin/launch', 'Launch', 'launch'],
+];
+
+/** The admin tabs, each with how many items are waiting inside (filled in as they load). */
+function tabs(current) {
+  const links = TABS.map(([id, href, name, key]) => {
+    const count = el('span', { class: 'chip-count', text: '…' });
+    const link = el('a', { href, class: 'chip-link', 'data-count': key }, [`${name} `, count]);
     if (id === current) link.setAttribute('aria-current', 'true');
-    return link;
-  }));
+    return { link, count, key };
+  });
+  refreshTabCounts();
+  adminTabCounts().then((counts) => {
+    for (const { count, key } of links) {
+      count.textContent = `(${counts[key] ?? 0})`;
+      count.classList.toggle('chip-count--waiting', (counts[key] ?? 0) > 0);
+    }
+  }).catch(() => { for (const { count } of links) count.textContent = ''; });
+  return el('nav', { class: 'chips', 'aria-label': 'Admin' }, links.map((l) => l.link));
 }
 
 function locked(bar) {
@@ -133,6 +148,7 @@ async function pendingShopCard(shop, session, redraw) {
 
   return el('div', { class: 'admin-shop' }, [
     el('b', { class: 'admin-shop__name', text: shop.name }),
+    ...(shop.invited ? [el('span', { class: 'status status--approved', text: 'Invited by you' })] : []),
     el('span', { class: 'line__meta', text: `${shop.city} · ${showPhone(shop.phone)} · applied ${shop.created_at.slice(0, 10)}` }),
     el('p', { class: 'body-text', text: shop.about }),
     proof,
@@ -173,12 +189,13 @@ export async function renderAdmin({ session }) {
 
   async function draw() {
     const [shops, products] = await Promise.all([allShops(), productsToReview()]);
-    const pending = shops.filter((s) => s.status === 'pending');
-    head.replaceChildren(tabs('admin', { shops: pending.length, products: products.length }));
+    const pending = shops.filter((s) => s.status === 'pending').sort((a, b) => Number(Boolean(b.invited)) - Number(Boolean(a.invited)));
+    head.replaceChildren(tabs('admin'));
     const sections = [
       { title: 'Waiting for approval', list: pending, card: (s) => pendingShopCard(s, session, draw) },
-      { title: 'Live', list: shops.filter((s) => s.status === 'approved'), card: (s) => decidedShopCard(s, [['suspended', 'Suspend']], draw) },
-      { title: 'Suspended or declined', list: shops.filter((s) => s.status === 'suspended'), card: (s) => decidedShopCard(s, [['approved', 'Restore']], draw) },
+      { title: 'Live', list: shops.filter((s) => s.status === 'approved' && !s.demo), card: (s) => decidedShopCard(s, [['suspended', 'Suspend']], draw) },
+      { title: 'Demo shops', list: shops.filter((s) => s.demo), card: (s) => decidedShopCard(s, [], draw) },
+      { title: 'Suspended or declined', list: shops.filter((s) => s.status === 'suspended' && !s.demo), card: (s) => decidedShopCard(s, [['approved', 'Restore']], draw) },
     ];
     body.replaceChildren(...await Promise.all(sections.map(async (section) => el('section', { class: 'stack' }, [
       el('h2', { class: 'section-title', text: `${section.title} (${section.list.length})` }),
@@ -229,7 +246,7 @@ export async function renderAdminProducts({ session }) {
 
   async function draw() {
     const [shops, products] = await Promise.all([allShops(), productsToReview()]);
-    head.replaceChildren(tabs('admin-products', { shops: shops.filter((s) => s.status === 'pending').length, products: products.length }));
+    head.replaceChildren(tabs('admin-products'));
     body.replaceChildren(...(products.length
       ? [el('p', { class: 'lead', text: 'Check the photos are real and match the description, the price makes sense, and no big brand is being faked.' }), ...products.map((p) => productReviewCard(p, draw))]
       : [el('div', { class: 'empty' }, [el('p', { class: 'empty__text', text: 'Nothing to review. New products and changed listings show up here.' })])]));
@@ -296,42 +313,13 @@ export async function renderAdminReports({ session }) {
   const bar = topBar({ profile, session });
   if (!admin) return locked(bar);
   const body = el('div', { class: 'stack stack--wide' });
+  const head = el('div');
   const kinds = { design: 'Design', crew: 'Crew', route: 'Route' };
   async function draw() {
-    const reports = await openReports();
-    body.replaceChildren(...(reports.length ? reports.map((r) => {
-      const hide = el('button', { type: 'button', class: 'button button--primary button--small', text: 'Hide it' });
-      const keep = el('button', { type: 'button', class: 'button button--quiet button--small', text: 'Keep it' });
-      for (const [button, hidden] of [[hide, true], [keep, false]]) {
-        button.addEventListener('click', () => whileBusy(button, '…', async () => {
-          try { await resolveReport(r.kind, r.item_id, hidden); await draw(); } catch (error) { errorAfter(button, error); }
-        }));
-      }
-      return el('div', { class: 'admin-shop' }, [
-        el('b', { class: 'admin-shop__name', text: `${kinds[r.kind]}: ${r.title}` }),
-        el('span', { class: 'line__meta', text: `${r.count} report${r.count === 1 ? '' : 's'}${r.hidden ? ' · hidden automatically after 3 reports' : ''}` }),
-        el('p', { class: 'body-text', text: [...new Set(r.reasons)].join(', ') }),
-        el('div', { class: 'line__actions' }, [hide, keep]),
-      ]);
-    }) : [el('div', { class: 'empty' }, [el('p', { class: 'empty__text', text: 'No reports. Members can report designs, crews and routes; 3 reports hide an item until you decide.' })])]));
-  }
-  await draw();
-  return [bar, el('h1', { class: 'title', text: 'Admin' }), tabs('admin-reports'), body, tabBar('profile')];
-}
-
-// ---------------------------------------------------------------- Money: refunds and payouts
-
-export async function renderAdminMoney({ session }) {
-  const { profile, admin } = await loadViewer(session);
-  const bar = topBar({ profile, session });
-  if (!admin) return locked(bar);
-  const body = el('div', { class: 'stack stack--wide' });
-
-  async function draw() {
-    const [orders, payouts, problems] = await Promise.all([adminOrders(), adminPayouts(), adminProblems()]);
-    const waiting = payouts.filter((p) => ['requested', 'sending'].includes(p.status));
-    const openProblems = problems.filter((p) => p.status === 'open');
-
+    const [problems, reports] = await Promise.all([adminProblems(), openReports()]);
+    head.replaceChildren(tabs('admin-reports'));
+    const openProblems = problems.filter((p) => p.status === 'open')
+      .sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
     const problemCards = openProblems.map((pr) => {
       const part = pr.part ?? {};
       const d = part.order?.delivery ?? {};
@@ -359,6 +347,48 @@ export async function renderAdminMoney({ session }) {
         el('p', { class: 'field__hint', text: pr.reason === 'changed_mind' ? 'Changed mind: refund once the item is back with the seller, unused. The buyer pays to send it back.' : 'Refund records it, takes it off the seller’s wallet and restocks. Return the money in the PayFast or Paystack dashboard.' }),
       ]);
     });
+
+    const reportCards = reports.map((r) => {
+      const hide = el('button', { type: 'button', class: 'button button--primary button--small', text: 'Hide it' });
+      const keep = el('button', { type: 'button', class: 'button button--quiet button--small', text: 'Keep it' });
+      for (const [button, hidden] of [[hide, true], [keep, false]]) {
+        button.addEventListener('click', () => whileBusy(button, '…', async () => {
+          try { await resolveReport(r.kind, r.item_id, hidden); await draw(); } catch (error) { errorAfter(button, error); }
+        }));
+      }
+      return el('div', { class: 'admin-shop' }, [
+        el('b', { class: 'admin-shop__name', text: `${kinds[r.kind]}: ${r.title}` }),
+        el('span', { class: 'line__meta', text: `${r.count} report${r.count === 1 ? '' : 's'}${r.hidden ? ' · hidden automatically after 3 reports' : ''}` }),
+        el('p', { class: 'body-text', text: [...new Set(r.reasons)].join(', ') }),
+        el('div', { class: 'line__actions' }, [hide, keep]),
+      ]);
+    });
+    body.replaceChildren(
+      el('section', { class: 'stack' }, [
+        el('h2', { class: 'section-title', text: `Order disputes (${openProblems.length})` }),
+        ...(problemCards.length ? problemCards : [el('p', { class: 'lead', text: 'None. Buyers report problems from their order; the seller\u2019s money is held until you decide.' })]),
+      ]),
+      el('section', { class: 'stack' }, [
+        el('h2', { class: 'section-title', text: `Reported designs, crews and routes (${reports.length})` }),
+        ...(reportCards.length ? reportCards : [el('p', { class: 'lead', text: 'None. Members can report designs, crews and routes; 3 reports hide an item until you decide.' })]),
+      ]),
+    );
+  }
+  await draw();
+  return [bar, el('h1', { class: 'title', text: 'Admin' }), head, body, tabBar('profile')];
+}
+
+// ---------------------------------------------------------------- Money: refunds and payouts
+
+export async function renderAdminMoney({ session }) {
+  const { profile, admin } = await loadViewer(session);
+  const bar = topBar({ profile, session });
+  if (!admin) return locked(bar);
+  const body = el('div', { class: 'stack stack--wide' });
+
+  async function draw() {
+    const [orders, payouts] = await Promise.all([adminOrders(), adminPayouts()]);
+    const waiting = payouts.filter((p) => ['requested', 'sending'].includes(p.status));
 
     const payoutCards = waiting.map((p) => {
       const message = messageBox();
@@ -417,7 +447,7 @@ export async function renderAdminMoney({ session }) {
         el('div', { class: 'money-tile' }, [el('span', { class: 'money-tile__label', text: 'Paid orders' }), el('b', { class: 'money-tile__value', text: formatRand(sold) }), el('span', { class: 'money-tile__note', text: `${orders.filter((o) => o.status === 'paid').length} orders` })]),
         el('div', { class: 'money-tile' }, [el('span', { class: 'money-tile__label', text: 'Pluger\u2019s 14%' }), el('b', { class: 'money-tile__value', text: formatRand(commission) }), el('span', { class: 'money-tile__note', text: 'Before payment fees and royalties' })]),
       ]),
-      el('section', { class: 'stack' }, [el('h2', { class: 'section-title', text: `Problems to decide (${openProblems.length})` }), ...(problemCards.length ? problemCards : [el('p', { class: 'lead', text: 'None. Buyers report problems from their order; the seller’s money is held until you decide.' })])]),
+      el('p', { class: 'field__hint' }, ['Order disputes from buyers are under ', el('a', { href: '#/admin/reports', class: 'text-link', text: 'Reports' }), '.']),
       el('section', { class: 'stack' }, [el('h2', { class: 'section-title', text: `Payouts to send (${waiting.length})` }), ...(payoutCards.length ? payoutCards : [el('p', { class: 'lead', text: 'None.' })])]),
       el('section', { class: 'stack' }, [el('h2', { class: 'section-title', text: 'Refunds' }), ...(refundCards.length ? refundCards : [el('p', { class: 'lead', text: 'No paid orders yet.' })])]),
     );
@@ -442,6 +472,8 @@ export async function renderAdminLaunch({ session }) {
     el('h1', { class: 'title', text: 'Admin' }),
     tabs('admin-launch'),
     await todoSection(),
+    goLiveSection(status, checks),
+    await usageSection(),
     el('h2', { class: 'section-title', text: 'Launch checklist' }),
     el('p', { class: 'lead', text: `Ready for the pilot: ${done} of ${checks.length}. Read live from the database each time you open this page.` }),
     ...(status.error ? [el('p', { class: 'message message--error', role: 'alert', text: status.error })] : []),
@@ -497,4 +529,162 @@ async function todoSection() {
   }
   await draw();
   return box;
+}
+
+// ---------------------------------------------------------------- Go live
+
+/** Required before going live: everything on the checklist except the demo shops (the switch hides those). */
+function goLiveSection(status, checks) {
+  const box = el('section', { class: 'stack go-live' });
+  const message = messageBox();
+  const live = Boolean(status?.live_at) && status?.test_payments === false;
+  const blocking = checks.filter((c) => !c.ok && c.id !== 'demo' && c.id !== 'test');
+  const button = el('button', { type: 'button', class: live ? 'button button--quiet' : 'button button--primary', text: live ? 'Back to testing' : 'Go live' });
+  const sure = el('input', { type: 'checkbox', id: 'go-live-sure', class: 'check__box' });
+  button.disabled = !live && (blocking.length > 0 || !sure.checked);
+  sure.addEventListener('change', () => { button.disabled = !live && (blocking.length > 0 || !sure.checked); });
+  button.addEventListener('click', () => whileBusy(button, live ? 'Switching back…' : 'Going live…', async () => {
+    try {
+      await goLive(!live);
+      window.location.reload();
+    } catch (error) { message.show(friendlyAuthError(error)); }
+  }));
+  box.append(
+    el('h2', { class: 'section-title', text: live ? 'Pluger is live' : 'Go live' }),
+    el('p', { class: 'lead', text: live
+      ? `Live since ${new Date(status.live_at).toLocaleString('en-ZA', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}. Test payments are off and the demo shops are hidden.`
+      : 'One switch: hides the demo shops and turns off test payments, so only real sellers and real payments remain. You can switch back while testing.' }),
+    ...(live ? [] : [
+      blocking.length
+        ? el('div', { class: 'message message--warning' }, [el('b', { text: `Finish these first (${blocking.length}):` }), el('ul', { class: 'plain-list' }, blocking.map((c) => el('li', { text: c.title })))])
+        : el('p', { class: 'message message--success', text: 'Everything needed is ready.' }),
+      el('label', { class: 'check', for: sure.id }, [sure, el('span', { class: 'check__label', text: 'I tested a real payment and a payout, and the company details are checked.' })]),
+    ]),
+    message.node,
+    button,
+  );
+  return box;
+}
+
+// ---------------------------------------------------------------- Usage
+
+async function usageSection() {
+  let u;
+  try { u = await adminUsage(); } catch (error) {
+    return el('section', { class: 'stack' }, [el('h2', { class: 'section-title', text: 'Usage' }), el('p', { class: 'message message--error', text: friendlyAuthError(error) })]);
+  }
+  const meter = (label, used, limit, text) => {
+    const level = usageLevel(used, limit);
+    return el('div', { class: 'meter' }, [
+      el('div', { class: 'meter__head' }, [el('b', { text: label }), el('span', { class: 'line__meta', text: `${text} (${level.percent}%)` })]),
+      el('div', { class: `meter__bar meter__bar--${level.tone}`, role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': String(level.percent), 'aria-label': label }, [el('span', { style: `width:${Math.max(2, level.percent)}%` })]),
+    ]);
+  };
+  return el('section', { class: 'stack' }, [
+    el('h2', { class: 'section-title', text: 'Usage on the free plan' }),
+    meter('Database', u.database_bytes, FREE_PLAN.databaseBytes, `${sizeText(u.database_bytes)} of 500 MB`),
+    meter('Photos', u.storage_bytes, FREE_PLAN.storageBytes, `${sizeText(u.storage_bytes)} of 1 GB, ${u.photos} photo${u.photos === 1 ? '' : 's'}`),
+    meter('Active people (30 days)', u.active_30_days, FREE_PLAN.activeUsers, `${u.active_30_days} of 50 000 (${u.accounts} accounts)`),
+    el('p', { class: 'line__meta', text: `${u.shops} real shop${u.shops === 1 ? '' : 's'} live · ${u.products} real product${u.products === 1 ? '' : 's'} · ${u.paid_orders} paid order${u.paid_orders === 1 ? '' : 's'}` }),
+    el('p', { class: 'field__hint' }, [
+      'Data sent out (egress, 5 GB a month) is only shown in Supabase. It counts every project on the account together: ',
+      el('a', { href: 'https://supabase.com/dashboard/org/_/usage', class: 'text-link', target: '_blank', rel: 'noopener', text: 'open Supabase usage' }),
+      '.',
+    ]),
+  ]);
+}
+
+// ---------------------------------------------------------------- People: invites and information requests
+
+export async function renderAdminPeople({ session }) {
+  const { profile, admin } = await loadViewer(session);
+  const bar = topBar({ profile, session });
+  if (!admin) return locked(bar);
+  const head = el('div');
+  const invites = el('section', { class: 'stack' });
+
+  async function drawInvites(fresh = null) {
+    head.replaceChildren(tabs('admin-people'));
+    let list = [];
+    const message = messageBox();
+    try { list = await listInvites(); } catch (error) { message.show(friendlyAuthError(error)); }
+    const name = el('input', { id: 'invite-name', class: 'input', maxlength: '80', autocomplete: 'off', placeholder: 'Like "Thandi, Kasi Kicks"' });
+    const make = el('button', { type: 'submit', class: 'button button--primary button--small', text: 'Make invite link' });
+    const form = el('form', { class: 'todo__add', novalidate: '' }, [el('label', { class: 'visually-hidden', for: name.id, text: 'Who is the invite for?' }), name, make]);
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      whileBusy(make, '…', async () => {
+        try { const token = await createInvite(name.value); await drawInvites({ token, name: name.value.trim() }); } catch (error) { message.show(friendlyAuthError(error)); }
+      });
+    });
+    const shareBox = (token, who) => {
+      const url = inviteUrl(token);
+      const copy = el('button', { type: 'button', class: 'button button--quiet button--small', text: 'Copy link' });
+      copy.addEventListener('click', async () => {
+        try { await navigator.clipboard.writeText(url); copy.textContent = 'Copied'; } catch { copy.textContent = 'Select and copy the link'; }
+      });
+      return el('div', { class: 'message message--success' }, [
+        el('b', { text: `Invite for ${who}` }),
+        el('p', { class: 'invite-link', text: url }),
+        el('div', { class: 'line__actions' }, [
+          copy,
+          el('a', { class: 'button button--quiet button--small', href: `https://wa.me/?text=${encodeURIComponent(inviteMessage(who, url))}`, target: '_blank', rel: 'noopener', text: 'Send on WhatsApp' }),
+        ]),
+      ]);
+    };
+    const rows = list.map((i) => {
+      const cancel = el('button', { type: 'button', class: 'text-button', text: 'Cancel' });
+      cancel.addEventListener('click', () => whileBusy(cancel, '…', async () => {
+        try { await cancelInvite(i.token); await drawInvites(); } catch (error) { message.show(friendlyAuthError(error)); }
+      }));
+      const open = !i.used_at && Date.parse(i.expires_at) >= Date.now();
+      const show = el('button', { type: 'button', class: 'text-button', text: 'Show link' });
+      const holder = el('div');
+      show.addEventListener('click', () => { holder.replaceChildren(shareBox(i.token, i.name)); show.remove(); });
+      return el('div', { class: 'admin-shop' }, [
+        el('b', { class: 'admin-shop__name', text: i.name }),
+        el('span', { class: 'line__meta', text: `${inviteState(i)} · made ${String(i.created_at).slice(0, 10)}` }),
+        ...(open ? [el('div', { class: 'line__actions' }, [show, cancel]), holder] : []),
+      ]);
+    });
+    invites.replaceChildren(
+      el('h2', { class: 'section-title', text: `Seller invites (${list.length})` }),
+      el('p', { class: 'field__hint', text: 'Make a personal link for a seller you trust. They sign up or log in with it, and their shop is marked "Invited by you" and shown first under Shops. Pluger still checks their ID and calls them. Each link works once, for 30 days.' }),
+      ...(fresh ? [shareBox(fresh.token, fresh.name)] : []),
+      form,
+      message.node,
+      ...rows,
+    );
+  }
+
+  const email = el('input', { id: 'info-email', class: 'input', type: 'email', autocomplete: 'off', placeholder: 'Their account email' });
+  const get = el('button', { type: 'submit', class: 'button button--primary button--small', text: 'Download their information' });
+  const infoMessage = messageBox();
+  const infoForm = el('form', { class: 'todo__add', novalidate: '' }, [el('label', { class: 'visually-hidden', for: email.id, text: 'Account email' }), email, get]);
+  infoForm.addEventListener('submit', (event) => {
+    event.preventDefault();
+    infoMessage.clear();
+    whileBusy(get, 'Preparing…', async () => {
+      try {
+        const data = await userInformation(email.value.trim());
+        downloadJson(data, `pluger-information-${email.value.trim().replace(/[^\w.-]+/g, '_')}-${new Date().toISOString().slice(0, 10)}.json`);
+        infoMessage.show('Downloaded. Email the file to the person from the support address within 30 days of their request. This download is logged.', 'success');
+      } catch (error) { infoMessage.show(friendlyAuthError(error)); }
+    });
+  });
+
+  await drawInvites();
+  return [
+    bar,
+    el('h1', { class: 'title', text: 'Admin' }),
+    head,
+    invites,
+    el('section', { class: 'stack' }, [
+      el('h2', { class: 'section-title', text: 'Information requests' }),
+      el('p', { class: 'field__hint', text: 'When someone emails asking for a copy of their information (their right under POPIA), check the email comes from their account address, then download it here and send it to them.' }),
+      infoForm,
+      infoMessage.node,
+    ]),
+    tabBar('profile'),
+  ];
 }

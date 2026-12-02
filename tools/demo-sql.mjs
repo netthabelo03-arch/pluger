@@ -22,7 +22,7 @@ SAMPLE_SHOPS.forEach((shop, i) => {
     `values ('${owner}', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'demo-seller-${i + 1}@pluger.invalid', '', '{"full_name":"Demo seller","role":"seller","demo":true}', now(), now(), 'infinity')`,
     `on conflict (id) do nothing;`,
     `update public.profiles set role = 'seller', full_name = 'Demo seller' where id = '${owner}';`,
-    `insert into public.shops (id, owner_id, name, about, city, phone, status) values ('${uuid(i + 1, 'b000')}', '${owner}', ${q(`${shop.name} (demo)`)}, ${q(`Demo shop for trying Pluger, not a real seller. ${shop.about}`)}, ${q(shop.city)}, '+2760000000${i + 1}', 'approved')`,
+    `insert into public.shops (id, owner_id, name, about, city, phone, status, demo) values ('${uuid(i + 1, 'b000')}', '${owner}', ${q(`${shop.name} (demo)`)}, ${q(`Demo shop for trying Pluger, not a real seller. ${shop.about}`)}, ${q(shop.city)}, '+2760000000${i + 1}', 'approved', true)`,
     `on conflict (id) do update set status = 'approved';`,
   );
 });

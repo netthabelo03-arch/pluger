@@ -183,7 +183,7 @@ test('demo shops don’t count as pilot shops and must be taken off before launc
   assert.equal(checks.shops.ok, false);
   assert.match(checks.shops.todo, /1 real shops approved so far \(plus 4 demo\)/);
   assert.equal(checks.demo.ok, false);
-  assert.match(checks.demo.todo, /remove-demo-sellers\.sql/);
+  assert.match(checks.demo.todo, /Go live above hides them/);
 });
 
 test('demo company details are flagged, and demo sellers are clearly marked', () => {
