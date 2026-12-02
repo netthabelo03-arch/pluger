@@ -4,7 +4,24 @@ Shop South African brands and makers, vote on new designs in Studio, and run saf
 
 Phone-first web app: plain HTML, CSS and JavaScript (no build step), Supabase for accounts and data (free plan to start), GitHub Pages for hosting. Built sprint by sprint, like Street Property.
 
-## Sprint 5 (this version): ready for the pilot
+## Sprint 6 (this version): Run safe upgrades
+
+- **Emergency contacts:** up to 3 people (name and SA cell number), private to you (Run safe, "Emergency contacts for SOS").
+- **SOS texts:** pressing SOS while sharing a run texts your contacts your live location link. Until SMS is switched on, a "Text Mom" button opens the phone's own Messages app with the text ready (works on iPhone and Android, costs the runner a normal SMS). Once BulkSMS is set up, Pluger sends the texts itself: at most 2 per share and 6 a day per person.
+- **Near me:** sorts crews and routes nearest first, with distances. Your location is used on your phone only and never sent.
+- **Places:** crews have a meeting point (required) and can pin it on the map; routes can pin their start. Directions open Google Maps. Pins must be in South Africa, and the forms warn never to pin your home.
+- **Add to calendar:** a crew's runs go into your phone's calendar, repeating on its run days with a reminder 1 hour before.
+- **Emails:** the crew's starter gets an email when someone joins (never who), and a shop gets one when a buyer reports a problem (once Resend is set up).
+- Database: `supabase/007_run_safe.sql`. New Edge Function: `supabase/functions/sos-sms`. Test cases: `docs/sprint-6-test-cases.md`. Automated checks: `npm test` (103 tests).
+
+### Switching on SOS texts (BulkSMS)
+
+1. Open an account at bulksms.com and buy a small bundle of credits. In Settings, API Tokens, create a token.
+2. Deploy the functions (`supabase functions deploy sos-sms` and `notify`), then add the secrets `BULKSMS_TOKEN_ID` and `BULKSMS_TOKEN_SECRET` (Edge Functions, Secrets).
+3. In the SQL Editor: `update public.app_settings set sms_on = true;`
+4. Test with your own number as an emergency contact (test case S6-09).
+
+## Sprint 5: ready for the pilot
 
 - **Legal pages:** Terms, Seller terms, Returns and refunds, and Privacy, written for South African law (Consumer Protection Act, ECTA's 7-day cooling-off, POPIA). Fill in the company details in `src/legal/content.js` and have a lawyer check them; the pages say "Draft" until `reviewed: true`. Signing up, applying to sell and paying all point to them, and every agreement is saved with its version.
 - **Report a problem:** buyers report a problem on each shop's part of an order: not arrived (after 5 days), damaged, wrong, missing, not as shown (up to 14 days after delivery) or changed my mind (7 days). The seller's money for that order is held, the seller answers in Orders to send, and an admin refunds or closes it (Admin, Money, "Problems to decide"). Orders with an open problem are not confirmed by themselves.
@@ -81,7 +98,7 @@ Phone-first web app: plain HTML, CSS and JavaScript (no build step), Supabase fo
 1. **Put the code on GitHub.** Create an empty public repository called `pluger`, upload these files, then in Settings, Pages choose "Deploy from a branch", `main`, `/ (root)`. The app goes live at `https://<your-user>.github.io/pluger/`.
 2. **Connect Supabase (free plan).**
    - Create a project at supabase.com (region: closest to South Africa).
-   - SQL Editor: paste `supabase/001_profiles.sql`, Run. Then the same for `supabase/002_shops_products.sql`, `supabase/003_trust.sql`, `supabase/004_community.sql`, `supabase/005_payments.sql` and `supabase/006_launch.sql`, in that order (they also make the photo storage buckets).
+   - SQL Editor: paste `supabase/001_profiles.sql`, Run. Then the same for `supabase/002_shops_products.sql`, `supabase/003_trust.sql`, `supabase/004_community.sql`, `supabase/005_payments.sql`, `supabase/006_launch.sql` and `supabase/007_run_safe.sql`, in that order (they also make the photo storage buckets).
    - Authentication, URL Configuration: set the Site URL to the live address from step 1 and add it under Redirect URLs.
    - Project Settings, API Keys: copy the Project URL and the **publishable** key into `src/config.js`. Never the secret key.
    - Run `npm run stamp`, then upload the changed files.
@@ -93,4 +110,4 @@ Before every upload: `npm test`, then `npm run stamp` if any file in `src/` chan
 ## Coming next
 
 - **Pilot:** fill in the company details, lawyer check, PayFast or Paystack keys and Resend email, invite 3 to 5 trusted sellers, then follow Admin, Launch until everything is ticked.
-- **Later:** SOS by SMS to saved emergency contacts; digital gear passport and effort credits.
+- **Later:** a phone app so location keeps updating with the screen off; route paths drawn on a map; digital gear passport and effort credits.

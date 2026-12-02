@@ -44,3 +44,22 @@ export async function notifyPayout(db: SupabaseClient, payoutId: string): Promis
   const owner = await ownerEmail(db, payout.shop_id);
   await sendEmail(owner.email, `Pluger paid you R${rands(payout.amount)}`, `Your payout of R${rands(payout.amount)} is on its way to your bank account. It usually shows within 1 working day.`);
 }
+
+/** Someone joined a crew: tell the person who started it (never who joined, only the count). */
+export async function notifyCrewJoin(db: SupabaseClient, crewId: string): Promise<void> {
+  const { data: crew } = await db.from('crews').select('id, name, owner_id').eq('id', crewId).single();
+  if (!crew) return;
+  const { count } = await db.from('crew_members').select('user_id', { count: 'exact', head: true }).eq('crew_id', crewId);
+  const { data } = await db.auth.admin.getUserById(crew.owner_id);
+  await sendEmail(data.user?.email ?? '', `A new runner joined ${crew.name}`,
+    `Someone new joined ${crew.name} on Pluger. Your crew now has ${count ?? 'more'} runners.\n\nMake sure your meeting point and times are up to date: ${APP_URL}#/run`);
+}
+
+/** A buyer reported a problem: tell the shop so it can answer. */
+export async function notifyProblem(db: SupabaseClient, shopOrderId: string): Promise<void> {
+  const { data: part } = await db.from('shop_orders').select('order_id, shop_id').eq('id', shopOrderId).single();
+  if (!part) return;
+  const owner = await ownerEmail(db, part.shop_id);
+  await sendEmail(owner.email, `A buyer reported a problem with order ${number(part.order_id)}`,
+    `The buyer reported a problem with their order from ${owner.name}. Your money for this order is on hold until Pluger decides.\n\nPlease answer within 2 business days: ${APP_URL}#/sell/orders`);
+}

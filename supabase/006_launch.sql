@@ -304,6 +304,9 @@ begin
   delete from public.routes where added_by = uid;
   delete from public.live_shares where user_id = uid;
   delete from public.reports where user_id = uid;
+  if to_regclass('public.emergency_contacts') is not null then
+    execute 'delete from public.emergency_contacts where user_id = $1' using uid;
+  end if;
 
   -- Shop: closed and emptied of personal details; its order records stay.
   if my_shop is not null then

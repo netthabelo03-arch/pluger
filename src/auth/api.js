@@ -91,7 +91,8 @@ const supabaseBackend = {
     const client = await getClient();
     const { data, error } = await client.rpc('my_information');
     if (error) throw error;
-    return data;
+    const contacts = await client.rpc('my_emergency_contacts');
+    return contacts.error ? data : { ...data, emergency_contacts: contacts.data };
   },
   async deleteMyAccount() {
     const client = await getClient();

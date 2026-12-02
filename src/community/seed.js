@@ -17,9 +17,9 @@ export const SAMPLE_DESIGNS = [
 ];
 
 export const SAMPLE_CREWS = [
-  { id: 'c-sunrise', owner_id: 'sample-1', name: 'Soweto Sunrise Runners', area: 'Soweto', days: ['Tue', 'Thu'], time: '05:30', pace: 'All paces, nobody runs alone', reports: 0, hidden: false, base_members: 84, created_at: '2026-10-01T09:00:00Z' },
-  { id: 'c-zoo', owner_id: 'sample-2', name: 'Zoo Lake Pacers', area: 'Johannesburg', days: ['Sat'], time: '06:30', pace: 'Easy, 6 to 7 min/km', reports: 0, hidden: false, base_members: 41, created_at: '2026-10-05T09:00:00Z' },
-  { id: 'c-umhlanga', owner_id: 'sample-3', name: 'Umhlanga Promenade Crew', area: 'Durban', days: ['Mon', 'Wed', 'Fri'], time: '17:30', pace: 'Mixed', reports: 0, hidden: false, base_members: 57, created_at: '2026-10-09T09:00:00Z' },
+  { id: 'c-sunrise', owner_id: 'sample-1', name: 'Soweto Sunrise Runners', area: 'Soweto', days: ['Tue', 'Thu'], time: '05:30', pace: 'All paces, nobody runs alone', meet_point: 'Hector Pieterson Memorial', meet_lat: -26.23843, meet_lng: 27.90834, reports: 0, hidden: false, base_members: 84, created_at: '2026-10-01T09:00:00Z' },
+  { id: 'c-zoo', owner_id: 'sample-2', name: 'Zoo Lake Pacers', area: 'Johannesburg', days: ['Sat'], time: '06:30', pace: 'Easy, 6 to 7 min/km', meet_point: 'Zoo Lake main gate, Prince of Wales Dr', meet_lat: -26.15795, meet_lng: 28.03111, reports: 0, hidden: false, base_members: 41, created_at: '2026-10-05T09:00:00Z' },
+  { id: 'c-umhlanga', owner_id: 'sample-3', name: 'Umhlanga Promenade Crew', area: 'Durban', days: ['Mon', 'Wed', 'Fri'], time: '17:30', pace: 'Mixed', meet_point: 'Umhlanga lighthouse', meet_lat: -29.72738, meet_lng: 31.08924, reports: 0, hidden: false, base_members: 57, created_at: '2026-10-09T09:00:00Z' },
 ];
 
 const ratings = (yes, no) => [
@@ -28,7 +28,7 @@ const ratings = (yes, no) => [
 ];
 
 export const SAMPLE_ROUTES = [
-  { id: 'r-vilakazi', added_by: 'sample-1', name: 'Vilakazi St to Orlando Stadium', area: 'Soweto', distance_km: 4.2, tip: 'best before 18:00', ratings: ratings(15, 5), reports: 0, hidden: false, created_at: '2026-10-02T09:00:00Z' },
-  { id: 'r-zoolake', added_by: 'sample-2', name: 'Zoo Lake loop', area: 'Johannesburg', distance_km: 2.5, tip: 'lit until 19:00', ratings: ratings(18, 2), reports: 0, hidden: false, created_at: '2026-10-06T09:00:00Z' },
-  { id: 'r-rietvlei', added_by: 'sample-3', name: 'Rietvlei dam road', area: 'Pretoria', distance_km: 8, tip: 'run in a group', ratings: ratings(3, 4), reports: 0, hidden: false, created_at: '2026-10-08T09:00:00Z' },
+  { id: 'r-vilakazi', added_by: 'sample-1', name: 'Vilakazi St to Orlando Stadium', area: 'Soweto', distance_km: 4.2, tip: 'best before 18:00', start_lat: -26.23825, start_lng: 27.90822, ratings: ratings(15, 5), reports: 0, hidden: false, created_at: '2026-10-02T09:00:00Z' },
+  { id: 'r-zoolake', added_by: 'sample-2', name: 'Zoo Lake loop', area: 'Johannesburg', distance_km: 2.5, tip: 'lit until 19:00', start_lat: -26.15795, start_lng: 28.03111, ratings: ratings(18, 2), reports: 0, hidden: false, created_at: '2026-10-06T09:00:00Z' },
+  { id: 'r-rietvlei', added_by: 'sample-3', name: 'Rietvlei dam road', area: 'Pretoria', distance_km: 8, tip: 'run in a group', start_lat: -25.87891, start_lng: 28.29372, ratings: ratings(3, 4), reports: 0, hidden: false, created_at: '2026-10-08T09:00:00Z' },
 ];

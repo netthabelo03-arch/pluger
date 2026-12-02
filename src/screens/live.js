@@ -1,7 +1,8 @@
 // Sharing my run: a private link for a buddy, my live location while this
 // screen is open, SOS, and ending (which deletes my location).
 
-import { startShare, myShare, sendLocation, setSos, endShare } from '../community/api.js';
+import { startShare, myShare, sendLocation, setSos, endShare, myContacts, smsOn, sendSosTexts } from '../community/api.js';
+import { sosText, smsLink } from '../community/safety.js';
 import { EMERGENCY, SEND_EVERY_MS, whatsappLink, shouldSend, ago, shareEnded } from '../community/rules.js';
 import { screenHead } from '../community/ui.js';
 import { friendlyAuthError } from '../auth/errors.js';
@@ -35,13 +36,15 @@ export async function renderLive({ session, navigate }) {
       el('ul', { class: 'plain-list' }, [
         el('li', { text: 'You get a private link to send to a buddy on WhatsApp.' }),
         el('li', { text: 'Your buddy sees where you are, updated every 15 seconds while this screen is open.' }),
-        el('li', { text: 'SOS shows your buddy an alert with the emergency numbers.' }),
+        el('li', { text: 'SOS shows your buddy an alert with the emergency numbers, and texts your emergency contacts.' }),
         el('li', { text: 'When you end sharing, your location is deleted. Shares end by themselves after 4 hours.' }),
       ]),
       message.node,
       start,
+      el('a', { href: '#/run/contacts', class: 'text-link', text: 'Set up emergency contacts for SOS' }),
     ];
   }
+  const [contacts, serverTexts] = await Promise.all([myContacts(session.user.id).catch(() => []), smsOn().catch(() => false)]);
 
   const url = buddyUrl(share.token);
   const link = el('input', { class: 'input', value: url, readonly: '', 'aria-label': 'Share link' });
@@ -56,26 +59,47 @@ export async function renderLive({ session, navigate }) {
   const status = el('div', { class: 'live-status' }, [dot, el('div', { class: 'line__body' }, [statusTitle, statusText])]);
 
   let sos = share.sos === true;
+  let textNote = '';
   const sosBox = el('div');
+  const textLink = () => el('a', { href: smsLink(contacts.map((c) => c.phone), sosText(name, url)), class: 'button button--primary', text: contacts.length === 1 ? `Text ${contacts[0].name}` : 'Text my emergency contacts' });
   function drawSos() {
     if (sos) {
       const off = el('button', { type: 'button', class: 'button button--quiet', text: 'I’m safe, turn SOS off' });
       off.addEventListener('click', () => toggleSos(false, off));
+      const contactPart = contacts.length
+        ? [...(textNote ? [el('span', { text: textNote })] : []), ...(textNote.startsWith('Texted') ? [] : [textLink()])]
+        : [el('a', { href: '#/run/contacts', class: 'text-link', text: 'Add emergency contacts so SOS can text them' })];
       sosBox.replaceChildren(el('div', { class: 'sos-on', role: 'alert' }, [
         el('b', { text: 'SOS is on' }),
         el('span', { text: 'Your buddy sees an alert and your last location.' }),
+        ...contactPart,
         el('span', {}, ['Call: ', ...EMERGENCY.flatMap((e, i) => [i ? ' · ' : '', `${e.name} `, el('a', { href: `tel:${e.number}`, text: e.number })])]),
         off,
       ]));
     } else {
       const on = el('button', { type: 'button', class: 'sos', text: 'SOS' });
       on.addEventListener('click', () => toggleSos(true, on));
-      sosBox.replaceChildren(on, el('p', { class: 'field__hint sos-note', text: 'Alerts your buddy. It doesn’t call emergency services.' }));
+      const who = contacts.length ? `your buddy and texts ${contacts.map((c) => c.name).join(', ')}` : 'your buddy';
+      sosBox.replaceChildren(on, el('p', { class: 'field__hint sos-note', text: `Alerts ${who}. It doesn’t call emergency services.` }));
     }
   }
   async function toggleSos(next, button) {
     await whileBusy(button, '…', async () => {
-      try { await setSos(share.token, next); sos = next; last = last ? { ...last, sos: next } : last; drawSos(); } catch (e) { message.show(friendlyAuthError(e)); }
+      try {
+        await setSos(share.token, next);
+        sos = next;
+        last = last ? { ...last, sos: next } : last;
+        textNote = '';
+        if (next && contacts.length && serverTexts) {
+          try {
+            const result = await sendSosTexts(share.token);
+            textNote = result?.sent ? `Texted ${contacts.map((c) => c.name).join(', ')}.` : 'Couldn’t text them from Pluger. Send it from your phone:';
+          } catch { textNote = 'Couldn’t text them from Pluger. Send it from your phone:'; }
+        } else if (next && contacts.length) {
+          textNote = 'Tap to send them your live location from your phone:';
+        }
+        drawSos();
+      } catch (e) { message.show(friendlyAuthError(e)); }
     });
   }
   drawSos();

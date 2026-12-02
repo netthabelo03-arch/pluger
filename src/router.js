@@ -43,7 +43,7 @@ const SINGLE_SCREENS = ['signup', 'signin', 'forgot', 'new-password', 'profile',
 const ID = /^[\w-]{1,64}$/;
 
 /** Screens that only a signed-in person may open. */
-export const PROTECTED_SCREENS = ['profile', 'new-password', 'checkout', 'sell', 'sell-shop', 'sell-new', 'sell-edit', 'admin', 'admin-products', 'admin-designs', 'admin-reports', 'admin-money', 'admin-launch', 'orders', 'order', 'sell-orders', 'sell-wallet', 'studio-new', 'run-live', 'run-crew', 'run-route'];
+export const PROTECTED_SCREENS = ['profile', 'new-password', 'checkout', 'sell', 'sell-shop', 'sell-new', 'sell-edit', 'admin', 'admin-products', 'admin-designs', 'admin-reports', 'admin-money', 'admin-launch', 'orders', 'order', 'sell-orders', 'sell-wallet', 'studio-new', 'run-live', 'run-crew', 'run-route', 'run-contacts'];
 
 /** Screens that make no sense once signed in. */
 export const GUEST_SCREENS = ['signup', 'signin', 'forgot'];
@@ -61,7 +61,7 @@ export function parseRoute(hash) {
   if (parts.length === 2 && first === 'orders' && ID.test(second)) return { screen: 'order', id: second };
   if (parts.length === 2 && first === 'admin' && ['products', 'designs', 'reports', 'money', 'launch'].includes(second)) return { screen: `admin-${second}` };
   if (parts.length === 2 && first === 'studio' && second === 'new') return { screen: 'studio-new' };
-  if (parts.length === 2 && first === 'run' && ['live', 'crew', 'route'].includes(second)) return { screen: `run-${second}` };
+  if (parts.length === 2 && first === 'run' && ['live', 'crew', 'route', 'contacts'].includes(second)) return { screen: `run-${second}` };
   if (parts.length === 2 && first === 'live' && ID.test(second)) return { screen: 'live', id: second };
   if (parts.length === 2 && first === 'sell' && second === 'new') return { screen: 'sell-new' };
   if (parts.length === 3 && first === 'sell' && second === 'edit' && ID.test(third)) return { screen: 'sell-edit', id: third };
@@ -98,6 +98,7 @@ export function hashFor(route) {
     case 'run-live': return '#/run/live';
     case 'run-crew': return '#/run/crew';
     case 'run-route': return '#/run/route';
+    case 'run-contacts': return '#/run/contacts';
     case 'live': return `#/live/${route.id}`;
     case 'sell-new': return '#/sell/new';
     case 'sell-edit': return `#/sell/edit/${route.id}`;

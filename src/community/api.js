@@ -6,12 +6,13 @@ import { getClient } from '../auth/client.js';
 import { isConfigured } from '../config.js';
 import { shrinkPhoto, blobToDataUrl } from '../market/photos.js';
 import { upsertRating, HIDE_AFTER_REPORTS, newShareToken } from './rules.js';
+import { checkContact } from './safety.js';
 import { SAMPLE_DESIGNS, SAMPLE_CREWS, SAMPLE_ROUTES } from './seed.js';
 
 const DESIGN_BUCKET = 'design-images';
 const DESIGN_COLUMNS = 'id, designer_id, designer_name, title, about, kind, image, status, review_note, reports, hidden, created_at';
-const CREW_COLUMNS = 'id, owner_id, name, area, days, time, pace, reports, hidden, created_at';
-const ROUTE_COLUMNS = 'id, added_by, name, area, distance_km, tip, reports, hidden, created_at';
+const CREW_COLUMNS = 'id, owner_id, name, area, days, time, pace, meet_point, meet_lat, meet_lng, reports, hidden, created_at';
+const ROUTE_COLUMNS = 'id, added_by, name, area, distance_km, tip, start_lat, start_lng, reports, hidden, created_at';
 
 /** Counts come from functions, so who voted or joined stays private. */
 async function counts(client, fn, key) {
@@ -95,6 +96,8 @@ const supabaseCommunity = {
       ? await client.from('crew_members').insert({ crew_id: crewId, user_id: userId })
       : await client.from('crew_members').delete().eq('crew_id', crewId).eq('user_id', userId);
     if (error && error.code !== '23505') throw error;
+    // Tell the crew's starter by email (once Resend is set up). Never blocks joining.
+    if (on && !error) client.functions.invoke('notify', { body: { event: 'crew_join', crew_id: crewId } }).catch(() => {});
   },
 
   async listRoutes(viewerId) {
@@ -171,6 +174,35 @@ const supabaseCommunity = {
     return Array.isArray(data) ? data[0] ?? null : data;
   },
 
+  async myContacts(userId) {
+    const client = await getClient();
+    const { data, error } = await client.from('emergency_contacts').select('id, name, phone').eq('user_id', userId).order('created_at');
+    if (error) throw error;
+    return data;
+  },
+  async addContact(userId, contact) {
+    const client = await getClient();
+    const { error } = await client.from('emergency_contacts').insert({ user_id: userId, ...contact });
+    if (error) throw error;
+  },
+  async removeContact(id) {
+    const client = await getClient();
+    const { error } = await client.from('emergency_contacts').delete().eq('id', id);
+    if (error) throw error;
+  },
+  async smsOn() {
+    const client = await getClient();
+    const { data } = await client.from('app_settings').select('sms_on').maybeSingle();
+    return data?.sms_on === true;
+  },
+  /** Pluger texts the emergency contacts from the server (BulkSMS). */
+  async sendSosTexts(token) {
+    const client = await getClient();
+    const { data, error } = await client.functions.invoke('sos-sms', { body: { token } });
+    if (error) throw error;
+    return data;
+  },
+
   async report(kind, itemId, userId, reason) {
     const client = await getClient();
     const { error } = await client.from('reports').insert({ kind, item_id: itemId, user_id: userId, reason });
@@ -221,6 +253,7 @@ export function createDemoCommunity(store = pickStore()) {
       routes: structuredClone(SAMPLE_ROUTES),
       shares: {},
       reports: [],
+      contacts: [],
     };
   }
   function save(data) {
@@ -347,6 +380,29 @@ export function createDemoCommunity(store = pickStore()) {
       return share ? { runner_name: share.runner_name, lat: share.lat, lng: share.lng, accuracy: share.accuracy, sos: share.sos, started_at: share.started_at, updated_at: share.updated_at } : null;
     },
 
+    async myContacts(userId) {
+      return (load().contacts ?? []).filter((c) => c.user_id === userId).map(({ id, name, phone }) => ({ id, name, phone }));
+    },
+    async addContact(userId, contact) {
+      const data = load();
+      data.contacts = data.contacts ?? [];
+      const mine = data.contacts.filter((c) => c.user_id === userId);
+      const check = checkContact(contact, mine);
+      if (!check.ok) throw { code: '22023', message: Object.values(check.errors)[0] };
+      data.contacts.push({ id: crypto.randomUUID(), user_id: userId, ...check.value });
+      save(data);
+    },
+    async removeContact(id) {
+      const data = load();
+      data.contacts = (data.contacts ?? []).filter((c) => c.id !== id);
+      save(data);
+    },
+    async smsOn() {
+      return false;
+    },
+    async sendSosTexts() {
+      return { sent: 0, reason: 'demo' };
+    },
     async report(kind, itemId, userId, reason) {
       const data = load();
       if (data.reports.some((r) => r.kind === kind && r.item_id === itemId && r.user_id === userId && !r.resolved)) return;
@@ -408,3 +464,8 @@ export const getShare = (token) => use().getShare(token);
 export const report = (kind, itemId, userId, reason) => use().report(kind, itemId, userId, reason);
 export const openReports = () => use().openReports();
 export const resolveReport = (kind, itemId, hide) => use().resolveReport(kind, itemId, hide);
+export const myContacts = (userId) => use().myContacts(userId);
+export const addContact = (userId, contact) => use().addContact(userId, contact);
+export const removeContact = (id) => use().removeContact(id);
+export const smsOn = () => use().smsOn();
+export const sendSosTexts = (token) => use().sendSosTexts(token);
