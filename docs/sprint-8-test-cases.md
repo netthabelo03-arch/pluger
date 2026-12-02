@@ -19,3 +19,4 @@ Run on the live app with two accounts: a buyer, and a seller with an approved sh
 | S8-13 | Privacy | Stranger | A third account opens the order link | Not shown; no messages visible. | |
 | S8-14 | Privacy | Delete account | Buyer deletes their account | Their messages are blanked; the seller's side of the chat stays. | |
 | S8-15 | Run safe | Route distance (D-003) | Run safe, Add a route, distance "0.7(km)", "0,7", "700 m" | Each is accepted as 0.7 km; the box shows "km". | |
+| S8-16 | Updates | Open tab gets the new version | Leave Pluger open; after the next update is pushed, come back to the tab or tap another screen | "A newer version of Pluger is ready. Update now"; the next screen change loads the new version. Not during a live run share. | |

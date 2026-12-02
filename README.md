@@ -8,6 +8,7 @@ Phone-first web app: plain HTML, CSS and JavaScript (no build step), Supabase fo
 
 - **Messages on each order:** once paid, the buyer and the shop can message each other under the order to agree courier, collection or delivery and any cost. The other side gets an app notification. Admins see the chat on reported problems. A warning shows if someone mentions EFT or bank details. Up to 60 messages a day per person, for 60 days after the order.
 - **How it went out:** when marking an order as sent, the seller picks courier (with tracking), buyer collected, or delivered by the seller. New sellers use a tracked courier until their first 2 completed orders. Database: `supabase/012_delivery_messages.sql`.
+- **Open tabs update themselves:** when Pluger has a new version, a tab that was already open shows "A newer version of Pluger is ready. Update now" and reloads on the next screen change (never during a live run share).
 - **Fixed D-003:** Run safe route distance now accepts 0.7, 0,7, 0.7 km, 0.7(km) and 700 m.
 
 ## Look, admin notes and delivery (2 Dec)

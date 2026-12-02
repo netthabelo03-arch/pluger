@@ -156,6 +156,8 @@ a.button--quiet:hover { color: var(--color-text); }
 
 .offline-bar { position: sticky; top: 0; z-index: 100; margin: 0; padding: 10px 16px; font-size: 14px; font-weight: 700; text-align: center; color: #000; background: var(--color-warning); }
 .offline-bar[hidden] { display: none; }
+.update-bar { position: sticky; top: 0; z-index: 100; margin: 0; padding: 8px 16px; font-size: 14px; font-weight: 700; text-align: center; color: #fff; background: #111; }
+.update-bar button { margin-left: 8px; padding: 6px 12px; border: 0; border-radius: 999px; font: inherit; color: #000; background: var(--color-accent, #FF2D8A); cursor: pointer; }
 
 /* ---------- Sprint 1: marketplace ---------- */
 [hidden] { display: none !important; }

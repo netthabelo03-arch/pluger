@@ -28,6 +28,7 @@ import { renderStudio, renderStudioNew } from './screens/studio.js';
 import { renderRun, renderRunCrew, renderRunRoute } from './screens/run.js';
 import { renderRunContacts, renderCircleInvite } from './screens/contacts.js';
 import { renderLive } from './screens/live.js';
+import { watchForUpdates } from './update.js';
 import { renderBuddy } from './screens/buddy.js';
 
 const SCREENS = {
@@ -184,4 +185,6 @@ if ('serviceWorker' in navigator && window.isSecureContext && window.top === win
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('sw.js').catch(() => {});
   });
+  // An open tab picks up a new version of Pluger (on the next screen change).
+  watchForUpdates();
 }
