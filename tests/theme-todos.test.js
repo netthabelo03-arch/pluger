@@ -1,0 +1,91 @@
+// Light/dark theme, the full-width bottom bar, and the admin to-do list.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { savedTheme, applyTheme, toggleTheme, THEME_KEY } from '../src/theme.js';
+import { createDemoTodos, checkTodo, sortTodos } from '../src/admin-todos.js';
+
+function memory() {
+  const data = new Map();
+  return { getItem: (k) => data.get(k) ?? null, setItem: (k, v) => data.set(k, String(v)), removeItem: (k) => data.delete(k) };
+}
+function fakeDoc() {
+  const meta = { content: '', setAttribute(name, v) { this[name] = v; } };
+  return { documentElement: { dataset: {} }, querySelector: () => meta, meta };
+}
+
+test('white is the default; dark is remembered on this phone', () => {
+  const storage = memory();
+  assert.equal(savedTheme(storage), 'light');
+  const doc = fakeDoc();
+  applyTheme(savedTheme(storage), doc);
+  assert.equal(doc.documentElement.dataset.theme, 'light');
+  assert.equal(doc.meta.content, '#FFFFFF');
+  assert.equal(toggleTheme(storage, doc), 'dark');
+  assert.equal(storage.getItem(THEME_KEY), 'dark');
+  assert.equal(doc.meta.content, '#000000');
+  assert.equal(savedTheme(storage), 'dark');
+  assert.equal(toggleTheme(storage, doc), 'light');
+  assert.equal(savedTheme({ getItem() { throw new Error('private mode'); } }), 'light');
+});
+
+test('both themes define every colour, and pink links are readable on white', () => {
+  const css = readFileSync(new URL('../src/theme/tokens.css', import.meta.url), 'utf8');
+  const light = css.slice(css.indexOf(':root {'), css.indexOf(':root[data-theme="dark"]'));
+  const dark = css.slice(css.indexOf(':root[data-theme="dark"]'));
+  const names = (block) => [...block.matchAll(/(--color-[\w-]+):/g)].map((m) => m[1]).sort();
+  assert.deepEqual(names(dark), names(light));
+  assert.match(light, /--color-ground: #FFFFFF/);
+  // WCAG contrast of the light-theme link colour on white must be at least 4.5:1.
+  const hex = /--color-link: #([0-9A-F]{6})/.exec(light)[1];
+  const lum = (h) => [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)).reduce((s, c, i) => s + c * [0.2126, 0.7152, 0.0722][i], 0);
+  assert.ok(1.05 / (lum(hex) + 0.05) >= 4.5, `contrast ${(1.05 / (lum(hex) + 0.05)).toFixed(2)}`);
+});
+
+test('the saved theme is applied before the page paints', () => {
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const theme = html.indexOf("localStorage.getItem('pluger.theme')");
+  assert.ok(theme > 0 && theme < html.indexOf('<link rel="stylesheet"'), 'theme script comes before the styles');
+});
+
+test('the bottom bar fills the width on phones and computers', () => {
+  const css = readFileSync(new URL('../src/app.css', import.meta.url), 'utf8');
+  assert.doesNotMatch(css, /\.tabbar \{ left: 50%/, 'no floating bar on big screens');
+  assert.match(css, /\.tabbar__tab \{\n\s*flex: 1 1 0;/);
+  assert.match(readFileSync(new URL('../src/shell.js', import.meta.url), 'utf8'), /concat\(themeButton\(\)\)/);
+});
+
+test('admin to-dos: add, tick, untick, delete; open ones first', async () => {
+  const todos = createDemoTodos(memory());
+  const start = await todos.list();
+  assert.equal(start.length, 5);
+  await todos.add('  Call   the klop shop  ');
+  await assert.rejects(todos.add('x'), { message: /3 characters/ });
+  let list = await todos.list();
+  assert.equal(list.at(-1).text, 'Call the klop shop');
+  await todos.setDone(list[0].id, true);
+  list = await todos.list();
+  assert.equal(list.at(-1).done, true, 'done items sink to the bottom');
+  assert.equal(list.filter((t) => !t.done).length, 5);
+  await todos.setDone(list.at(-1).id, false);
+  await todos.remove(list[0].id);
+  assert.equal((await todos.list()).length, 5);
+});
+
+test('to-do text checks and order', () => {
+  assert.equal(checkTodo('x'.repeat(301)).ok, false);
+  const sorted = sortTodos([
+    { id: 'a', done: true, done_at: '2026-12-01', position: 1 },
+    { id: 'b', done: false, position: 2 },
+    { id: 'c', done: false, position: 1 },
+    { id: 'd', done: true, done_at: '2026-12-02', position: 3 },
+  ]);
+  assert.deepEqual(sorted.map((t) => t.id), ['c', 'b', 'd', 'a']);
+});
+
+test('the to-do table is for admins only', () => {
+  const sql = readFileSync(new URL('../supabase/009_admin_todos.sql', import.meta.url), 'utf8');
+  assert.match(sql, /using \(\(select public\.is_admin\(\)\)\) with check \(\(select public\.is_admin\(\)\)\)/);
+  assert.doesNotMatch(sql, /to anon/);
+  assert.match(sql, /where not exists \(select 1 from public\.admin_todos\)/, 'starter list added once');
+});

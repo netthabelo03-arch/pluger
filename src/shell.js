@@ -1,6 +1,7 @@
 // The frame around every screen: the bar at the top (logo, and Log in or the
 // menu button) and the tab bar at the bottom, as in the Pluger screens.
 
+import { toggleTheme } from './theme.js';
 import { el, icon, brand, whileBusy } from './dom.js';
 import { isDemo, signOut } from './auth/api.js';
 import { friendlyAuthError } from './auth/errors.js';
@@ -13,6 +14,8 @@ const ICONS = {
   bag: '<path d="M5 8h14l-1 12H6z"></path><path d="M9 8V6a3 3 0 0 1 6 0v2"></path>',
   orders: '<path d="M3 7l9-4 9 4v10l-9 4-9-4z"></path><path d="M3 7l9 4 9-4M12 11v10"></path>',
   sell: '<path d="M4 9l1-5h14l1 5"></path><path d="M4 9h16v11H4z"></path><path d="M10 20v-6h4v6"></path>',
+  sun: '<circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"></path>',
+  moon: '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"></path>',
 };
 
 /**
@@ -168,5 +171,19 @@ export function tabBar(current) {
       link.append(badge);
     }
     return link;
-  }));
+  }).concat(themeButton()));
+}
+
+/** Light or dark, the last item of the bottom bar. Shows the look you'd switch to. */
+function themeButton() {
+  const button = el('button', { type: 'button', class: 'tabbar__tab tabbar__theme' });
+  const draw = () => {
+    const dark = document.documentElement.dataset.theme === 'dark';
+    button.replaceChildren(icon(ICONS[dark ? 'sun' : 'moon'], 24), el('span', { text: dark ? 'Light' : 'Dark' }));
+    button.setAttribute('aria-label', dark ? 'Switch to light mode' : 'Switch to dark mode');
+    button.setAttribute('aria-pressed', String(dark));
+  };
+  button.addEventListener('click', () => { toggleTheme(); draw(); });
+  draw();
+  return button;
 }

@@ -142,7 +142,7 @@ test('the launch checklist reads the live status', () => {
 test('the security policy allows each inline script by its hash and nothing inline otherwise', () => {
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const csp = cspContent(html);
-  assert.equal(inlineScriptHashes(html).length, 4, 'font loader, import map, reload guard, start');
+  assert.equal(inlineScriptHashes(html).length, 5, 'theme, font loader, import map, reload guard, start');
   for (const hash of inlineScriptHashes(html)) assert.ok(csp.includes(hash));
   assert.doesNotMatch(csp, /unsafe-inline|unsafe-eval/);
   assert.match(csp, /object-src 'none'/);

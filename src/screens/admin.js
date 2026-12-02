@@ -19,6 +19,7 @@ import { reasonLabel } from '../market/problems.js';
 import { problemCard } from './orders.js';
 import { COMPANY, missingCompanyDetails } from '../legal/content.js';
 import { launchChecks } from '../launch.js';
+import { listTodos, addTodo, setTodoDone, removeTodo, checkTodo } from '../admin-todos.js';
 import { SHOP_ORDER_STATUS, BANKS, orderNumber, namesMatch } from '../market/orders.js';
 
 function tabs(current, counts = {}) {
@@ -439,6 +440,8 @@ export async function renderAdminLaunch({ session }) {
     bar,
     el('h1', { class: 'title', text: 'Admin' }),
     tabs('admin-launch'),
+    await todoSection(),
+    el('h2', { class: 'section-title', text: 'Launch checklist' }),
     el('p', { class: 'lead', text: `Ready for the pilot: ${done} of ${checks.length}. Read live from the database each time you open this page.` }),
     ...(status.error ? [el('p', { class: 'message message--error', role: 'alert', text: status.error })] : []),
     el('ol', { class: 'checklist' }, checks.map((c) => el('li', { class: `checklist__item checklist__item--${c.ok ? 'ok' : 'todo'}` }, [
@@ -447,4 +450,50 @@ export async function renderAdminLaunch({ session }) {
     ]))),
     tabBar('profile'),
   ];
+}
+
+/** My to-do list: notes only admins see, ticked off as they go. */
+async function todoSection() {
+  const box = el('section', { class: 'stack todo' });
+  const message = messageBox();
+  async function draw() {
+    let todos = [];
+    try { todos = await listTodos(); } catch (e) { message.show(friendlyAuthError(e)); }
+    const open = todos.filter((t) => !t.done).length;
+    const rows = todos.map((t) => {
+      const box2 = el('input', { type: 'checkbox', id: `todo-${t.id}`, class: 'check__box' });
+      box2.checked = t.done;
+      box2.addEventListener('change', async () => {
+        try { await setTodoDone(t.id, box2.checked); await draw(); } catch (e) { box2.checked = !box2.checked; message.show(friendlyAuthError(e)); }
+      });
+      const remove = el('button', { type: 'button', class: 'todo__remove', 'aria-label': `Delete: ${t.text}`, text: '×' });
+      remove.addEventListener('click', async () => {
+        try { await removeTodo(t.id); await draw(); } catch (e) { message.show(friendlyAuthError(e)); }
+      });
+      return el('li', { class: `todo__item${t.done ? ' todo__item--done' : ''}` }, [
+        el('label', { class: 'check', for: `todo-${t.id}` }, [box2, el('span', { class: 'check__label', text: t.text })]),
+        remove,
+      ]);
+    });
+    const input = el('input', { class: 'input', id: 'todo-new', placeholder: 'Add a to-do…', maxlength: '300', autocomplete: 'off' });
+    const add = el('button', { type: 'submit', class: 'button button--primary button--small', text: 'Add' });
+    const form = el('form', { class: 'todo__add', novalidate: '' }, [el('label', { class: 'visually-hidden', for: 'todo-new', text: 'New to-do' }), input, add]);
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const check = checkTodo(input.value);
+      if (!check.ok) { message.show(check.error); return; }
+      whileBusy(add, '…', async () => {
+        try { await addTodo(check.value); message.clear(); await draw(); document.getElementById('todo-new')?.focus(); } catch (e) { message.show(friendlyAuthError(e)); }
+      });
+    });
+    box.replaceChildren(
+      el('h2', { class: 'section-title', text: `My to-do list (${open} open)` }),
+      el('p', { class: 'field__hint', text: 'Only admins see this. Tick things off as you go.' }),
+      el('ul', { class: 'todo__list' }, rows),
+      form,
+      message.node,
+    );
+  }
+  await draw();
+  return box;
 }

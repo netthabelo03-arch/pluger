@@ -4,7 +4,13 @@ Shop South African brands and makers, vote on new designs in Studio, and run saf
 
 Phone-first web app: plain HTML, CSS and JavaScript (no build step), Supabase for accounts and data (free plan to start), GitHub Pages for hosting. Built sprint by sprint, like Street Property.
 
-## Sprint 7 (this version): app notifications and the safety circle
+## Look and admin notes (2 Dec)
+
+- **White by default**, with a **Light/Dark switch** at the end of the bottom bar; the choice stays on that phone and applies before the page paints. Pink text uses a darker pink in light mode so it stays readable.
+- **Bottom bar spans the full width** on phones and computers (on computers the icons sit beside their labels).
+- **Admin, Launch: My to-do list**: notes only admins see, add, tick off or delete; starts with the steps left before the pilot. Database: `supabase/009_admin_todos.sql`.
+
+## Sprint 7: app notifications and the safety circle
 
 - **Notifications on this phone** (Profile, and Run safe, Emergency contacts): turn on, send a test, turn off. Android works in Chrome; iPhone after "Add to Home Screen". Pluger's server makes its own notification keys the first time, so there is no outside account to set up.
 - **Safety circle:** invite up to 5 Pluger members with a one-time link (7 days, WhatsApp ready). When you press SOS, everyone in your circle gets an alert that stays on screen and opens your live map. Free, no SMS. Phone-number contacts stay as the backup for people without Pluger (your phone's Messages app).
@@ -106,7 +112,7 @@ Phone-first web app: plain HTML, CSS and JavaScript (no build step), Supabase fo
 1. **Put the code on GitHub.** Create an empty public repository called `pluger`, upload these files, then in Settings, Pages choose "Deploy from a branch", `main`, `/ (root)`. The app goes live at `https://<your-user>.github.io/pluger/`.
 2. **Connect Supabase (free plan).**
    - Create a project at supabase.com (region: closest to South Africa).
-   - SQL Editor: paste `supabase/001_profiles.sql`, Run. Then the same for `supabase/002_shops_products.sql`, `supabase/003_trust.sql`, `supabase/004_community.sql`, `supabase/005_payments.sql`, `supabase/006_launch.sql`, `supabase/007_run_safe.sql` and `supabase/008_notifications.sql`, in that order (they also make the photo storage buckets).
+   - SQL Editor: paste `supabase/001_profiles.sql`, Run. Then the same for `supabase/002_shops_products.sql`, `supabase/003_trust.sql`, `supabase/004_community.sql`, `supabase/005_payments.sql`, `supabase/006_launch.sql`, `supabase/007_run_safe.sql`, `supabase/008_notifications.sql` and `supabase/009_admin_todos.sql`, in that order (they also make the photo storage buckets).
    - Authentication, URL Configuration: set the Site URL to the live address from step 1 and add it under Redirect URLs.
    - Project Settings, API Keys: copy the Project URL and the **publishable** key into `src/config.js`. Never the secret key.
    - Run `npm run stamp`, then upload the changed files.
