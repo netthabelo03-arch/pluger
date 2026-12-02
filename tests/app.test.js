@@ -91,7 +91,7 @@ test('Home links to Studio and Run safe, and shows the right empty state', () =>
 import { menuLinks } from '../src/shell.js';
 
 test('the menu (as in Pulsespot) lists the person’s pages; Admin only for admins', () => {
-  assert.deepEqual(menuLinks({ role: 'buyer' }, false).map((l) => l.text), ['Profile', 'My orders', 'Studio', 'Run safe'], 'no shop link for buyers');
-  assert.deepEqual(menuLinks({ role: 'seller' }, true).map((l) => l.text), ['Profile', 'My shop', 'Wallet', 'My orders', 'Studio', 'Run safe', 'Admin']);
+  assert.deepEqual(menuLinks({ role: 'buyer' }, false).map((l) => l.text), ['Profile', 'My orders', 'Saved', 'Studio', 'Run safe'], 'no shop link for buyers');
+  assert.deepEqual(menuLinks({ role: 'seller' }, true).map((l) => l.text), ['Profile', 'My shop', 'Wallet', 'My orders', 'Saved', 'Studio', 'Run safe', 'Admin']);
   assert.equal(menuLinks(null, true).at(-1).href, '#/admin');
 });

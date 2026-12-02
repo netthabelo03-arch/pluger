@@ -139,6 +139,8 @@ const supabaseMarket = {
     const client = await getClient();
     const { error } = await client.rpc('review_product', { product_id: productId, new_status: status, note: note ?? '' });
     if (error) throw error;
+    // Approved: tell the shop's followers (once per product; the function checks).
+    if (status === 'approved') client.functions.invoke('notify', { body: { event: 'new_product', product_id: productId } }).catch(() => {});
   },
   async submitChecks(userId, shopId, files) {
     const client = await getClient();

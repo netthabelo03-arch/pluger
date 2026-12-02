@@ -139,6 +139,7 @@ export function createDemoReviews(storage = globalThis.localStorage) {
         rating: visible.length ? Math.round((visible.reduce((s, r) => s + r.stars, 0) / visible.length) * 10) / 10 : null,
         reviews: visible.length,
         delivered,
+        followers: (read('pluger.saved.v1', { follows: [] }).follows ?? []).filter((f) => f.shop_id === shopId).length,
         since: shop?.status === 'approved' ? shop.created_at : null,
       };
     },
@@ -154,6 +155,8 @@ const supabaseReviews = {
     const client = await getClient();
     const { error } = await client.rpc('leave_review', { shop_order: partId, stars: check.value.stars, comment: check.value.comment });
     if (error) throw error;
+    // Tell the seller. Never blocks the review.
+    client.functions.invoke('notify', { body: { event: 'review', shop_order_id: partId } }).catch(() => {});
   },
   async forParts(partIds) {
     if (!partIds.length) return [];
@@ -168,10 +171,11 @@ const supabaseReviews = {
     if (error) throw error;
     return data;
   },
-  async reply(reviewId, reply) {
+  async reply(reviewId, reply, _userId, shopOrderId) {
     const client = await getClient();
     const { error } = await client.rpc('reply_review', { review: reviewId, reply });
     if (error) throw error;
+    if (shopOrderId) client.functions.invoke('notify', { body: { event: 'review_reply', shop_order_id: shopOrderId } }).catch(() => {});
   },
   async flag(reviewId, reason) {
     const client = await getClient();
@@ -203,7 +207,7 @@ const use = () => (isConfigured() ? supabaseReviews : (demo ??= createDemoReview
 export const leaveReview = (partId, stars, comment, userId) => use().leave(partId, stars, comment, userId);
 export const reviewsForParts = (partIds) => use().forParts(partIds);
 export const shopReviews = (shopId, limit) => use().forShop(shopId, limit);
-export const replyReview = (reviewId, reply, userId) => use().reply(reviewId, reply, userId);
+export const replyReview = (reviewId, reply, userId, shopOrderId) => use().reply(reviewId, reply, userId, shopOrderId);
 export const flagReview = (reviewId, reason, userId) => use().flag(reviewId, reason, userId);
 export const flaggedReviews = () => use().flagged();
 export const decideReview = (reviewId, hide) => use().decide(reviewId, hide);

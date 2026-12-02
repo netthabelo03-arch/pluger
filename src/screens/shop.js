@@ -7,6 +7,8 @@ import { productGrid } from '../market/ui.js';
 import { loadViewer } from '../viewer.js';
 import { topBar, tabBar } from '../shell.js';
 import { el } from '../dom.js';
+import { followedIds, setFollow, followersText } from '../market/saved.js';
+import { saveNext } from '../next.js';
 
 export function reviewCard(review, shopName) {
   return el('article', { class: 'review' }, [
@@ -19,7 +21,7 @@ export function reviewCard(review, shopName) {
   ]);
 }
 
-export async function renderShop({ session, route }) {
+export async function renderShop({ session, route, navigate }) {
   const [{ profile }, shop] = await Promise.all([loadViewer(session), getShop(route.id).catch(() => null)]);
   const bar = topBar({ profile, session });
   if (!shop || (shop.status !== 'approved' && shop.owner_id !== session?.user?.id)) {
@@ -35,6 +37,30 @@ export async function renderShop({ session, route }) {
     shopReviews(shop.id, 20).catch(() => []),
   ]);
   const own = shop.owner_id === session?.user?.id;
+
+  // Follow: hear when Pluger approves this shop's next product.
+  let followers = Number(stats?.followers ?? 0);
+  let following = session ? (await followedIds(session.user.id).catch(() => [])).includes(shop.id) : false;
+  const count = el('span', { class: 'line__meta' });
+  const follow = el('button', { type: 'button', class: 'button button--small', 'aria-pressed': 'false' });
+  const paint = () => {
+    follow.textContent = following ? 'Following' : 'Follow';
+    follow.className = following ? 'button button--quiet button--small' : 'button button--primary button--small';
+    follow.setAttribute('aria-pressed', String(following));
+    count.textContent = followersText(followers);
+  };
+  paint();
+  follow.addEventListener('click', async () => {
+    if (!session) { saveNext(window.location.hash); navigate('#/signin'); return; }
+    following = !following;
+    followers += following ? 1 : -1;
+    paint();
+    try { await setFollow(shop.id, session.user.id, following); } catch (e) {
+      following = !following; followers += following ? 1 : -1; paint();
+      count.textContent = e?.message ?? 'Could not follow. Try again.';
+    }
+  });
+
   return [
     bar,
     el('section', { class: 'shop-head' }, [
@@ -42,6 +68,8 @@ export async function renderShop({ session, route }) {
       el('p', { class: 'shop-head__rating', text: ratingText(stats) }),
       el('p', { class: 'line__meta', text: `Sends from ${shop.city}` }),
       el('p', { class: 'line__meta', text: shopFacts(stats) }),
+      el('div', { class: 'follow-row' }, [...(own || shop.status !== 'approved' ? [] : [follow]), count]),
+      ...(own ? [] : [el('p', { class: 'field__hint', text: 'Follow to get a notification when this shop adds something new.' })]),
       ...(shop.demo ? [el('p', { class: 'notice', text: 'Demo shop for trying Pluger, not a real seller.' })] : []),
       ...(shop.status !== 'approved' ? [el('p', { class: 'notice', text: 'Only you can see this page until Pluger approves your shop.' })] : []),
       el('p', { class: 'body-text', text: shop.about }),

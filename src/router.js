@@ -37,6 +37,7 @@
 //   #/circle/<code>        accept an invite into someone's safety circle
 //   #/invite/<code>        a trusted seller's personal invite link
 //   #/shop/<id>            a shop's page: about, rating, reviews and products
+//   #/saved                products I saved and shops I follow
 //   #/signup #/signin #/forgot #/new-password #/profile #/terms #/seller-terms
 //   #/returns #/privacy #/admin/launch
 
@@ -44,11 +45,11 @@ import { isCategory } from './market/catalog.js';
 
 const HOME = { screen: 'home' };
 
-const SINGLE_SCREENS = ['signup', 'signin', 'forgot', 'new-password', 'profile', 'terms', 'seller-terms', 'returns', 'privacy', 'search', 'bag', 'checkout', 'sell', 'admin', 'studio', 'run', 'orders'];
+const SINGLE_SCREENS = ['signup', 'signin', 'forgot', 'new-password', 'profile', 'terms', 'seller-terms', 'returns', 'privacy', 'search', 'bag', 'checkout', 'sell', 'admin', 'studio', 'run', 'orders', 'saved'];
 const ID = /^[\w-]{1,64}$/;
 
 /** Screens that only a signed-in person may open. */
-export const PROTECTED_SCREENS = ['profile', 'new-password', 'checkout', 'sell', 'sell-shop', 'sell-new', 'sell-edit', 'admin', 'admin-products', 'admin-designs', 'admin-reports', 'admin-money', 'admin-launch', 'admin-people', 'orders', 'order', 'sell-orders', 'sell-wallet', 'studio-new', 'run-live', 'run-crew', 'run-route', 'run-contacts', 'circle', 'invite'];
+export const PROTECTED_SCREENS = ['profile', 'new-password', 'checkout', 'sell', 'sell-shop', 'sell-new', 'sell-edit', 'admin', 'admin-products', 'admin-designs', 'admin-reports', 'admin-money', 'admin-launch', 'admin-people', 'orders', 'order', 'sell-orders', 'sell-wallet', 'studio-new', 'run-live', 'run-crew', 'run-route', 'run-contacts', 'circle', 'invite', 'saved'];
 
 /** Screens that make no sense once signed in. */
 export const GUEST_SCREENS = ['signup', 'signin', 'forgot'];

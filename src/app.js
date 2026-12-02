@@ -24,6 +24,7 @@ import { renderProductEdit } from './screens/product-edit.js';
 import { renderAdmin, renderAdminProducts, renderAdminDesigns, renderAdminReports, renderAdminMoney, renderAdminLaunch, renderAdminPeople } from './screens/admin.js';
 import { renderInvite } from './screens/invite.js';
 import { renderShop } from './screens/shop.js';
+import { renderSaved } from './screens/saved.js';
 import { renderOrders, renderOrder } from './screens/orders.js';
 import { renderSellOrders, renderSellWallet } from './screens/sell-money.js';
 import { renderStudio, renderStudioNew } from './screens/studio.js';
@@ -61,6 +62,7 @@ const SCREENS = {
   'admin-people': renderAdminPeople,
   invite: renderInvite,
   shop: renderShop,
+  saved: renderSaved,
   orders: renderOrders,
   order: renderOrder,
   'sell-orders': renderSellOrders,

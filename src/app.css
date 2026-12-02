@@ -226,6 +226,10 @@ select.input--small { width: auto; flex: 1; min-width: 150px; }
 .shop-box__rating { font-weight: 700; font-size: 14px; }
 .shop-box__more { margin-top: 4px; font-size: 14px; font-weight: 700; color: var(--color-link); }
 .shop-head { display: grid; gap: 6px; }
+.follow-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.title-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.save-button { flex-shrink: 0; margin-top: 6px; padding: 8px 14px; border-radius: 999px; border: 1px solid var(--color-line); background: var(--color-panel); color: var(--color-text); font: inherit; font-weight: 700; cursor: pointer; }
+.save-button--on { border-color: var(--color-accent); color: var(--color-link); }
 .shop-head__rating { margin: 0; font-weight: 800; font-size: 18px; }
 .review { display: grid; gap: 6px; padding: 14px 16px; border-radius: var(--radius-card); background: var(--color-panel); border: 1px solid var(--color-line); }
 .review__head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }

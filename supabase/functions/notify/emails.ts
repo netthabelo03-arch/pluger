@@ -104,3 +104,36 @@ export async function notifyMessage(db: SupabaseClient, shopOrderId: string, mes
     await push(db, order?.buyer_id, { title: `${message.sender_role === 'admin' ? 'Pluger' : owner.name} sent you a message`, body: preview, url: `#/orders/${part.order_id}`, tag });
   }
 }
+
+const stars = (n: number) => '★'.repeat(n) + '☆'.repeat(5 - n);
+
+/** A buyer reviewed the shop: tell the seller. */
+export async function notifyReview(db: SupabaseClient, shopOrderId: string, review: { stars: number; comment: string }): Promise<void> {
+  const { data: part } = await db.from('shop_orders').select('shop_id').eq('id', shopOrderId).single();
+  if (!part) return;
+  const owner = await ownerEmail(db, part.shop_id);
+  const preview = review.comment ? (review.comment.length > 90 ? `${review.comment.slice(0, 87)}…` : review.comment) : 'No comment, stars only.';
+  await push(db, owner.id, { title: `New review for ${owner.name}: ${stars(review.stars)}`, body: `${preview} You can answer it once in Orders to send.`, url: '#/sell/orders', tag: `review-${shopOrderId}` });
+}
+
+/** The seller answered a review: tell the buyer. */
+export async function notifyReviewReply(db: SupabaseClient, shopOrderId: string, reply: string): Promise<void> {
+  const { data: part } = await db.from('shop_orders').select('order_id, shop_id').eq('id', shopOrderId).single();
+  if (!part) return;
+  const owner = await ownerEmail(db, part.shop_id);
+  const { data: order } = await db.from('orders').select('buyer_id').eq('id', part.order_id).single();
+  const preview = reply.length > 90 ? `${reply.slice(0, 87)}…` : reply;
+  await push(db, order?.buyer_id, { title: `${owner.name} answered your review`, body: preview, url: `#/orders/${part.order_id}`, tag: `review-${shopOrderId}` });
+}
+
+/** Pluger approved a shop's new product: tell the people who follow the shop (once per product). */
+export async function notifyFollowers(db: SupabaseClient, productId: string): Promise<number> {
+  const { data: product } = await db.from('products').select('id, title, shop_id, status, hidden, followers_notified_at, price_cents').eq('id', productId).single();
+  if (!product || product.status !== 'approved' || product.hidden || product.followers_notified_at) return 0;
+  await db.from('products').update({ followers_notified_at: new Date().toISOString() }).eq('id', productId);
+  const { data: shop } = await db.from('shops').select('name').eq('id', product.shop_id).single();
+  const { data: follows } = await db.from('shop_follows').select('user_id').eq('shop_id', product.shop_id).limit(1000);
+  const ids = (follows ?? []).map((f: { user_id: string }) => f.user_id);
+  if (!ids.length) return 0;
+  return pushToUsers(db, ids, { title: `New from ${shop?.name ?? 'a shop you follow'}`, body: `${product.title} · R${rands(product.price_cents)}`, url: `#/product/${productId}`, tag: `new-${productId}` }).catch(() => 0);
+}

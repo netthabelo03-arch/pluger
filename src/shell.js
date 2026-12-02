@@ -54,7 +54,7 @@ export function menuLinks(profile, admin) {
   const links = [{ href: '#/profile', text: 'Profile' }];
   // "My shop" only for people who chose "Shop and sell" in their profile.
   if (profile?.role === 'seller') links.push({ href: '#/sell', text: 'My shop' }, { href: '#/sell/wallet', text: 'Wallet' });
-  links.push({ href: '#/orders', text: 'My orders' });
+  links.push({ href: '#/orders', text: 'My orders' }, { href: '#/saved', text: 'Saved' });
   links.push(
     { href: '#/studio', text: 'Studio' },
     { href: '#/run', text: 'Run safe' },

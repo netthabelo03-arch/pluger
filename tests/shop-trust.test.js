@@ -54,7 +54,7 @@ test('demo: buyer reviews, seller answers once and flags, admin hides; stats fol
   const [review] = await r.forParts(['part-1']);
   assert.deepEqual([review.stars, review.comment], [5, 'Great tee'], 'one review per order, changed within 7 days');
   assert.equal('buyer_id' in review, false, 'the buyer is never shown');
-  assert.deepEqual(await r.stats('shop-1'), { rating: 5, reviews: 1, delivered: 1, since: '2026-11-01T00:00:00Z' });
+  assert.deepEqual(await r.stats('shop-1'), { rating: 5, reviews: 1, delivered: 1, followers: 0, since: '2026-11-01T00:00:00Z' });
 
   await assert.rejects(r.reply(review.id, 'Thanks!', 'buyer'), (e) => e.code === '42501');
   await r.reply(review.id, 'Thank you!', 'seller');

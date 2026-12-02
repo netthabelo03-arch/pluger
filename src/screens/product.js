@@ -10,8 +10,10 @@ import { loadViewer } from '../viewer.js';
 import { topBar, tabBar } from '../shell.js';
 import { el, messageBox } from '../dom.js';
 import { shopStats, ratingText } from '../market/reviews.js';
+import { savedIds, setSaved } from '../market/saved.js';
+import { saveNext } from '../next.js';
 
-export async function renderProduct({ session, route }) {
+export async function renderProduct({ session, route, navigate }) {
   const [{ profile }, product] = await Promise.all([loadViewer(session), getProduct(route.id, session?.user?.id ?? null)]);
   const bar = topBar({ profile, session });
   if (!product) {
@@ -60,6 +62,18 @@ export async function renderProduct({ session, route }) {
   });
   draw();
 
+  // Save for later (a heart). Signed-out people are asked to log in first.
+  const heart = el('button', { type: 'button', class: 'save-button', 'aria-pressed': 'false', text: '♡ Save' });
+  let saved = false;
+  const paintHeart = () => { heart.textContent = saved ? '♥ Saved' : '♡ Save'; heart.setAttribute('aria-pressed', String(saved)); heart.classList.toggle('save-button--on', saved); };
+  if (session) savedIds(session.user.id).then((ids) => { saved = ids.includes(product.id); paintHeart(); }).catch(() => {});
+  heart.addEventListener('click', async () => {
+    if (!session) { saveNext(window.location.hash); navigate('#/signin'); return; }
+    saved = !saved;
+    paintHeart();
+    try { await setSaved(product.id, session.user.id, saved); } catch (e) { saved = !saved; paintHeart(); message.show(e?.message ?? 'Could not save. Try again.'); }
+  });
+
   const stockText = product.stock === 0 ? 'Sold out' : product.stock <= 3 ? `Only ${product.stock} left` : 'In stock';
 
   return [
@@ -70,7 +84,7 @@ export async function renderProduct({ session, route }) {
       ...(product.shop?.status !== 'approved' ? [el('p', { class: 'notice', text: 'Your shop is not approved yet, so shoppers cannot see this.' })] : []),
       ...(own && product.status && product.status !== 'approved' ? [el('p', { class: 'notice', text: `${PRODUCT_STATUS[product.status].tag}${product.status === 'rejected' && product.review_note ? `: ${product.review_note}` : ''}. ${PRODUCT_STATUS[product.status].about}` })] : []),
       el('p', { class: 'eyebrow', text: categoryLabel(product) }),
-      el('h1', { class: 'title', text: product.title }),
+      el('div', { class: 'title-row' }, [el('h1', { class: 'title', text: product.title }), ...(own ? [] : [heart])]),
       el('p', { class: 'price', text: formatRand(product.price_cents) }),
       el('p', { class: product.stock === 0 ? 'stock stock--out' : product.stock <= 3 ? 'stock stock--low' : 'stock', text: stockText }),
     ]),

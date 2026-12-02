@@ -224,7 +224,7 @@ function sellerReviewBox(review, userId, refresh, shopName) {
       event.preventDefault();
       const check = checkReply(reply.value);
       if (!check.ok) { fail(check.error); return; }
-      whileBusy(send, '…', async () => { try { await replyReview(review.id, check.value, userId); refresh(); } catch (e) { fail(e); } });
+      whileBusy(send, '…', async () => { try { await replyReview(review.id, check.value, userId, review.shop_order_id); refresh(); } catch (e) { fail(e); } });
     });
     box.append(form);
   }
