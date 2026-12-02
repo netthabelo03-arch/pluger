@@ -10,6 +10,8 @@ export function el(tag, attrs = {}, children = []) {
   const node = document.createElement(tag);
   for (const [name, value] of Object.entries(attrs)) {
     if (name === 'text') node.textContent = value;
+    // The live site's Content-Security-Policy blocks style="…" attributes; styles set from script are allowed.
+    else if (name === 'style') node.style.cssText = value;
     else node.setAttribute(name, value);
   }
   for (const child of children) node.append(child);

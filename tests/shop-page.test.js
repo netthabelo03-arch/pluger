@@ -53,3 +53,8 @@ test('the database keeps logos and covers inside the shop’s own folder; admins
   assert.match(sql, /grant update \(logo_path, cover_path\) on public\.shops to authenticated;/);
   assert.match(sql, /function public\.admin_clear_shop_look[\s\S]*is_admin\(\)/);
 });
+
+test('inline widths are set from script, which the live site’s security policy allows', () => {
+  const dom = readFileSync(new URL('../src/dom.js', import.meta.url), 'utf8');
+  assert.match(dom, /if \(name === 'style'\) node\.style\.cssText = value;/);
+});
