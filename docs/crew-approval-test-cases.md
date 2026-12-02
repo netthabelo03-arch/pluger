@@ -17,3 +17,4 @@ Live app, two accounts (A starts a crew, B asks to join). `supabase/013_crew_app
 | CA-11 | Limits | Note too long | Paste over 120 characters in the note | The box stops at 120 characters. | |
 | CA-12 | Privacy | Others | A third account looks at the crew | Only the member count; no names. | |
 | CA-13 | Existing | Already in | A runner who joined before this change | Still "Joined" and counted. | |
+| CA-14 | Order | Most joined on top | Run safe, choose an area with 2 or more crews | The crew with the most runners is first; "Most joined first" shows above the list. With "Near me", nearest first. | |

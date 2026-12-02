@@ -81,3 +81,13 @@ test('the database stops joining without approval', () => {
     assert.match(sql, new RegExp(`revoke all on function public\\.${fn}\\(`), `${fn} is not open to anon`);
   }
 });
+
+test('crews with the most runners show first', async () => {
+  const { mostJoinedFirst } = await import('../src/community/rules.js');
+  const list = mostJoinedFirst([
+    { name: 'Small', members: 2, created_at: '2026-12-01' },
+    { name: 'Big', members: 40, created_at: '2026-01-01' },
+    { name: 'New small', members: 2, created_at: '2026-12-02' },
+  ]);
+  assert.deepEqual(list.map((c) => c.name), ['Big', 'New small', 'Small']);
+});

@@ -2,7 +2,7 @@
 // Also the forms to start a crew (#/run/crew) and add a route (#/run/route).
 
 import { listCrews, requestCrew, leaveCrew, crewPeople, decideCrew, createCrew, listRoutes, rateRoute, addRoute } from '../community/api.js';
-import { crewSchedule, feltSafe, checkCrew, checkRoute, WEEKDAYS, crewJoinState, checkCrewNote, CREW_NOTE_MAX } from '../community/rules.js';
+import { crewSchedule, feltSafe, checkCrew, checkRoute, WEEKDAYS, mostJoinedFirst, crewJoinState, checkCrewNote, CREW_NOTE_MAX } from '../community/rules.js';
 import { cleanPoint, nearestFirst, routeStart, crewMeet, awayText, directionsLink, crewCalendar, checkMeetPoint } from '../community/safety.js';
 import { needLogin, reportControl, screenHead } from '../community/ui.js';
 import { input, showErrors, sampleNote } from '../market/ui.js';
@@ -157,6 +157,8 @@ export async function renderRun({ session, navigate }) {
     return form;
   }
 
+  const crewNote = el('p', { class: 'line__meta' });
+
   function crewRow(crew) {
     const state = crewJoinState(crew);
     const redraw = () => {
@@ -261,7 +263,9 @@ export async function renderRun({ session, navigate }) {
 
   function draw() {
     areaFilter = area.value;
-    let shownCrews = crews.filter((c) => !areaFilter || c.area === areaFilter).map((c) => ({ ...c, km: null }));
+    crewNote.textContent = `${here ? 'Nearest first' : 'Most joined first'}. Each crew\u2019s starter approves who joins.`;
+    // Most joined crews on top (unless "Near me" sorts by distance).
+    let shownCrews = mostJoinedFirst(crews.filter((c) => !areaFilter || c.area === areaFilter)).map((c) => ({ ...c, km: null }));
     let shownRoutes = routes.filter((r) => !areaFilter || r.area === areaFilter).map((r) => ({ ...r, km: null }));
     if (here) {
       shownCrews = nearestFirst(shownCrews, here, crewMeet);
@@ -279,7 +283,7 @@ export async function renderRun({ session, navigate }) {
     el('div', { class: 'filters' }, [area, near]),
     nearNote,
     el('div', { class: 'section-head' }, [el('h2', { class: 'section-title', text: areaFilter ? `Crews in ${areaFilter}` : 'Crews' }), el('a', { href: '#/run/crew', class: 'see-all', text: 'Start a crew' })]),
-    el('p', { class: 'line__meta', text: 'Each crew\u2019s starter approves who joins.' }),
+    crewNote,
     crewList,
     el('div', { class: 'section-head' }, [el('h2', { class: 'section-title', text: 'Routes rated by runners' }), el('a', { href: '#/run/route', class: 'see-all', text: 'Add a route' })]),
     routeList,

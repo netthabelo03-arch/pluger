@@ -8,6 +8,7 @@ Phone-first web app: plain HTML, CSS and JavaScript (no build step), Supabase fo
 
 - **Ask to join:** runners tap "Ask to join" and can add a short note ("I run 6 min/km and live nearby"). The button shows "Requested" (tap to cancel) until the starter answers. Only approved runners count as members.
 - **The starter decides:** "Runners (2)" on their crew opens who is waiting (name, note, how many other crews they are in) with Approve or Decline, and the members with Remove. The starter gets a notification and email for each request; the runner gets "You're in <crew>" when approved.
+- **Order:** crews with the most runners show first, in "All areas" and in each area. "Near me" still sorts by distance.
 - **Limits:** at most 5 requests waiting per runner; a declined or removed runner can ask again after 7 days. Runners already in crews stay in. Database: `supabase/013_crew_approval.sql`.
 
 ## Sprint 8: arranging delivery with the buyer

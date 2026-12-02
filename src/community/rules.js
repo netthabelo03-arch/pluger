@@ -222,3 +222,8 @@ export function checkCrewNote(raw) {
   if (note.length > CREW_NOTE_MAX) return { ok: false, error: `Keep it under ${CREW_NOTE_MAX} characters.`, note };
   return { ok: true, note };
 }
+
+/** Crews with the most runners first; newest first when equal. */
+export function mostJoinedFirst(crews) {
+  return [...crews].sort((a, b) => (b.members ?? 0) - (a.members ?? 0) || String(b.created_at ?? '').localeCompare(String(a.created_at ?? '')));
+}
