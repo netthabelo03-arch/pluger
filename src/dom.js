@@ -25,9 +25,9 @@ export function icon(paths, size = 24) {
   return wrapper.firstElementChild;
 }
 
-/** The Pluger mark: a volt circle with a black running track. */
+/** The Pluger mark: a gold circle with a black running track. */
 export const LOGO_SVG = '<svg aria-hidden="true" class="brand__mark" width="28" height="28" viewBox="0 0 28 28">'
-  + '<circle cx="14" cy="14" r="14" fill="#C8F031"></circle>'
+  + '<circle cx="14" cy="14" r="14" fill="#E0B43A"></circle>'
   + '<rect x="6" y="15" width="16" height="6" rx="3" fill="#000"></rect></svg>';
 
 export function brand() {

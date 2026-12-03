@@ -1,9 +1,9 @@
-/* Pluger theme: white (default) or black, with volt (a bright lime-yellow).
+/* Pluger theme: white (default) or black, with gold.
    People choose in the bottom bar. Every screen takes its colours from here.
-   Volt is a fill with black text on it; on white, lines and links use black
-   or a dark olive so they stay easy to see. */
+   Gold is a fill with black text on it; on white, lines and links use black
+   or a deep gold so they stay easy to see. */
 :root {
-  /* Light (the default): white and black, with volt. */
+  /* Light (the default): white and black, with gold. */
   --color-ground: #FFFFFF;
   --color-panel: #FFFFFF;
   --color-surface: #F4F4F5;
@@ -13,12 +13,12 @@
   --color-text: #0D0D0D;
   --color-text-soft: #27272A;
   --color-text-muted: #52525B;
-  --color-accent: #C8F031;        /* volt: buttons and fills, with black text */
-  --color-accent-hover: #B4DC1B;
-  --color-accent-soft: #F1FBD2;   /* a chosen option */
+  --color-accent: #E0B43A;        /* gold: buttons and fills, with black text */
+  --color-accent-hover: #C99E22;
+  --color-accent-soft: #FBF3DC;   /* a chosen option */
   --color-on-accent: #0E0E0E;
   --color-accent-line: #0E0E0E;   /* thin lines and focus rings on white */
-  --color-link: #4A6800;          /* dark olive: readable on white */
+  --color-link: #7A5A00;          /* deep gold: readable on white */
   --color-link-hover: #0D0D0D;
   --color-success-bg: #E7F8EE;
   --color-success-text: #146C3A;
@@ -37,7 +37,7 @@
   color-scheme: light;
 }
 
-/* Dark: black with volt. */
+/* Dark: black with gold. */
 :root[data-theme="dark"] {
   --color-ground: #0D0D0D;
   --color-panel: #000000;
@@ -48,12 +48,12 @@
   --color-text: #F5F5F5;
   --color-text-soft: #D9D9D9;
   --color-text-muted: #B3B3B3;
-  --color-accent: #C8F031;
-  --color-accent-hover: #D9FF5E;
-  --color-accent-soft: #1E2808;
+  --color-accent: #E6BE4A;
+  --color-accent-hover: #F0CE6A;
+  --color-accent-soft: #2A2108;
   --color-on-accent: #0E0E0E;
-  --color-accent-line: #C8F031;
-  --color-link: #C8F031;
+  --color-accent-line: #E6BE4A;
+  --color-link: #E6BE4A;
   --color-link-hover: #FFFFFF;
   --color-success-bg: #10291E;
   --color-success-text: #6EE7A8;
