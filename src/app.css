@@ -837,13 +837,14 @@ button.avatar { border: 0; cursor: pointer; font-family: var(--font-heading); }
 /* Start a run with SOS beside it; on a desktop only past runs show */
 .start-row { display: flex; gap: 8px; align-items: stretch; }
 .start-row > .button { flex: 1; }
-.sos--small { width: auto; height: auto; min-width: 72px; min-height: 48px; font-size: 16px !important; padding: 0 14px; border-radius: 999px; font-size: 15px; letter-spacing: 0.04em; flex: none; box-shadow: none; }
+.sos--small { box-sizing: border-box; max-width: 100%; width: auto; height: auto; min-width: 72px; min-height: 48px; font-size: 16px !important; padding: 0 14px; border-radius: 999px; font-size: 15px; letter-spacing: 0.04em; flex: none; box-shadow: none; }
 .sos--armed { animation: sos-pulse 0.8s ease-in-out infinite alternate; }
 @keyframes sos-pulse { from { filter: brightness(1); } to { filter: brightness(1.35); } }
 @media (prefers-reduced-motion: reduce) { .sos--armed { animation: none; } }
 @media (min-width: 1024px) { .start-row, .start-run { display: none !important; } }
 @media (max-width: 430px) {
   .run-top .start-row { flex-direction: column; }
+  .run-top .start-row > .sos--small { width: 100%; min-width: 0; }
   .run-top .start-row .sos--small { width: 100%; min-height: 44px; }
 }
 
