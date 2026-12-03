@@ -58,10 +58,11 @@ function rotated(source, turns) {
 /**
  * Show the photo editor for one photo.
  * @param {Blob} file
- * @param {{ aspect?: number, title?: string, hint?: string }} [options] aspect is width / height (1 = square)
+ * @param {{ aspect?: number, title?: string, hint?: string, startWhole?: boolean }} [options] aspect is width / height (1 = square);
+ *   startWhole: start by showing the whole photo (nothing cut off) instead of filling the frame
  * @returns {Promise<Blob | null>} the edited JPEG, or null if the seller cancelled
  */
-export async function cropPhoto(file, { aspect = 1, title = 'Edit your photo', hint = 'Drag to move. Pinch or slide to zoom. Keep the product in the middle.' } = {}) {
+export async function cropPhoto(file, { aspect = 1, title = 'Edit your photo', hint = 'Drag to move. Pinch or slide to zoom. Keep the product in the middle.', startWhole = false } = {}) {
   const original = await createImageBitmap(file);
   return new Promise((resolve) => {
     const frameW = Math.min(window.innerWidth - 40, aspect > 1 ? 520 : 420);
@@ -75,7 +76,7 @@ export async function cropPhoto(file, { aspect = 1, title = 'Edit your photo', h
     let offset;
     function fitSource() {
       limits = zoomLimits(source.width, source.height, frameW, frameH);
-      scale = limits.cover;
+      scale = startWhole ? limits.min : limits.cover;
       offset = clampOffset({ x: (frameW - source.width * scale) / 2, y: (frameH - source.height * scale) / 2 }, source.width * scale, source.height * scale, frameW, frameH);
     }
     fitSource();

@@ -61,7 +61,7 @@ export async function renderProductEdit({ session, route, navigate }) {
       const problem = checkPhotoFile(file);
       if (problem) { photoError.textContent = problem; photoError.hidden = false; return; }
       try {
-        const blob = await cropPhoto(file, { title: `${side.name} of the product`, hint: `Show the ${side.name.toLowerCase()} of the product. Drag to move, pinch or slide to zoom.` });
+        const blob = await cropPhoto(file, { title: `${side.name} of the product`, hint: `Show the ${side.name.toLowerCase()} of the product. The whole photo shows, so nothing is cut off; zoom in only if you want to crop.`, startWhole: true });
         if (blob) { slots[side.id] = { blob, preview: URL.createObjectURL(blob) }; photoError.hidden = true; }
       } catch { photoError.textContent = `"${file.name}" could not be opened. Try another photo.`; photoError.hidden = false; }
       drawPhotos();
