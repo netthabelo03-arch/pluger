@@ -114,8 +114,8 @@ export async function renderProduct({ session, route, navigate }) {
     const gone = choiceStock(product, value) === 0;
     const b = el('button', { type: 'button', class: gone ? 'size-chip size-chip--gone' : 'size-chip', 'aria-pressed': 'false', text: value, ...(gone ? { 'aria-label': `${value}, sold out`, title: 'Sold out', disabled: '' } : {}) });
     b.addEventListener('click', () => {
-      choice = value;
-      choiceButtons.forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+      choice = choice === value ? null : value; // tap the chosen size again to unselect it
+      choiceButtons.forEach((x) => x.setAttribute('aria-pressed', String(x === b && choice !== null)));
       pickError.hidden = true;
       draw();
     });
