@@ -297,9 +297,9 @@ function shopLook(shop) {
       piece('logo', 'Logo', 'Square works best. Without one, your initials show.', () => (shop.logo_path
         ? el('img', { src: photoUrl(shop.logo_path), alt: 'Your logo' })
         : el('span', { class: 'look-initials', text: shopInitials(shop.name) }))),
-      piece('cover', 'Cover photo', 'Wide, like 1200 by 400. Without one, your top products show on pink.', () => (shop.cover_path
+      piece('cover', 'Cover photo', 'Wide, like 1200 by 400. Without one, your top products move across the top with short advert lines.', () => (shop.cover_path
         ? el('img', { src: photoUrl(shop.cover_path), alt: 'Your cover photo' })
-        : el('span', { class: 'look-empty', text: 'Your top products on pink' }))),
+        : el('span', { class: 'look-empty', text: 'Your top products, moving' }))),
     ]),
     message.node,
   ]);

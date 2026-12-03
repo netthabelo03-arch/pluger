@@ -170,14 +170,14 @@ export async function renderRun({ session, navigate }) {
     error.hidden = true;
     let button;
     if (crew.own) {
-      button = el('button', { type: 'button', class: crew.waiting ? 'vote vote--pink' : 'vote', 'aria-expanded': 'false', text: crew.waiting ? `Runners (${crew.waiting})` : 'Runners' });
+      button = el('button', { type: 'button', class: crew.waiting ? 'vote vote--accent' : 'vote', 'aria-expanded': 'false', text: crew.waiting ? `Runners (${crew.waiting})` : 'Runners' });
       button.addEventListener('click', () => {
         const open = button.getAttribute('aria-expanded') === 'true';
         button.setAttribute('aria-expanded', String(!open));
         panel.replaceChildren(...(open ? [] : [peoplePanel(crew, redraw)]));
       });
     } else {
-      button = el('button', { type: 'button', class: crew.status === 'approved' ? 'vote vote--on' : crew.status === 'none' ? 'vote vote--pink' : 'vote', 'aria-pressed': String(crew.status === 'approved'), text: state.button });
+      button = el('button', { type: 'button', class: crew.status === 'approved' ? 'vote vote--on' : crew.status === 'none' ? 'vote vote--accent' : 'vote', 'aria-pressed': String(crew.status === 'approved'), text: state.button });
       if (state.disabled) button.disabled = true;
       let armed = false;
       button.addEventListener('click', () => {

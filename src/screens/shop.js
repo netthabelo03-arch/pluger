@@ -30,7 +30,7 @@ export function reviewCard(review, shopName) {
   ]);
 }
 
-/** Cover photo; without one, a live grid of the shop's products drifting across the pink. */
+/** Cover photo; without one, the shop's products drift across with short advert lines. */
 /** Products for the live cover: each one with a photo, mixed, repeated to fill the strip. */
 export function coverProducts(products, count = 10) {
   const list = products.filter((p) => p.photos?.[0]);
