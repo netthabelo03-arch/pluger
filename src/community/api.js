@@ -142,6 +142,17 @@ const supabaseCommunity = {
     const { error } = await client.rpc('send_crew_message', { crew: crewId, body: check.body });
     if (error) throw error;
   },
+  async crewUnread() {
+    const client = await getClient();
+    const { data, error } = await client.rpc('crew_unread_counts');
+    if (error) throw error;
+    return Object.fromEntries((data ?? []).map((r) => [r.crew_id, Number(r.unread)]));
+  },
+  async markCrewChatRead(crewId) {
+    const client = await getClient();
+    const { error } = await client.rpc('mark_crew_chat_read', { crew: crewId });
+    if (error) throw error;
+  },
   async removeCrewMessage(messageId) {
     const client = await getClient();
     const { error } = await client.rpc('remove_crew_message', { message: messageId });
@@ -472,6 +483,23 @@ export function createDemoCommunity(store = pickStore()) {
       data.messages.push({ id: `m-${crypto.randomUUID()}`, crew_id: crewId, sender_id: userId, sender_name: name || 'A runner', body: check.body, removed: false, created_at: now() });
       save(data);
     },
+    async crewUnread(userId) {
+      const data = load();
+      const counts = {};
+      for (const crew of data.crews) {
+        if (!inCrew(data, crew.id, userId)) continue;
+        const since = data.reads?.[`${crew.id}:${userId}`] ?? '';
+        const n = (data.messages ?? []).filter((m) => m.crew_id === crew.id && m.sender_id !== userId && !m.removed && m.created_at > since).length;
+        if (n) counts[crew.id] = n;
+      }
+      return counts;
+    },
+    async markCrewChatRead(crewId, userId) {
+      const data = load();
+      if (!inCrew(data, crewId, userId)) throw { code: '42501', message: 'Only crew members can chat here' };
+      data.reads = { ...(data.reads ?? {}), [`${crewId}:${userId}`]: now() };
+      save(data);
+    },
     async removeCrewMessage(messageId, userId) {
       const data = load();
       const m = (data.messages ?? []).find((x) => x.id === messageId);
@@ -650,6 +678,8 @@ export const decideCrew = (crewId, runnerId, approve, userId) => use().decideCre
 export const crewMessages = (crewId, userId) => use().crewMessages(crewId, userId);
 export const sendCrewMessage = (crewId, body, userId, name) => use().sendCrewMessage(crewId, body, userId, name);
 export const removeCrewMessage = (messageId, userId) => use().removeCrewMessage(messageId, userId);
+export const crewUnread = (userId) => use().crewUnread(userId);
+export const markCrewChatRead = (crewId, userId) => use().markCrewChatRead(crewId, userId);
 export const listRoutes = (viewerId) => use().listRoutes(viewerId);
 export const addRoute = (userId, route) => use().addRoute(userId, route);
 export const rateRoute = (routeId, userId, safe) => use().rateRoute(routeId, userId, safe);

@@ -1,7 +1,7 @@
 // Run safe: share my run, crews to run with, and routes rated by runners.
 // Also the forms to start a crew (#/run/crew) and add a route (#/run/route).
 
-import { listCrews, requestCrew, leaveCrew, crewPeople, decideCrew, createCrew, listRoutes, rateRoute, addRoute, crewMessages, sendCrewMessage, removeCrewMessage } from '../community/api.js';
+import { listCrews, requestCrew, leaveCrew, crewPeople, decideCrew, createCrew, listRoutes, rateRoute, addRoute, crewMessages, sendCrewMessage, removeCrewMessage, crewUnread, markCrewChatRead } from '../community/api.js';
 import { crewSchedule, feltSafe, checkCrew, checkRoute, WEEKDAYS, mostJoinedFirst, crewJoinState, checkCrewNote, CREW_NOTE_MAX, checkChatMessage, chatTime, CHAT_MAX } from '../community/rules.js';
 import { cleanPoint, nearestFirst, routeStart, crewMeet, awayText, directionsLink, crewCalendar, checkMeetPoint } from '../community/safety.js';
 import { needLogin, reportControl, screenHead } from '../community/ui.js';
@@ -159,6 +159,30 @@ export async function renderRun({ session, navigate }) {
 
   const crewNote = el('p', { class: 'line__meta' });
 
+  // Unread messages per crew, shown on each "Crew chat" button; checked again every 20 seconds.
+  const unread = userId ? await crewUnread(userId).catch(() => ({})) : {};
+  function paintChatButton(button, count) {
+    const open = button.getAttribute('aria-expanded') === 'true';
+    button.replaceChildren(open ? 'Close chat' : 'Crew chat', ...(!open && count ? [el('span', { class: 'chat__count', text: count > 99 ? '99+' : String(count) })] : []));
+    button.setAttribute('aria-label', open ? 'Close chat' : count ? `Crew chat, ${count} new message${count === 1 ? '' : 's'}` : 'Crew chat');
+  }
+  function setUnread(crewId, count) {
+    unread[crewId] = count;
+    document.querySelectorAll(`[data-crew-chat="${crewId}"]`).forEach((b) => paintChatButton(b, count));
+  }
+  if (userId) {
+    const poll = setInterval(async () => {
+      if (!document.querySelector('[data-crew-chat]')) { clearInterval(poll); return; }
+      if (document.hidden) return;
+      const fresh = await crewUnread(userId).catch(() => null);
+      if (!fresh) return;
+      for (const b of document.querySelectorAll('[data-crew-chat]')) {
+        const id = b.getAttribute('data-crew-chat');
+        if (b.getAttribute('aria-expanded') !== 'true') setUnread(id, fresh[id] ?? 0);
+      }
+    }, 20000);
+  }
+
   // Group chat for the crew starter and approved runners. Refreshes every 8 seconds while open.
   function chatPanel(crew) {
     const list = el('div', { class: 'chat__list', role: 'log', 'aria-live': 'polite', 'aria-label': `${crew.name} chat` });
@@ -174,6 +198,8 @@ export async function renderRun({ session, navigate }) {
       const key = messages.map((m) => `${m.id}${m.removed ? 'x' : ''}`).join(',');
       if (key === lastKey) return;
       lastKey = key;
+      markCrewChatRead(crew.id, userId).catch(() => {});
+      setUnread(crew.id, 0);
       const nearBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 60;
       list.replaceChildren(...(messages.length ? messages.map((m) => {
         const mine = m.sender_id === userId;
@@ -258,11 +284,12 @@ export async function renderRun({ session, navigate }) {
     const { button: reportButton, holder } = reportControl({ kind: 'crew', itemId: crew.id, session, navigate });
     const inside = crew.own || crew.status === 'approved';
     const chatBox = el('div', { class: 'crew__chat' });
-    const chatButton = inside ? el('button', { type: 'button', class: 'text-button chat__toggle', 'aria-expanded': 'false', text: 'Crew chat' }) : null;
+    const chatButton = inside ? el('button', { type: 'button', class: 'text-button chat__toggle', 'aria-expanded': 'false', 'data-crew-chat': crew.id }) : null;
+    if (chatButton) paintChatButton(chatButton, unread[crew.id] ?? 0);
     chatButton?.addEventListener('click', () => {
       const open = chatButton.getAttribute('aria-expanded') === 'true';
       chatButton.setAttribute('aria-expanded', String(!open));
-      chatButton.textContent = open ? 'Crew chat' : 'Close chat';
+      paintChatButton(chatButton, open ? (unread[crew.id] ?? 0) : 0);
       chatBox.replaceChildren(...(open ? [] : [chatPanel(crew)]));
     });
     const row = el('div', { class: 'crew' }, [

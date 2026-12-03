@@ -118,3 +118,22 @@ test('crew chat: only the starter and approved runners; checks, rate limit, remo
   for (let i = 0; i < 9; i++) await c.sendCrewMessage(crew.id, `m${i}`, 'starter', 'Thabo M.');
   await assert.rejects(c.sendCrewMessage(crew.id, 'too many', 'starter', 'Thabo M.'), (e) => /Slow down/.test(e.message));
 });
+
+test('crew chat unread count: others’ messages since you last looked', async () => {
+  const data = new Map();
+  const store = { getItem: (k) => data.get(k) ?? null, setItem: (k, v) => data.set(k, String(v)), removeItem: (k) => data.delete(k) };
+  const c = createDemoCommunity(store);
+  await c.createCrew('starter', { name: 'Night Owls', area: 'Pretoria', days: ['Tue'], time: '19:00', pace: '' });
+  const crew = (await c.listCrews('starter')).find((x) => x.name === 'Night Owls');
+  await c.requestCrew(crew.id, 'runner', '', 'Lerato K.');
+  await c.decideCrew(crew.id, 'runner', true, 'starter');
+  await c.sendCrewMessage(crew.id, 'One', 'runner', 'Lerato K.');
+  await c.sendCrewMessage(crew.id, 'Two', 'runner', 'Lerato K.');
+  await c.sendCrewMessage(crew.id, 'Mine', 'starter', 'Thabo M.');
+  assert.equal((await c.crewUnread('starter'))[crew.id], 2, 'own messages do not count');
+  assert.equal((await c.crewUnread('runner'))[crew.id], 1);
+  await c.markCrewChatRead(crew.id, 'starter');
+  assert.equal((await c.crewUnread('starter'))[crew.id], undefined, 'read clears it');
+  assert.deepEqual(await c.crewUnread('stranger'), {}, 'outsiders get nothing');
+  await assert.rejects(c.markCrewChatRead(crew.id, 'stranger'), (e) => e.code === '42501');
+});

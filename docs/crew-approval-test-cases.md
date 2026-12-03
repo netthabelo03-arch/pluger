@@ -24,3 +24,5 @@ Live app, two accounts (A starts a crew, B asks to join). `supabase/013_crew_app
 | CA-18 | Chat | Checks | Send an empty message; paste 600 characters; send 11 messages in one minute | "Write a message first." / "Keep it under 500 characters." / "Slow down: 10 messages a minute at most."; nothing extra is saved. | |
 | CA-19 | Chat | Remove | A runner removes their own message; the starter removes someone else's | Both show "Message removed" for everyone; a runner cannot remove someone else's message. | |
 | CA-20 | Chat | Leaving | A runner leaves the crew | They no longer see "Crew chat" or the messages; their old messages stay with their name. | |
+| CA-21 | Chat | Unread count | Runner A posts 2 messages; runner B opens Run safe | "Crew chat" on that crew shows a gold "2"; your own messages never count; a screen reader hears "Crew chat, 2 new messages". | |
+| CA-22 | Chat | Clears on read | B opens the chat, closes it, then opens Pluger on another phone | The count is gone on both; a new message from A brings it back within about 20 seconds. | |
