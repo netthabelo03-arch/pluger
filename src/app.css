@@ -229,6 +229,8 @@ select.input--small { width: auto; flex: 1; min-width: 150px; }
 .shop-cover { height: 150px; margin: 0 -20px; background: var(--color-accent); overflow: hidden; }
 .shop-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .shop-cover--live { position: relative; }
+.shop-cover--live .live-grid { filter: blur(4px) saturate(1.1); }
+.shop-cover--live::after { content: ''; position: absolute; inset: 0; background: rgb(255 46 136 / 0.55); pointer-events: none; }
 .live-grid { display: flex; gap: 6px; width: max-content; height: 100%; padding: 6px 0; box-sizing: border-box; animation: live-drift 60s linear infinite; }
 .live-grid__half { display: grid; grid-template-rows: repeat(2, minmax(0, 1fr)); grid-auto-flow: column; grid-auto-columns: 66px; gap: 6px; height: 100%; }
 .live-grid__tile { border-radius: 10px; overflow: hidden; background: rgb(255 255 255 / 0.85); }
