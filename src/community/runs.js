@@ -126,6 +126,17 @@ export function personalBests(runs) {
   return { longest, fastest, bestWeekKm: Math.max(...byWeek.values()) / 1000 };
 }
 
+/** How a run felt: one choice, shown on the run and in the list. */
+export const FEELS = [
+  { id: 'energetic', name: 'Energetic' },
+  { id: 'strong', name: 'Strong' },
+  { id: 'good', name: 'Good' },
+  { id: 'okay', name: 'Okay' },
+  { id: 'tired', name: 'Tired' },
+  { id: 'sore', name: 'Sore' },
+];
+export const feelName = (id) => FEELS.find((f) => f.id === id)?.name ?? '';
+
 /** A friendly default name, like the Nike app: "Thursday Morning Run". */
 export function runName(startedAt) {
   const d = new Date(startedAt);
@@ -136,12 +147,12 @@ export function runName(startedAt) {
 
 // ---------------------------------------------------------------- storage
 
-const RUN_COLUMNS = 'id, title, note, started_at, duration_s, distance_m, path, splits, source, created_at';
+const RUN_COLUMNS = 'id, title, note, feel, started_at, duration_s, distance_m, path, splits, source, created_at';
 
 const supabaseRuns = {
   async list() {
     const client = await getClient();
-    const { data, error } = await client.from('runs').select('id, title, note, started_at, duration_s, distance_m, source, created_at').order('started_at', { ascending: false }).limit(500);
+    const { data, error } = await client.from('runs').select('id, title, note, feel, started_at, duration_s, distance_m, source, created_at').order('started_at', { ascending: false }).limit(500);
     if (error) throw error;
     return data;
   },
@@ -157,9 +168,9 @@ const supabaseRuns = {
     if (error) throw error;
     return data.id;
   },
-  async rename(id, title, note) {
+  async rename(id, title, note, _userId, feel = null) {
     const client = await getClient();
-    const { error } = await client.from('runs').update({ title, note }).eq('id', id);
+    const { error } = await client.from('runs').update({ title, note, feel }).eq('id', id);
     if (error) throw error;
   },
   async remove(id) {
@@ -181,7 +192,7 @@ export function createDemoRuns(store = globalThis.localStorage) {
       put(userId, [{ id, title: '', note: '', path: [], splits: [], source: 'gps', ...run, created_at: new Date().toISOString() }, ...load(userId)]);
       return id;
     },
-    async rename(id, title, note, userId) { put(userId, load(userId).map((r) => (r.id === id ? { ...r, title, note } : r))); },
+    async rename(id, title, note, userId, feel = null) { put(userId, load(userId).map((r) => (r.id === id ? { ...r, title, note, feel } : r))); },
     async remove(id, userId) { put(userId, load(userId).filter((r) => r.id !== id)); },
   };
 }
@@ -191,5 +202,5 @@ const use = () => (isConfigured() ? supabaseRuns : (demo ??= createDemoRuns()));
 export const listRuns = (userId) => use().list(userId);
 export const getRun = (id, userId) => use().get(id, userId);
 export const saveRun = (run, userId) => use().save(run, userId);
-export const renameRun = (id, title, note, userId) => use().rename(id, title, note, userId);
+export const renameRun = (id, title, note, userId, feel) => use().rename(id, title, note, userId, feel);
 export const deleteRun = (id, userId) => use().remove(id, userId);

@@ -14,7 +14,7 @@
 | MA-10 | List | Personal bests | After several runs | Longest run, fastest pace (only runs of 1 km or more), best week and all-time total are right. | |
 | MA-11 | List | Past runs | Scroll down | Runs grouped by month (newest first) with the month's km; each shows name, day, km, pace and time. | |
 | MA-12 | Detail | Splits | Open a 5 km run | 5 split rows; the fastest kilometre's bar is gold. | |
-| MA-13 | Detail | Rename and note | Change the name to "Park run", add "Felt strong", Save | "Saved."; the list shows "Park run". | |
+| MA-13 | Detail | Name your run | Type "Park run" as Run name, tap Energetic under "How did it feel?", add a note, Save | "Saved."; the run shows "Felt energetic" under its date; the list shows "Park run · Felt energetic". Tapping the chosen feeling again clears it. | |
 | MA-14 | Detail | Delete | Delete this run, tap again | Gone from the list and totals. | |
 | MA-15 | GPS only | No typing in runs | Open My activity | There is no way to add a run by hand; runs come only from Start a run. | |
 | MA-16 | GPS only | Database | Try to save a run without a route, or marked as typed in (database call) | Refused. | |

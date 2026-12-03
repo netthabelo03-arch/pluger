@@ -1,6 +1,7 @@
 // My activity: run maths and the demo store.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import {
   metresBetween, acceptPoint, paceText, kmText, timeText, thinPath, kmSplits, totals, weeklyKm,
   personalBests, runName, createDemoRuns, weekStart,
@@ -97,4 +98,17 @@ test('run map: tiles, zoom, and hiding the start and finish', async () => {
   const trimmed = trimEnds(line, 200);
   assert.ok(trimmed.length < 70 && trimmed.length > 50, `about 200 m gone at each end, kept ${trimmed.length}`);
   assert.equal(trimEnds(line.slice(0, 40), 200).length, 40, 'too short to trim: kept whole');
+});
+
+test('how a run felt: saved with the name and note', async () => {
+  const { FEELS, feelName } = await import('../src/community/runs.js');
+  assert.deepEqual(FEELS.map((f) => f.id), ['energetic', 'strong', 'good', 'okay', 'tired', 'sore']);
+  assert.equal(feelName('energetic'), 'Energetic');
+  const data = new Map();
+  const r = createDemoRuns({ getItem: (k) => data.get(k) ?? null, setItem: (k, v) => data.set(k, String(v)) });
+  const id = await r.save({ started_at: '2026-12-01T05:30:00Z', duration_s: 1800, distance_m: 5000 }, 'a');
+  await r.rename(id, 'Hill day', '', 'a', 'energetic');
+  assert.equal((await r.list('a'))[0].feel, 'energetic');
+  const sql = readFileSync(new URL('../supabase/032_run_feel.sql', import.meta.url), 'utf8');
+  for (const f of FEELS) assert.match(sql, new RegExp(`'${f.id}'`));
 });

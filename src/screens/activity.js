@@ -6,7 +6,7 @@
 
 import {
   acceptPoint, paceText, kmText, timeText, thinPath, kmSplits, totals, weeklyKm, personalBests, runName,
-  weekStart, listRuns, getRun, saveRun, renameRun, deleteRun,
+  weekStart, FEELS, feelName, listRuns, getRun, saveRun, renameRun, deleteRun,
 } from '../community/runs.js';
 import { screenHead, needLogin } from '../community/ui.js';
 import { routeMap } from '../community/runmap.js';
@@ -53,7 +53,7 @@ export async function renderActivity({ session, navigate }) {
   const list = groups.length ? groups.flatMap((g) => [
     el('h3', { class: 'act-month', text: `${g.month} · ${kmText(totals(g.runs).metres)} km` }),
     ...g.runs.map((r) => el('a', { href: `#/run/activity/${r.id}`, class: 'act-run' }, [
-      el('div', { class: 'act-run__head' }, [el('b', { text: r.title || runName(r.started_at) }), el('span', { class: 'line__meta', text: `${day(r.started_at)}` })]),
+      el('div', { class: 'act-run__head' }, [el('b', { text: r.title || runName(r.started_at) }), el('span', { class: 'line__meta', text: `${day(r.started_at)}${r.feel ? ` · Felt ${feelName(r.feel).toLowerCase()}` : ''}` })]),
       el('div', { class: 'act-run__stats' }, [stat(kmText(r.distance_m), 'km'), stat(paceText(r.duration_s, r.distance_m), 'pace /km'), stat(timeText(r.duration_s), 'time')]),
     ])),
   ]) : [el('p', { class: 'lead', text: 'No runs yet. Press Start a run before you head out, and your runs will show here.' })];
@@ -287,16 +287,35 @@ export async function renderRunDetail({ session, navigate, route }) {
     el('span', { class: 'act-split__pace', text: timeText(s.seconds) }),
   ]));
 
-  const title = el('input', { class: 'input', maxlength: '60', value: run.title || '', placeholder: name, 'aria-label': 'Run name' });
-  const note = el('textarea', { class: 'input', rows: '2', maxlength: '300', placeholder: 'How did it feel?', 'aria-label': 'Note' });
+  const title = el('input', { class: 'input', id: 'run-name', maxlength: '60', value: run.title || '', placeholder: name });
+  let feel = run.feel ?? null;
+  const feelButtons = FEELS.map((f) => {
+    const b = el('button', { type: 'button', class: 'chip-link feel-chip', 'aria-pressed': String(feel === f.id), text: f.name });
+    b.addEventListener('click', () => {
+      feel = feel === f.id ? null : f.id;
+      feelButtons.forEach((x, i) => x.setAttribute('aria-pressed', String(FEELS[i].id === feel)));
+    });
+    return b;
+  });
+  const note = el('textarea', { class: 'input', id: 'run-note', rows: '2', maxlength: '300', placeholder: 'Anything to remember? Like "hills felt easier".' });
   note.value = run.note || '';
   const message = messageBox();
-  const saveBtn = el('button', { type: 'submit', class: 'button button--quiet button--small', text: 'Save name and note' });
-  const editForm = el('form', { class: 'act-edit' }, [title, note, message.node, saveBtn]);
+  const saveBtn = el('button', { type: 'submit', class: 'button button--primary button--small', text: 'Save' });
+  const editForm = el('form', { class: 'act-edit' }, [
+    el('label', { class: 'field__label', for: 'run-name', text: 'Run name' }), title,
+    el('span', { class: 'field__label', id: 'feel-label', text: 'How did it feel?' }),
+    el('div', { class: 'chips feel-chips', role: 'group', 'aria-labelledby': 'feel-label' }, feelButtons),
+    el('label', { class: 'field__label', for: 'run-note', text: 'Note (optional)' }), note,
+    message.node, saveBtn,
+  ]);
   editForm.addEventListener('submit', (event) => {
     event.preventDefault();
     whileBusy(saveBtn, 'Saving…', async () => {
-      try { await renameRun(run.id, title.value.trim().slice(0, 60), note.value.trim().slice(0, 300), userId); message.show('Saved.', 'success'); } catch (e) { message.show(friendlyAuthError(e)); }
+      try {
+        await renameRun(run.id, title.value.trim().slice(0, 60), note.value.trim().slice(0, 300), userId, feel);
+        run.feel = feel;
+        message.show('Saved.', 'success');
+      } catch (e) { message.show(friendlyAuthError(e)); }
     });
   });
   const remove = el('button', { type: 'button', class: 'text-button act-delete', text: 'Delete this run' });
@@ -310,13 +329,13 @@ export async function renderRunDetail({ session, navigate, route }) {
 
   return [
     screenHead(name, '#/run/activity'),
-    el('p', { class: 'line__meta', text: `${new Date(run.started_at).toLocaleString('en-ZA', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' })}` }),
+    el('p', { class: 'line__meta', text: `${new Date(run.started_at).toLocaleString('en-ZA', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' })}${run.feel ? ` · Felt ${feelName(run.feel).toLowerCase()}` : ''}` }),
     el('div', { class: 'act-hero' }, [el('b', { text: kmText(run.distance_m) }), el('span', { text: 'kilometres' })]),
     el('div', { class: 'act-stats act-stats--three' }, [stat(paceText(run.duration_s, run.distance_m), 'avg pace /km'), stat(timeText(run.duration_s), 'time'), stat(String(splits.length || '–'), 'full km')]),
     map,
     scoreCard,
     ...(splitRows.length ? [el('section', { class: 'act-card' }, [el('h2', { class: 'section-title', text: 'Splits' }), el('div', { class: 'act-splits' }, splitRows), el('p', { class: 'field__hint', text: 'Time for each full kilometre. Your fastest is in gold.' })])] : []),
-    el('details', { class: 'act-card' }, [el('summary', { text: 'Name and note' }), editForm]),
+    el('section', { class: 'act-card' }, [el('h2', { class: 'section-title', text: 'Name your run' }), editForm]),
     remove,
     tabBar('home'),
   ];

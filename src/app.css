@@ -769,7 +769,10 @@ button.avatar { border: 0; cursor: pointer; font-family: var(--font-heading); }
 .act-split__track i { display: block; height: 100%; border-radius: 5px; background: var(--color-text-muted); }
 .act-split--best .act-split__track i { background: var(--color-accent); }
 .act-split__pace { text-align: right; font-weight: 700; }
-.act-edit { display: grid; gap: 8px; margin-top: 8px; }
+.act-edit { display: grid; gap: 8px; }
+.act-edit .button { justify-self: start; min-width: 120px; }
+.feel-chips { flex-wrap: wrap; overflow: visible; margin: 0; padding: 0; }
+.feel-chip[aria-pressed="true"] { background: var(--color-accent); border-color: var(--color-accent); color: var(--color-on-accent); }
 .act-delete { align-self: flex-start; color: var(--color-danger); }
 .rec { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 24px 16px; border-radius: var(--radius-card); background: #0E0E0E; color: #fff; text-align: center; }
 .rec__km { font-family: var(--font-heading); font-weight: 900; font-size: 96px; line-height: 1; color: var(--color-accent); font-variant-numeric: tabular-nums; }
