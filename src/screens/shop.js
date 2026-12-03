@@ -29,10 +29,30 @@ export function reviewCard(review, shopName) {
   ]);
 }
 
-/** Cover photo, or a pink band of the shop's top products when there is none. */
+/** Photos for the live cover: the shop's products, repeated to fill the grid. */
+export function coverTiles(products, count = 48) {
+  const photos = products.map((p) => p.photos?.[0]).filter(Boolean);
+  if (!photos.length) return [];
+  // A fixed shuffle, so neighbours differ whether the grid has 2 rows (phone) or 3 (laptop).
+  let seed = 7;
+  let last = -1;
+  return Array.from({ length: count }, () => {
+    seed = (seed * 1103515245 + 12345) % 2147483648;
+    let pick = seed % photos.length;
+    if (photos.length > 1 && pick === last) pick = (pick + 1) % photos.length;
+    last = pick;
+    return photos[pick];
+  });
+}
+
+/** Cover photo; without one, a live grid of the shop's products drifting across the pink. */
 function cover(shop, products) {
   if (shop.cover_path) return el('div', { class: 'shop-cover' }, [el('img', { src: photoUrl(shop.cover_path), alt: '', loading: 'lazy' })]);
-  return el('div', { class: 'shop-cover shop-cover--made', 'aria-hidden': 'true' }, products.slice(0, 6).map((p) => el('div', { class: 'shop-cover__item' }, [productPhoto(p.photos?.[0], '')])));
+  const tiles = coverTiles(products);
+  if (!tiles.length) return el('div', { class: 'shop-cover shop-cover--plain', 'aria-hidden': 'true' });
+  // Two identical halves, so the drift can loop without a jump.
+  const half = () => el('div', { class: 'live-grid__half' }, tiles.map((photo) => el('div', { class: 'live-grid__tile' }, [productPhoto(photo, '')])));
+  return el('div', { class: 'shop-cover shop-cover--live', 'aria-hidden': 'true' }, [el('div', { class: 'live-grid' }, [half(), half()])]);
 }
 
 function logo(shop) {
