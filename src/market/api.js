@@ -14,7 +14,7 @@ import { shrinkPhoto, blobToDataUrl } from './photos.js';
 const BUCKET = 'product-photos';
 const CHECKS_BUCKET = 'seller-checks';
 const CHECK_COLUMNS = 'shop_id, owner_id, id_photo, selfie, stock_photo, checklist, call_notes, decided_by, decided_at, documents_deleted_at, created_at';
-const SHOP_COLUMNS = 'id, owner_id, name, about, city, phone, status, invited, demo, logo_path, cover_path, feature_path, feature_kind, created_at';
+const SHOP_COLUMNS = 'id, owner_id, name, about, city, phone, status, invited, demo, logo_path, cover_path, feature_path, feature_kind, feature_start, feature_end, created_at';
 const PRODUCT_COLUMNS = `id, shop_id, title, description, category, subcategory, audience, status, review_note, price_cents, stock, sold_out_at, sold_count, view_count, photos, hidden, created_at, shop:shops!inner(${SHOP_COLUMNS})`;
 
 const VIDEO_BUCKET = 'shop-videos';
@@ -26,7 +26,7 @@ export const VIDEO_MAX_SECONDS = 60;
 export function checkShopVideo({ type, size, seconds = null }) {
   if (!VIDEO_TYPES.includes(type)) return { ok: false, error: 'Choose an MP4, WebM or MOV video.' };
   if (size > VIDEO_MAX_BYTES) return { ok: false, error: 'That video is too big. Choose one under 25 MB.' };
-  if (seconds !== null && seconds > VIDEO_MAX_SECONDS + 0.5) return { ok: false, error: 'Keep the video to 1 minute or less.' };
+  if (seconds !== null && seconds > VIDEO_MAX_SECONDS + 0.5) return { ok: false, error: 'Trim the video to 1 minute or less.' };
   return { ok: true };
 }
 
@@ -327,7 +327,7 @@ export function createDemoMarket(store = pickStore()) {
     async clearShopLook(shopId) {
       const data = load();
       const shop = data.shops.find((s) => s.id === shopId);
-      if (shop) Object.assign(shop, { logo_path: null, cover_path: null, feature_path: null, feature_kind: null });
+      if (shop) Object.assign(shop, { logo_path: null, cover_path: null, feature_path: null, feature_kind: null, feature_start: null, feature_end: null });
       save(data);
     },
     async shopListing(shopId) {

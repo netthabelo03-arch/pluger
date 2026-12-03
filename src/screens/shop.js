@@ -3,7 +3,8 @@
 // Products (types and sorting), Reviews (with the star breakdown) and About
 // (the trust strip and a highlighted review).
 
-import { getShop, shopListing, photoUrl, videoUrl } from '../market/api.js';
+import { getShop, shopListing, photoUrl } from '../market/api.js';
+import { clipVideo } from '../market/clip.js';
 import { shopStats, shopReviews, starsText } from '../market/reviews.js';
 import { followedIds, setFollow, savedIds, setSaved } from '../market/saved.js';
 import { shopInitials, shopCategories, sortShopProducts, bestSellerId, starBreakdown, highlightReview, adFor, SHOP_SORTS } from '../market/shop-page.js';
@@ -62,8 +63,7 @@ function cover(shop, products) {
 function feature(shop) {
   if (!shop.feature_path) return null;
   if (shop.feature_kind === 'video') {
-    const v = el('video', { class: 'shop-feature__media', src: videoUrl(shop.feature_path), muted: '', loop: '', playsinline: '', autoplay: '', preload: 'metadata', controls: '', 'aria-label': `${shop.name} video` });
-    v.muted = true;
+    const v = clipVideo(shop, { class: 'shop-feature__media', controls: '', 'aria-label': `${shop.name} video` });
     if (globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches) v.removeAttribute('autoplay');
     return el('div', { class: 'shop-feature' }, [v]);
   }

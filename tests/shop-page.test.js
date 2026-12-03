@@ -104,10 +104,25 @@ test('shop feature video: type, size and length are checked before upload', asyn
   assert.equal(checkShopVideo({ type: 'video/quicktime', size: 5e6 }).ok, true, 'length unknown is allowed');
   assert.match(checkShopVideo({ type: 'video/avi', size: 5e6 }).error, /MP4, WebM or MOV/);
   assert.match(checkShopVideo({ type: 'video/mp4', size: VIDEO_MAX_BYTES + 1 }).error, /25 MB/);
-  assert.match(checkShopVideo({ type: 'video/mp4', size: 5e6, seconds: 75 }).error, /1 minute/);
+  assert.match(checkShopVideo({ type: "video/mp4", size: 5e6, seconds: 75 }).error, /Trim the video to 1 minute/);
   assert.equal(videoUrl(''), '');
   assert.equal(videoUrl('blob:x'), 'blob:x');
   const sql = readFileSync(new URL('../supabase/025_shop_feature.sql', import.meta.url), 'utf8');
   assert.match(sql, /'shop-videos', 'shop-videos', true, 26214400/);
   assert.match(sql, /feature_path.*own shop/s);
+});
+
+test('editors: filters and video trims behave like the iPhone', async () => {
+  const { filterString, zoomLimits, clampOffset } = await import('../src/market/cropper.js');
+  const { clampTrim, clock } = await import('../src/market/video-editor.js');
+  assert.equal(filterString('original'), 'none');
+  assert.equal(filterString('mono', { light: 120 }), 'grayscale(1) contrast(1.1) brightness(1.2)');
+  const wide = zoomLimits(1000, 1000, 320, 180);
+  assert.deepEqual([wide.min, wide.cover], [0.18, 0.32], '16:9 frame: whole photo fits the height, cover fills the width');
+  assert.deepEqual(clampOffset({ x: 0, y: 50 }, 320, 320, 320, 180), { x: 0, y: 0 });
+  assert.deepEqual(clampTrim({ start: 0, end: 200 }, 150, 'end'), { start: 90, end: 150 }, 'end past the limit pulls the start along');
+  assert.deepEqual(clampTrim({ start: 10, end: 90 }, 150, 'start'), { start: 10, end: 70 }, 'start keeps at most 60 seconds');
+  assert.deepEqual(clampTrim({ start: 20, end: 20.2 }, 150, 'end'), { start: 19.2, end: 20.2 }, 'at least 1 second');
+  assert.deepEqual(clampTrim({ start: 0, end: 30 }, 12, 'end'), { start: 0, end: 12 });
+  assert.equal(clock(65), '1:05');
 });

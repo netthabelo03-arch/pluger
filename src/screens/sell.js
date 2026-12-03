@@ -1,8 +1,11 @@
 // Sell: apply to open a shop (with the trust checks), wait for approval, then
 // manage products. Also the shop details form (#/sell/shop).
 
-import { myShop, openShop, updateShop, shopProducts, setHidden, submitChecks, getChecks, uploadPhoto, uploadVideo, photoUrl, videoUrl, checkShopVideo, VIDEO_TYPES } from '../market/api.js';
+import { myShop, openShop, updateShop, shopProducts, setHidden, submitChecks, getChecks, uploadPhoto, uploadVideo, photoUrl, checkShopVideo, VIDEO_TYPES } from '../market/api.js';
 import { shopInitials } from '../market/shop-page.js';
+import { cropPhoto } from '../market/cropper.js';
+import { trimVideo, clock } from '../market/video-editor.js';
+import { clipVideo } from '../market/clip.js';
 import { checkShop, checkApplicationPhotos, PHOTO_TYPES } from '../market/validate.js';
 import { formatRand, sellerShare, COMMISSION_RATE } from '../market/money.js';
 import { PRODUCT_STATUS, NEW_SELLER, canAddProduct } from '../market/review.js';
@@ -276,9 +279,12 @@ function shopLook(shop) {
       if (!file) return;
       if (!PHOTO_TYPES.includes(file.type)) { message.show('Choose a JPG, PNG or WebP photo.'); return; }
       if (file.size > 8 * 1024 * 1024) { message.show('That photo is too big. Choose one under 8 MB.'); return; }
-      whileBusy(choose, 'Uploading…', async () => {
-        try { await save(await uploadPhoto(shop.id, file)); message.show(`${label} saved. It shows on your shop page now.`, 'success'); } catch (e) { message.show(friendlyAuthError(e)); }
-      }).then(relabel);
+      cropPhoto(file, { title: `Edit your ${label.toLowerCase()}`, hint: 'Drag to move, pinch or slide to zoom, rotate, and try a filter.' }).catch(() => null).then((edited) => {
+        if (!edited) return;
+        whileBusy(choose, 'Uploading…', async () => {
+          try { await save(await uploadPhoto(shop.id, edited)); message.show(`${label} saved. It shows on your shop page now.`, 'success'); } catch (e) { message.show(friendlyAuthError(e)); }
+        }).then(relabel);
+      });
     });
     remove.addEventListener('click', () => whileBusy(remove, '…', async () => {
       try { await save(null); message.show(`${label} removed.`, 'success'); } catch (e) { message.show(friendlyAuthError(e)); }
@@ -303,41 +309,43 @@ function shopLook(shop) {
       remove.hidden = !shop.feature_path;
       choose.textContent = label();
       box.replaceChildren(!shop.feature_path ? el('span', { class: 'look-empty', text: 'Nothing yet' })
-        : shop.feature_kind === 'video' ? el('video', { src: videoUrl(shop.feature_path), muted: '', loop: '', playsinline: '', autoplay: '', 'aria-label': 'Your shop video' })
+        : shop.feature_kind === 'video' ? clipVideo(shop, { 'aria-label': 'Your shop video' })
           : el('img', { src: photoUrl(shop.feature_path), alt: 'Your feature picture' }));
       const v = box.querySelector('video'); if (v) { v.muted = true; v.play?.().catch(() => {}); }
     };
     draw();
-    const save = async (path, kind) => {
-      const saved = await updateShop(shop.id, { feature_path: path, feature_kind: kind });
-      Object.assign(shop, { feature_path: saved?.feature_path ?? path, feature_kind: saved?.feature_kind ?? kind });
+    const save = async (path, kind, clip = null) => {
+      const fields = { feature_path: path, feature_kind: kind, feature_start: clip?.start ?? null, feature_end: clip?.end ?? null };
+      const saved = await updateShop(shop.id, fields);
+      Object.assign(shop, { ...fields, ...(saved ? { feature_path: saved.feature_path, feature_kind: saved.feature_kind, feature_start: saved.feature_start ?? fields.feature_start, feature_end: saved.feature_end ?? fields.feature_end } : {}) });
       draw();
     };
-    const videoSeconds = (file) => new Promise((resolve) => {
-      const v = document.createElement('video');
-      const url = URL.createObjectURL(file);
-      v.preload = 'metadata';
-      v.onloadedmetadata = () => { URL.revokeObjectURL(url); resolve(Number.isFinite(v.duration) ? v.duration : null); };
-      v.onerror = () => { URL.revokeObjectURL(url); resolve(null); };
-      v.src = url;
-    });
     picker.addEventListener('change', async () => {
       const file = picker.files?.[0];
       picker.value = '';
       if (!file) return;
-      const isVideo = file.type.startsWith('video/');
-      if (isVideo) {
-        const check = checkShopVideo({ type: file.type, size: file.size, seconds: await videoSeconds(file) });
+      if (file.type.startsWith('video/')) {
+        const first = checkShopVideo({ type: file.type, size: file.size });
+        if (!first.ok) { message.show(first.error); return; }
+        const clip = await trimVideo(file);
+        if (!clip) return;
+        const known = clip.duration > 0;
+        const check = checkShopVideo({ type: file.type, size: file.size, seconds: known ? clip.end - clip.start : null });
         if (!check.ok) { message.show(check.error); return; }
-      } else {
-        if (!PHOTO_TYPES.includes(file.type)) { message.show('Choose a JPG, PNG or WebP photo, or an MP4, WebM or MOV video.'); return; }
-        if (file.size > 8 * 1024 * 1024) { message.show('That photo is too big. Choose one under 8 MB.'); return; }
+        whileBusy(choose, 'Uploading…', async () => {
+          try {
+            await save(await uploadVideo(shop.id, file), 'video', known ? { start: clip.start, end: clip.end } : null);
+            message.show(known ? `Video saved (${clock(clip.start)} to ${clock(clip.end)}). It shows next to your shop name now.` : 'Video saved. It shows next to your shop name now.', 'success');
+          } catch (e) { message.show(friendlyAuthError(e)); }
+        }).then(draw);
+        return;
       }
+      if (!PHOTO_TYPES.includes(file.type)) { message.show('Choose a JPG, PNG or WebP photo, or an MP4, WebM or MOV video.'); return; }
+      if (file.size > 8 * 1024 * 1024) { message.show('That photo is too big. Choose one under 8 MB.'); return; }
+      const edited = await cropPhoto(file, { aspect: 16 / 9, title: 'Edit your picture', hint: 'Drag to move, pinch or slide to zoom, rotate, and try a filter. It shows wide, next to your shop name.' }).catch(() => null);
+      if (!edited) return;
       whileBusy(choose, 'Uploading…', async () => {
-        try {
-          await save(isVideo ? await uploadVideo(shop.id, file) : await uploadPhoto(shop.id, file), isVideo ? 'video' : 'photo');
-          message.show(`${isVideo ? 'Video' : 'Picture'} saved. It shows next to your shop name now.`, 'success');
-        } catch (e) { message.show(friendlyAuthError(e)); }
+        try { await save(await uploadPhoto(shop.id, edited), 'photo'); message.show('Picture saved. It shows next to your shop name now.', 'success'); } catch (e) { message.show(friendlyAuthError(e)); }
       }).then(draw);
     });
     remove.addEventListener('click', () => whileBusy(remove, '…', async () => {
@@ -346,7 +354,7 @@ function shopLook(shop) {
     return el('div', { class: 'look-piece look-piece--wide' }, [
       el('b', { text: 'Feature picture or video' }),
       box,
-      el('p', { class: 'field__hint', text: 'Shows next to your shop name (under it on a phone). A photo, or a video up to 1 minute and 25 MB (MP4, WebM or MOV). Videos play on mute and loop.' }),
+      el('p', { class: 'field__hint', text: 'Shows next to your shop name (under it on a phone). A photo you can crop, rotate and filter, or a video up to 25 MB (MP4, WebM or MOV) that you trim to 1 minute or less. Videos play on mute and loop.' }),
       el('div', { class: 'line__actions' }, [choose, remove]),
       picker,
     ]);
