@@ -218,8 +218,8 @@ export async function renderSell({ session, navigate }) {
     ...(shop.status === 'approved' ? [el('div', { class: 'feature-cards' }, [
       el('a', { href: '#/sell/orders', class: 'feature-card' }, [el('b', { class: 'feature-card__title', text: 'Orders to send' }), el('span', { class: 'feature-card__about', text: 'Add tracking numbers' })]),
       el('a', { href: '#/sell/wallet', class: 'feature-card' }, [el('b', { class: 'feature-card__title', text: 'Wallet' }), el('span', { class: 'feature-card__about', text: 'Earnings and payouts' })]),
-      el('a', { href: '#/sell/shop', class: 'feature-card feature-card--wide' }, [el('b', { class: 'feature-card__title', text: 'Shop page look' }), el('span', { class: 'feature-card__about', text: 'Logo, cover, and a picture or video' })]),
-    ])] : [el('a', { href: '#/sell/shop', class: 'text-link', text: 'Add your logo, cover, and a picture or video' })]),
+      el('a', { href: '#/sell/shop', class: 'feature-card feature-card--wide' }, [el('b', { class: 'feature-card__title', text: 'Shop page look' }), el('span', { class: 'feature-card__about', text: 'Logo, and a picture or video' })]),
+    ])] : [el('a', { href: '#/sell/shop', class: 'text-link', text: 'Add your logo, and a picture or video' })]),
     ...(shop.status === 'suspended' ? [] : room.ok
       ? [el('a', { href: '#/sell/new', class: 'button button--primary', text: 'Add a product' })]
       : [el('p', { class: 'message message--warning', text: `You have reached the ${NEW_SELLER.maxProducts}-product limit for new sellers.` })]),
@@ -251,7 +251,7 @@ export async function renderSellShop({ session, navigate }) {
   ];
 }
 
-/** Logo and cover for the shop page; saved as soon as they are chosen. */
+/** Logo and a feature picture or video for the shop page; saved as soon as they are chosen. */
 function shopLook(shop) {
   const message = messageBox();
   const piece = (key, label, hint, preview) => {
@@ -354,14 +354,11 @@ function shopLook(shop) {
 
   return el('section', { class: 'stack look', id: 'look' }, [
     el('h2', { class: 'section-title', text: 'How your shop page looks' }),
-    el('p', { class: 'field__hint', text: 'A logo, a cover photo and a feature picture or video make your shop page feel like your own brand. Only use photos and videos you own; Pluger removes ones that break the rules.' }),
+    el('p', { class: 'field__hint', text: 'A logo and a feature picture or video make your shop page feel like your own brand. The top of your page shows your products moving with short advert lines. Only use photos and videos you own; Pluger removes ones that break the rules.' }),
     el('div', { class: 'look-grid' }, [
       piece('logo', 'Logo', 'Square works best. Without one, your initials show.', () => (shop.logo_path
         ? el('img', { src: photoUrl(shop.logo_path), alt: 'Your logo' })
         : el('span', { class: 'look-initials', text: shopInitials(shop.name) }))),
-      piece('cover', 'Cover photo', 'Wide, like 1200 by 400. Without one, your top products move across the top with short advert lines.', () => (shop.cover_path
-        ? el('img', { src: photoUrl(shop.cover_path), alt: 'Your cover photo' })
-        : el('span', { class: 'look-empty', text: 'Your top products, moving' }))),
       feature,
     ]),
     message.node,

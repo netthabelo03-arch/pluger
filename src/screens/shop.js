@@ -30,7 +30,7 @@ export function reviewCard(review, shopName) {
   ]);
 }
 
-/** Cover photo; without one, the shop's products drift across with short advert lines. */
+/** The top of every shop page: the shop's products drift across with short advert lines. Sellers cannot change it. */
 /** Products for the live cover: each one with a photo, mixed, repeated to fill the strip. */
 export function coverProducts(products, count = 10) {
   const list = products.filter((p) => p.photos?.[0]);
@@ -45,7 +45,6 @@ export function coverProducts(products, count = 10) {
 }
 
 function cover(shop, products) {
-  if (shop.cover_path) return el('div', { class: 'shop-cover' }, [el('img', { src: photoUrl(shop.cover_path), alt: '', loading: 'lazy' })]);
   const items = coverProducts(products);
   if (!items.length) return el('div', { class: 'shop-cover shop-cover--plain', 'aria-hidden': 'true' });
   // A picture, then a short write-up about it, then the next product, and so on.

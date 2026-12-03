@@ -173,11 +173,11 @@ async function decidedShopCard(shop, actions, redraw) {
     }));
     return button;
   });
-  // The shop's logo, cover and feature picture or video (chosen by the seller, not checked first): admins can remove them.
-  const look = [shop.logo_path, shop.cover_path, shop.feature_kind === 'photo' ? shop.feature_path : null].filter(Boolean);
+  // The shop's logo and feature picture or video (chosen by the seller, not checked first): admins can remove them.
+  const look = [shop.logo_path, shop.feature_kind === 'photo' ? shop.feature_path : null].filter(Boolean);
   const video = shop.feature_kind === 'video' ? shop.feature_path : null;
   if (look.length || video) {
-    const clear = el('button', { type: 'button', class: 'button button--quiet button--small', text: 'Remove logo, cover and feature' });
+    const clear = el('button', { type: 'button', class: 'button button--quiet button--small', text: 'Remove logo and feature' });
     clear.addEventListener('click', () => whileBusy(clear, '…', async () => {
       try { await clearShopLook(shop.id); await redraw(); } catch (error) { errorAfter(clear, error); }
     }));
@@ -188,7 +188,7 @@ async function decidedShopCard(shop, actions, redraw) {
     el('span', { class: 'line__meta', text: `${shop.city} · ${showPhone(shop.phone)}${checks?.decided_at ? ` · checked ${checks.decided_at.slice(0, 10)}, ID photos deleted` : ''}` }),
     ...(checks?.call_notes ? [el('p', { class: 'body-text', text: `Call notes: ${checks.call_notes}` })] : []),
     ...(look.length || video ? [el('div', { class: 'admin-look' }, [
-      ...look.map((path) => el('img', { src: photoUrl(path), alt: path === shop.logo_path ? 'Shop logo' : path === shop.cover_path ? 'Shop cover' : 'Shop feature picture' })),
+      ...look.map((path) => el('img', { src: photoUrl(path), alt: path === shop.logo_path ? 'Shop logo' : 'Shop feature picture' })),
       ...(video ? [el('video', { src: videoUrl(video), controls: '', muted: '', preload: 'metadata', 'aria-label': 'Shop video' })] : []),
     ])] : []),
     el('div', { class: 'line__actions' }, buttons),
