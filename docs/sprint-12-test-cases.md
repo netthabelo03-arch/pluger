@@ -25,3 +25,6 @@
 | S12-21 | Stock per size | Order and refund | Order 2 of UK 8, then an admin refunds it | After the order UK 8 goes down by 2 (Sell list shows each size's count); after the refund it goes back up by 2. | |
 | S12-22 | Stock per size | Database | Order more of a size than is left (database call) | Refused: "Only 1 of … left in size S". | |
 | S12-23 | Stock per size | Older product | Edit a shoe saved before this change | The old count is in the first size's box; the seller splits it across the sizes and saves. | |
+| S12-24 | Add to bag | Pop-up | Open a shoe, choose UK 8, press Add 1 (size UK 8) to bag | A pop-up shows "Added to your bag", the product, "Size UK 8 · 1 added · N in your bag", View bag and ×; the Bag tab count goes up. It goes by itself after 5 seconds, when × is pressed, or when you leave the page. | |
+| S12-25 | Add to bag | Button clears | Right after adding | The size is no longer selected ("Size: choose one"), the quantity is back to 1 and the button reads "Add 1 to bag · R…", ready for another size. | |
+| S12-26 | Add to bag | Laptop | Same on a laptop | The pop-up sits bottom right, above the bottom bar, without covering it. | |

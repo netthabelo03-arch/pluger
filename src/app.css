@@ -873,3 +873,15 @@ button.avatar { border: 0; cursor: pointer; font-family: var(--font-heading); }
 .size-count .input { width: 64px; min-height: 40px; padding: 0 8px; text-align: center; }
 .size-count--bad { border-color: var(--color-danger); }
 .size-total { font-weight: 700; margin: 4px 0 0; }
+/* Pop-up after adding to the bag */
+.toast { position: fixed; left: 12px; right: 12px; bottom: calc(84px + env(safe-area-inset-bottom)); z-index: 60; display: flex; align-items: center; gap: 12px; padding: 12px 10px 12px 14px; border-radius: 14px; background: var(--color-text); color: var(--color-ground); box-shadow: 0 10px 30px rgba(0, 0, 0, .25); animation: toast-in .22s ease-out; }
+.toast--out { opacity: 0; transform: translateY(8px); transition: opacity .2s, transform .2s; }
+.toast__tick { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--color-accent); color: var(--color-on-accent); font-weight: 800; }
+.toast__body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.toast__title { font-size: 15px; }
+.toast__detail { font-size: 13px; opacity: .8; overflow-wrap: anywhere; }
+.toast__link { flex: none; padding: 8px 12px; border-radius: 10px; background: var(--color-accent); color: var(--color-on-accent); font-weight: 700; font-size: 14px; text-decoration: none; }
+.toast__close { flex: none; width: 32px; height: 32px; border: 0; background: transparent; color: inherit; font-size: 22px; cursor: pointer; opacity: .7; }
+@keyframes toast-in { from { opacity: 0; transform: translateY(12px); } }
+@media (min-width: 1024px) { .toast { left: auto; right: 24px; bottom: 88px; width: 420px; } }
+@media (prefers-reduced-motion: reduce) { .toast { animation: none; } .toast--out { transition: none; } }

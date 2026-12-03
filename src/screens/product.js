@@ -1,7 +1,7 @@
 // One product: photos, price, shop, stock, and Add to bag.
 
 import { getProduct, countView } from '../market/api.js';
-import { addToBag, readBag, writeBag, MAX_PER_ITEM } from '../market/bag.js';
+import { addToBag, readBag, writeBag, bagCount, MAX_PER_ITEM } from '../market/bag.js';
 import { needsChoice, choiceStock, hasChoiceStock } from '../market/options.js';
 import { formatRand, DELIVERY_NOTE } from '../market/money.js';
 import { categoryLabel } from '../market/catalog.js';
@@ -149,8 +149,12 @@ export async function renderProduct({ session, route, navigate }) {
       message.show(`You already have the most you can add (${result.limit}).`);
     } else {
       writeBag(result.items);
-      message.show(`Added ${result.added}${choice ? ` in ${choices.label.toLowerCase()} ${choice}` : ''} to your bag.`, 'success');
+      message.clear();
+      addedToast(product.title, `${choice ? `${choices.label} ${choice} · ` : ''}${result.added} added · ${bagCount()} in your bag`);
       view.hidden = false;
+      // Clear the choice so the button is ready for the next one.
+      choice = null;
+      choiceButtons.forEach((x) => x.setAttribute('aria-pressed', 'false'));
     }
     qty = 1;
     draw();
@@ -196,4 +200,25 @@ export async function renderProduct({ session, route, navigate }) {
     ]),
     tabBar('search'),
   ];
+}
+
+/** A short pop-up after adding to the bag, with a link to it. Goes by itself after 5 seconds. */
+function addedToast(title, detail) {
+  document.querySelector('.toast')?.remove();
+  const close = el('button', { type: 'button', class: 'toast__close', 'aria-label': 'Close', text: '×' });
+  const toast = el('div', { class: 'toast', role: 'status', 'aria-live': 'polite' }, [
+    el('span', { class: 'toast__tick', 'aria-hidden': 'true', text: '✓' }),
+    el('div', { class: 'toast__body' }, [
+      el('b', { class: 'toast__title', text: 'Added to your bag' }),
+      el('span', { class: 'toast__detail', text: `${title} · ${detail}` }),
+    ]),
+    el('a', { href: '#/bag', class: 'toast__link', text: 'View bag' }),
+    close,
+  ]);
+  const gone = () => { toast.classList.add('toast--out'); setTimeout(() => toast.remove(), 250); };
+  close.addEventListener('click', gone);
+  toast.querySelector('.toast__link').addEventListener('click', () => toast.remove());
+  window.addEventListener('hashchange', () => toast.remove(), { once: true });
+  document.body.append(toast);
+  setTimeout(gone, 5000);
 }
