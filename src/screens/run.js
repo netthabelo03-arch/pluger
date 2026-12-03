@@ -368,11 +368,15 @@ export async function renderRun({ session, navigate }) {
 
   return [
     screenHead('Run safe'),
-    el('a', { href: '#/run/activity', class: 'act-link' }, [
-      el('span', { class: 'act-link__text' }, [el('b', { text: 'My activity' }), el('span', { text: 'Record a run and see your past runs, pace and splits' })]),
-      el('span', { class: 'act-link__go', 'aria-hidden': 'true', text: '›' }),
+    el('div', { class: 'run-top' }, [
+      share,
+      el('div', { class: 'share-card act-card-top' }, [
+        el('b', { class: 'share-card__title', text: 'My activity' }),
+        el('span', { text: 'Record your run, see your past runs and share a score card.' }),
+        el('a', { href: '#/run/record', class: 'button button--primary', text: 'Start a run' }),
+        el('a', { href: '#/run/activity', class: 'text-link', text: 'My past runs' }),
+      ]),
     ]),
-    share,
     el('div', { class: 'filters' }, [area, near]),
     nearNote,
     el('div', { class: 'section-head' }, [el('h2', { class: 'section-title', text: areaFilter ? `Crews in ${areaFilter}` : 'Crews' }), el('a', { href: '#/run/crew', class: 'see-all', text: 'Start a crew' })]),

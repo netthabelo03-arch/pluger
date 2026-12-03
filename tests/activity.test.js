@@ -82,3 +82,19 @@ test('My activity routes', async () => {
   assert.equal(hashFor({ screen: 'run-activity-one', id: 'abc-123' }), '#/run/activity/abc-123');
   for (const s of ['run-activity', 'run-record', 'run-activity-one']) assert.ok(PROTECTED_SCREENS.includes(s), `${s} needs an account`);
 });
+
+test('run map: tiles, zoom, and hiding the start and finish', async () => {
+  const { project, fitZoom, mapLayout, trimEnds } = await import('../src/community/runmap.js');
+  const p = project(0, 0, 0);
+  assert.deepEqual([Math.round(p.x), Math.round(p.y)], [128, 128], 'the middle of the world tile');
+  const loop = [[-26.2041, 28.0473], [-26.2041, 28.0573], [-26.2131, 28.0573], [-26.2131, 28.0473], [-26.2041, 28.0473]];
+  const z = fitZoom(loop, 640, 420);
+  assert.ok(z >= 13 && z <= 16, `a 1 km loop fits at street zoom, got ${z}`);
+  const { tiles, route } = mapLayout(loop, 640, 420);
+  assert.ok(tiles.length >= 6 && tiles.every((t) => t.url.startsWith('https://tile.openstreetmap.org/')));
+  assert.ok(route.every(([x, y]) => x >= 0 && x <= 640 && y >= 0 && y <= 420), 'the whole route is inside the box');
+  const line = Array.from({ length: 101 }, (_, i) => [-26.2, 28 + i * 0.0001]); // about 1 km east
+  const trimmed = trimEnds(line, 200);
+  assert.ok(trimmed.length < 70 && trimmed.length > 50, `about 200 m gone at each end, kept ${trimmed.length}`);
+  assert.equal(trimEnds(line.slice(0, 40), 200).length, 40, 'too short to trim: kept whole');
+});

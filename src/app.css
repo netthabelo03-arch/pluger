@@ -786,3 +786,27 @@ button.avatar { border: 0; cursor: pointer; font-family: var(--font-heading); }
 .rec__btn--stop { background: #fff; border-color: #fff; color: #0E0E0E; }
 .rec .text-button { color: #b3b3b3; }
 .rec .message { width: 100%; }
+
+.run-top { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: stretch; }
+.run-top > .share-card { margin: 0; }
+.run-top .share-card__title { font-size: 20px; }
+@media (max-width: 430px) {
+  .run-top { gap: 8px; }
+  .run-top > .share-card { padding: 12px; gap: 8px; }
+  .run-top .share-card__title { font-size: 17px; }
+  .run-top > .share-card > span { font-size: 13px; }
+  .run-top .button { font-size: 14px; padding-left: 8px; padding-right: 8px; min-height: 44px; height: auto; white-space: normal; line-height: 1.2; }
+  .run-top .text-link { font-size: 13px; }
+}
+.run-map { position: relative; overflow: hidden; border-radius: var(--radius-card); background: #1a1a1a; color: var(--color-accent); }
+.run-map__tiles { position: absolute; inset: 0; filter: grayscale(0.6) brightness(0.8); }
+:root[data-theme="dark"] .run-map__tiles { filter: grayscale(0.7) invert(0.9) hue-rotate(180deg) brightness(0.9); }
+.run-map__tiles img { position: absolute; display: block; max-width: none; user-select: none; }
+.run-map__route { position: absolute; inset: 0; width: 100%; height: 100%; }
+.run-map__start { fill: #3ddc84; stroke: #0E0E0E; stroke-width: 3; }
+.run-map__end { fill: #fff; stroke: #0E0E0E; stroke-width: 3; }
+.run-map__credit { position: absolute; right: 6px; bottom: 4px; font-size: 10px; color: #222; background: rgb(255 255 255 / 0.75); padding: 1px 5px; border-radius: 4px; }
+.card-preview { display: block; width: 100%; max-width: 360px; aspect-ratio: 1080 / 1350; border-radius: 14px; background: #0E0E0E; align-self: center; }
+.card-preview--busy { opacity: 0.6; }
+.score-card .check { align-items: center; }
+.score-card__actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }

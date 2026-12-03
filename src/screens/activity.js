@@ -9,6 +9,8 @@ import {
   weekStart, listRuns, getRun, saveRun, renameRun, deleteRun,
 } from '../community/runs.js';
 import { screenHead, needLogin } from '../community/ui.js';
+import { routeMap } from '../community/runmap.js';
+import { drawScoreCard, cardFile, shareText } from '../community/scorecard.js';
 import { friendlyAuthError } from '../auth/errors.js';
 import { tabBar } from '../shell.js';
 import { el, whileBusy, messageBox } from '../dom.js';
@@ -213,23 +215,6 @@ export async function renderRecord({ session, navigate }) {
 
 // ---------------------------------------------------------------- one run
 
-/** The route as a drawing: points squeezed into a box, north up. */
-export function routeSvgPoints(path, width = 320, height = 220, pad = 14) {
-  if (path.length < 2) return '';
-  const lats = path.map((p) => p[0]);
-  const lngs = path.map((p) => p[1]);
-  const midLat = (Math.min(...lats) + Math.max(...lats)) / 2;
-  const kx = Math.cos((midLat * Math.PI) / 180);
-  const xs = lngs.map((l) => l * kx);
-  const minX = Math.min(...xs); const maxX = Math.max(...xs);
-  const minY = Math.min(...lats); const maxY = Math.max(...lats);
-  const span = Math.max(maxX - minX, maxY - minY, 1e-6);
-  const scale = Math.min((width - 2 * pad) / Math.max(maxX - minX, 1e-6), (height - 2 * pad) / Math.max(maxY - minY, 1e-6), (Math.min(width, height) - 2 * pad) / span * 4);
-  const offX = (width - (maxX - minX) * scale) / 2;
-  const offY = (height - (maxY - minY) * scale) / 2;
-  return path.map((p, i) => `${(offX + (xs[i] - minX) * scale).toFixed(1)},${(offY + (maxY - p[0]) * scale).toFixed(1)}`).join(' ');
-}
-
 export async function renderRunDetail({ session, navigate, route }) {
   const userId = session?.user?.id;
   if (!userId) { needLogin(navigate); return []; }
@@ -237,14 +222,61 @@ export async function renderRunDetail({ session, navigate, route }) {
   if (!run) return [screenHead('Run', '#/run/activity'), el('p', { class: 'lead', text: 'This run was not found. It may have been deleted.' }), tabBar('home')];
 
   const name = run.title || runName(run.started_at);
-  const pts = routeSvgPoints(run.path ?? []);
-  const map = pts ? (() => {
-    const wrap = el('div', { class: 'act-route', role: 'img', 'aria-label': 'Your route' });
-    const first = pts.split(' ')[0].split(',');
-    const last = pts.split(' ').at(-1).split(',');
-    wrap.innerHTML = `<svg viewBox="0 0 320 220" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><polyline points="${pts}" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="${first[0]}" cy="${first[1]}" r="6" class="act-route__start"/><circle cx="${last[0]}" cy="${last[1]}" r="6" class="act-route__end"/></svg>`;
-    return wrap;
-  })() : el('div', { class: 'act-route act-route--none' }, [el('span', { text: 'Not enough GPS points to draw the route.' })]);
+  const map = (run.path ?? []).length >= 2 ? routeMap(run.path) : el('div', { class: 'act-route act-route--none' }, [el('span', { text: 'Not enough GPS points to draw the route.' })]);
+
+  // Score card: a picture to share on WhatsApp, Instagram, Facebook or X.
+  const preview = el('img', { class: 'card-preview', alt: `Score card: ${kmText(run.distance_m)} km in ${timeText(run.duration_s)}` });
+  const showMap = el('input', { type: 'checkbox', checked: '' });
+  const hideEnds = el('input', { type: 'checkbox', checked: '' });
+  const cardNote = el('p', { class: 'field__hint' });
+  const cardMessage = messageBox();
+  const share = el('button', { type: 'button', class: 'button button--primary', text: 'Share score card' });
+  const download = el('button', { type: 'button', class: 'button button--quiet', text: 'Save picture' });
+  const whatsapp = el('a', { class: 'text-link', target: '_blank', rel: 'noopener', href: `https://wa.me/?text=${encodeURIComponent(shareText(run))}`, text: 'Send the numbers on WhatsApp' });
+  let file = null;
+  async function makeCard() {
+    preview.classList.add('card-preview--busy');
+    try {
+      const { canvas, streets } = await drawScoreCard(run, { showMap: showMap.checked, hideEnds: hideEnds.checked });
+      file = await cardFile(canvas, run);
+      if (preview.src) URL.revokeObjectURL(preview.src);
+      preview.src = URL.createObjectURL(file);
+      cardNote.textContent = !showMap.checked || (run.path ?? []).length < 2 ? 'No map on the card.' : streets ? `Map: ${hideEnds.checked ? 'the first and last 200 m are hidden so your home stays private.' : 'shows your whole route, including where you started and finished.'}` : 'Street map could not load, so the card shows your route on black.';
+    } catch (e) {
+      cardMessage.show('The score card could not be made on this phone.');
+    }
+    preview.classList.remove('card-preview--busy');
+  }
+  showMap.addEventListener('change', () => { hideEnds.disabled = !showMap.checked; makeCard(); });
+  hideEnds.addEventListener('change', makeCard);
+  share.addEventListener('click', () => whileBusy(share, 'Opening…', async () => {
+    if (!file) await makeCard();
+    if (!file) return;
+    const data = { files: [file], title: 'My run', text: shareText(run) };
+    if (navigator.canShare?.(data)) {
+      try { await navigator.share(data); } catch (e) { if (e?.name !== 'AbortError') cardMessage.show('Sharing did not work. Use Save picture, then post it from your gallery.'); }
+    } else {
+      cardMessage.show('This browser cannot share pictures straight to apps. Use Save picture, then post it from your gallery or computer.');
+    }
+  }));
+  download.addEventListener('click', async () => {
+    if (!file) await makeCard();
+    if (!file) return;
+    const a = el('a', { href: URL.createObjectURL(file), download: file.name });
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  });
+  const scoreCard = el('section', { class: 'act-card score-card' }, [
+    el('h2', { class: 'section-title', text: 'Score card' }),
+    preview,
+    el('label', { class: 'check' }, [showMap, el('span', { text: 'Show the map' })]),
+    el('label', { class: 'check' }, [hideEnds, el('span', { text: 'Hide the first and last 200 m (keeps your home private)' })]),
+    cardNote,
+    el('div', { class: 'score-card__actions' }, [share, download]),
+    whatsapp,
+    cardMessage.node,
+  ]);
+  makeCard();
 
   const splits = run.splits ?? [];
   const slowest = Math.max(1, ...splits.map((s) => s.seconds));
@@ -282,6 +314,7 @@ export async function renderRunDetail({ session, navigate, route }) {
     el('div', { class: 'act-hero' }, [el('b', { text: kmText(run.distance_m) }), el('span', { text: 'kilometres' })]),
     el('div', { class: 'act-stats act-stats--three' }, [stat(paceText(run.duration_s, run.distance_m), 'avg pace /km'), stat(timeText(run.duration_s), 'time'), stat(String(splits.length || '–'), 'full km')]),
     map,
+    scoreCard,
     ...(splitRows.length ? [el('section', { class: 'act-card' }, [el('h2', { class: 'section-title', text: 'Splits' }), el('div', { class: 'act-splits' }, splitRows), el('p', { class: 'field__hint', text: 'Time for each full kilometre. Your fastest is in gold.' })])] : []),
     el('details', { class: 'act-card' }, [el('summary', { text: 'Name and note' }), editForm]),
     remove,

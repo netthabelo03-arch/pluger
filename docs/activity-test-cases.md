@@ -2,7 +2,7 @@
 
 | ID | Test Scenario | Test Case Description | Test Steps | Expected Result | Actual Result |
 |---|---|---|---|---|---|
-| MA-01 | Entry | Find it | Open Run safe | "My activity" card at the top; tapping it opens My activity (or Log in first if logged out). | |
+| MA-01 | Entry | Find it | Open Run safe on a phone and a laptop | "My activity" sits beside "Share my run" at the top, with Start a run and My past runs (Log in first if logged out). | |
 | MA-02 | Record | Start | My activity, Start a run, allow location | Run screen: "GPS ready · accurate to about 5 m"; Start turns into Pause and Finish; time starts counting. | |
 | MA-03 | Record | Distance and pace | Run or walk 500 m outside | The big gold km goes up; average pace /km shows once over 50 m. | |
 | MA-04 | Record | Pause | Pause, walk 100 m, Resume | Time and distance stop while paused; the walk while paused is not counted. | |
@@ -20,3 +20,8 @@
 | MA-16 | GPS only | Database | Try to save a run without a route, or marked as typed in (database call) | Refused. | |
 | MA-17 | Privacy | Other runners | A second account opens My activity | They see none of the first runner's runs (checked in the database too). | |
 | MA-18 | Privacy | Leaving | Delete the account (Profile) | All of that person's runs are deleted. | |
+| MA-19 | Map | Street map | Open a run recorded outside | The route is drawn in gold over a street map with a green start and white finish dot; "© OpenStreetMap contributors" shows in the corner. | |
+| MA-20 | Score card | Picture | Scroll to Score card | A picture with the Pluger logo, run name and date, the map, big distance, average pace, time and best km. | |
+| MA-21 | Score card | Share | Press Share score card on a phone | The share sheet opens with the picture; sharing to WhatsApp, Instagram, Facebook or X posts it. | |
+| MA-22 | Score card | Save | Press Save picture on a laptop | A PNG named pluger-run-<date>.png downloads. | |
+| MA-23 | Score card | Privacy | Compare the card with "Hide the first and last 200 m" on and off | On (default): the route starts and ends about 200 m from the real start and finish. Off: the whole route. "Show the map" off: no map, bigger numbers. | |
