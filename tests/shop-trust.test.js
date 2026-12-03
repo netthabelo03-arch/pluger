@@ -49,11 +49,12 @@ test('demo: buyer reviews, seller answers once and flags, admin hides; stats fol
   const store = storeWithOrder();
   const r = createDemoReviews(store);
   await assert.rejects(r.leave('part-1', 5, 'Hi', 'stranger'), (e) => e.code === '42501');
-  await r.leave('part-1', 4, 'Good tee', 'buyer');
-  await r.leave('part-1', 5, 'Great tee', 'buyer');
+  await r.leave('part-1', 4, 'Good tee', 'buyer', 'thabo mokoena');
+  await r.leave('part-1', 5, 'Great tee', 'buyer', 'Thabo Mokoena');
   const [review] = await r.forParts(['part-1']);
   assert.deepEqual([review.stars, review.comment], [5, 'Great tee'], 'one review per order, changed within 7 days');
   assert.equal('buyer_id' in review, false, 'the buyer is never shown');
+  assert.equal(review.reviewer_name, 'Thabo M.', 'the name the buyer typed, short');
   assert.deepEqual(await r.stats('shop-1'), { rating: 5, reviews: 1, delivered: 1, followers: 0, since: '2026-11-01T00:00:00Z' });
 
   await assert.rejects(r.reply(review.id, 'Thanks!', 'buyer'), (e) => e.code === '42501');
@@ -69,7 +70,7 @@ test('demo: buyer reviews, seller answers once and flags, admin hides; stats fol
 
 test('demo: no review before delivery', async () => {
   const r = createDemoReviews(storeWithOrder('shipped'));
-  await assert.rejects(r.leave('part-1', 5, '', 'buyer'), (e) => /once it is delivered/.test(e.message));
+  await assert.rejects(r.leave('part-1', 5, '', 'buyer', 'Thabo'), (e) => /once it is delivered/.test(e.message));
 });
 
 test('shop page: route, and only live products of that shop', async () => {
@@ -123,4 +124,12 @@ test('reviewer names show as first name and last initial', async () => {
   assert.equal(shortName('  '), 'A Pluger buyer');
   assert.equal(shortName(null), 'A Pluger buyer');
   assert.equal(shortName('Ayanda van der Merwe'), 'Ayanda M.');
+});
+
+test('a review needs the buyer name', async () => {
+  const { checkReviewName } = await import('../src/market/reviews.js');
+  assert.equal(checkReviewName('').ok, false);
+  assert.equal(checkReviewName(' T ').ok, false);
+  assert.deepEqual(checkReviewName('  Thabo   Mokoena '), { ok: true, value: 'Thabo Mokoena' });
+  assert.equal(checkReviewName('x'.repeat(81)).ok, false);
 });

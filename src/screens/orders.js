@@ -11,7 +11,7 @@ import { friendlyAuthError } from '../auth/errors.js';
 import { loadViewer } from '../viewer.js';
 import { topBar, tabBar } from '../shell.js';
 import { el, whileBusy, messageBox } from '../dom.js';
-import { reviewsForParts, leaveReview, reviewWindow, checkReview, starsText, STAR_WORDS } from '../market/reviews.js';
+import { reviewsForParts, leaveReview, reviewWindow, checkReview, checkReviewName, starsText, STAR_WORDS } from '../market/reviews.js';
 
 const day = (iso) => new Date(iso).toLocaleDateString('en-ZA', { day: 'numeric', month: 'short', year: 'numeric' });
 
@@ -218,7 +218,7 @@ export function reviewBox(part, review, session, refresh) {
   const win = reviewWindow(part, review);
   const shopName = part.shop?.name ?? 'the shop';
   const shown = review ? el('div', { class: 'review review--mine' }, [
-    el('span', { class: 'review__stars', 'aria-label': `${review.stars} out of 5 stars`, text: starsText(review.stars) }),
+    el('div', { class: 'review__head' }, [el('b', { class: 'review__who', text: review.reviewer_name || 'A Pluger buyer' }), el('span', { class: 'review__stars', 'aria-label': `${review.stars} out of 5 stars`, text: starsText(review.stars) })]),
     ...(review.comment ? [el('p', { class: 'body-text', text: review.comment })] : []),
     ...(review.hidden ? [el('p', { class: 'field__hint', text: 'Pluger hid this review from the shop page.' })] : []),
     ...(review.seller_reply ? [el('p', { class: 'review__reply' }, [el('b', { text: `${shopName} answered: ` }), review.seller_reply])] : []),
@@ -238,6 +238,8 @@ export function reviewBox(part, review, session, refresh) {
     word.textContent = stars ? STAR_WORDS[stars] : 'Tap the stars';
   }
   paint();
+  const nameInput = el('input', { class: 'input', type: 'text', maxlength: '80', autocomplete: 'name', 'aria-label': 'Your name', placeholder: 'Your name, e.g. Thabo Mokoena' });
+  nameInput.value = review?.reviewer_name && review.reviewer_name !== 'A Pluger buyer' ? review.reviewer_name : '';
   const comment = el('textarea', { class: 'input', rows: '3', maxlength: '500', 'aria-label': `Your review of ${shopName}`, placeholder: 'Optional: how was the item, the packing and the seller?' });
   comment.value = review?.comment ?? '';
   const error = el('p', { class: 'field__error', role: 'alert' });
@@ -245,15 +247,18 @@ export function reviewBox(part, review, session, refresh) {
   const send = el('button', { type: 'submit', class: 'button button--primary button--small', text: review ? 'Update review' : 'Send review' });
   const form = el('form', { class: 'review-form', novalidate: '' }, [
     el('div', { class: 'stars', role: 'group', 'aria-label': 'Stars' }, [...buttons, word]),
+    el('label', { class: 'field__label', text: 'Your name' }), nameInput,
     comment, error, send,
-    el('p', { class: 'field__hint', text: 'Shown on the shop page as "Verified buyer", without your name. You can change it for 7 days.' }),
+    el('p', { class: 'field__hint', text: 'Shown on the shop page as your first name and last initial (like "Thabo M.") with "Verified buyer". You can change it for 7 days.' }),
   ]);
   form.addEventListener('submit', (event) => {
     event.preventDefault();
     const check = checkReview({ stars, comment: comment.value });
     if (!check.ok) { error.textContent = Object.values(check.errors)[0]; error.hidden = false; return; }
+    const nameCheck = checkReviewName(nameInput.value);
+    if (!nameCheck.ok) { error.textContent = nameCheck.error; error.hidden = false; nameInput.focus(); return; }
     whileBusy(send, 'Sending…', async () => {
-      try { await leaveReview(part.id, check.value.stars, check.value.comment, session.user.id); refresh(); } catch (e) { error.textContent = friendlyAuthError(e); error.hidden = false; }
+      try { await leaveReview(part.id, check.value.stars, check.value.comment, session.user.id, nameCheck.value); refresh(); } catch (e) { error.textContent = friendlyAuthError(e); error.hidden = false; }
     });
   });
   return el('details', { class: 'review-box', ...(review ? {} : { open: '' }) }, [

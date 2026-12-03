@@ -23,6 +23,14 @@ export function checkReview({ stars, comment }) {
   return { ok: Object.keys(errors).length === 0, errors, value: { stars: n, comment: text } };
 }
 
+/** The name a buyer types on their review. */
+export function checkReviewName(raw) {
+  const value = String(raw ?? '').trim().replace(/\s+/g, ' ');
+  if (value.length < 2) return { ok: false, error: 'Type your name.' };
+  if (value.length > 80) return { ok: false, error: 'Keep your name under 80 characters.' };
+  return { ok: true, value };
+}
+
 export function checkReply(raw) {
   const value = String(raw ?? '').trim().replace(/\s+/g, ' ');
   if (value.length < 2 || value.length > 500) return { ok: false, error: 'Write 2 to 500 characters.', value };
@@ -92,7 +100,7 @@ export function createDemoReviews(storage = globalThis.localStorage) {
   const nameOf = (userId) => shortName(Object.values(read('hamba.demo.v1', { users: {} }).users ?? {}).find((u) => u.id === userId)?.profile?.full_name);
   const publicView = ({ buyer_id, flag_reason, ...r }) => ({ ...r, reviewer_name: r.reviewer_name ?? nameOf(buyer_id) });
   return {
-    async leave(partId, stars, comment, userId) {
+    async leave(partId, stars, comment, userId, name) {
       const { order, part } = findPart(partId);
       if (!part || order.buyer_id !== userId) throw { code: '42501' };
       const check = checkReview({ stars, comment });
@@ -102,8 +110,10 @@ export function createDemoReviews(storage = globalThis.localStorage) {
       const win = reviewWindow(part, existing);
       if (!win.open) throw { code: '22023', message: win.why };
       const now = new Date().toISOString();
-      if (existing) Object.assign(existing, { stars: check.value.stars, comment: check.value.comment, updated_at: now });
-      else list.unshift({ id: crypto.randomUUID(), shop_order_id: partId, shop_id: part.shop_id, buyer_id: userId, reviewer_name: nameOf(userId), stars: check.value.stars, comment: check.value.comment, seller_reply: '', replied_at: null, flagged: false, flag_reason: '', hidden: false, created_at: now, updated_at: now });
+      const nameCheck = checkReviewName(name);
+      if (!nameCheck.ok) throw { code: '22023', message: nameCheck.error };
+      if (existing) Object.assign(existing, { stars: check.value.stars, comment: check.value.comment, reviewer_name: shortName(nameCheck.value), updated_at: now });
+      else list.unshift({ id: crypto.randomUUID(), shop_order_id: partId, shop_id: part.shop_id, buyer_id: userId, reviewer_name: shortName(nameCheck.value), stars: check.value.stars, comment: check.value.comment, seller_reply: '', replied_at: null, flagged: false, flag_reason: '', hidden: false, created_at: now, updated_at: now });
       save(list);
     },
     async forParts(partIds) {
@@ -159,12 +169,16 @@ export function createDemoReviews(storage = globalThis.localStorage) {
 // ---------------------------------------------------------------- Supabase
 
 const supabaseReviews = {
-  async leave(partId, stars, comment) {
+  async leave(partId, stars, comment, userId, name) {
     const check = checkReview({ stars, comment });
     if (!check.ok) throw { code: '22023', message: Object.values(check.errors)[0] };
+    const nameCheck = checkReviewName(name);
+    if (!nameCheck.ok) throw { code: '22023', message: nameCheck.error };
     const client = await getClient();
     const { error } = await client.rpc('leave_review', { shop_order: partId, stars: check.value.stars, comment: check.value.comment });
     if (error) throw error;
+    const named = await client.rpc('set_review_name', { shop_order: partId, name: nameCheck.value });
+    if (named.error) throw named.error;
     // Tell the seller. Never blocks the review.
     client.functions.invoke('notify', { body: { event: 'review', shop_order_id: partId } }).catch(() => {});
   },
@@ -214,7 +228,7 @@ const supabaseReviews = {
 let demo = null;
 const use = () => (isConfigured() ? supabaseReviews : (demo ??= createDemoReviews()));
 
-export const leaveReview = (partId, stars, comment, userId) => use().leave(partId, stars, comment, userId);
+export const leaveReview = (partId, stars, comment, userId, name) => use().leave(partId, stars, comment, userId, name);
 export const reviewsForParts = (partIds) => use().forParts(partIds);
 export const shopReviews = (shopId, limit) => use().forShop(shopId, limit);
 export const replyReview = (reviewId, reply, userId, shopOrderId) => use().reply(reviewId, reply, userId, shopOrderId);
