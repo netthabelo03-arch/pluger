@@ -14,7 +14,7 @@ import { shrinkPhoto, blobToDataUrl } from './photos.js';
 const BUCKET = 'product-photos';
 const CHECKS_BUCKET = 'seller-checks';
 const CHECK_COLUMNS = 'shop_id, owner_id, id_photo, selfie, stock_photo, checklist, call_notes, decided_by, decided_at, documents_deleted_at, created_at';
-const SHOP_COLUMNS = 'id, owner_id, name, about, city, phone, status, invited, demo, logo_path, cover_path, feature_path, feature_kind, feature_start, feature_end, created_at';
+const SHOP_COLUMNS = 'id, owner_id, name, about, city, phone, status, invited, demo, logo_path, cover_path, feature_path, feature_kind, feature_start, feature_end, kind, hours, plan, plan_requested, plan_until, plan_price_cents, offer_text, offer_at, created_at';
 const PRODUCT_COLUMNS = `id, shop_id, title, description, category, subcategory, audience, options, photo_sides, status, review_note, price_cents, stock, sold_out_at, sold_count, view_count, photos, hidden, created_at, shop:shops!inner(${SHOP_COLUMNS})`;
 
 const VIDEO_BUCKET = 'shop-videos';

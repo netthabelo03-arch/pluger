@@ -13,7 +13,7 @@ test('demo shops are there to browse, newest first', async () => {
   assert.ok(all.length >= 8);
   assert.equal(all[0].title, 'Township Runner');
   assert.ok(all.every((p) => p.shop.status === 'approved'));
-  assert.deepEqual((await market.listProducts({ category: 'beauty', sort: 'price-low' })).map((p) => p.title), ['Whipped shea butter', 'Marula body oil']);
+  assert.deepEqual((await market.listProducts({ category: 'beauty', sort: 'price-low' })).map((p) => p.title), ['Edge control, strong hold', 'Whipped shea butter', 'Marula body oil']);
 });
 
 test('a new shop waits for approval and its products stay hidden until then', async () => {

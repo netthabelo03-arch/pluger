@@ -1,0 +1,592 @@
+// Salons (supabase/038_salons.sql): a shop can be a salon with services,
+// stylists and opening hours. Clients book a time for free and pay the salon
+// on the day. Salons pay Pluger monthly to advertise (Basic, Featured,
+// Premium); admins set the prices. In demo mode it all lives in this browser.
+// Times are South African time (UTC+2, no daylight saving).
+
+import { getClient } from '../auth/client.js';
+import { isConfigured } from '../config.js';
+import { createDemoMarket } from './api.js';
+
+export const SERVICE_CATEGORIES = ['Braids', 'Natural hair', 'Relaxed hair', 'Barber', 'Nails', 'Lashes and brows', 'Makeup', 'Other'];
+export const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const SHORT_DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+export const DEFAULT_HOURS = { 0: null, 1: ['08:00', '17:00'], 2: ['08:00', '17:00'], 3: ['08:00', '17:00'], 4: ['08:00', '17:00'], 5: ['08:00', '17:00'], 6: ['08:00', '17:00'] };
+export const BOOK_DAYS = 14;
+export const STEP_MINUTES = 30;
+export const GRACE_DAYS = 3;
+const HOUR = 3600000;
+const DAY = 24 * HOUR;
+const SAST = 2 * HOUR;
+
+export const PLANS = [
+  { id: 'basic', name: 'Basic', about: 'Be on Pluger and take bookings.', tag: '',
+    perks: ['Salon page with your services, prices and photos', 'Free online booking and a booking calendar', 'Listed in Search and in "Salons near you"', 'A reminder on Pluger for clients the day before'] },
+  { id: 'featured', name: 'Featured', about: 'Get seen first near you.', tag: 'Most salons',
+    perks: ['Everything in Basic', 'Shown first in "Salons near you" (limited spots per city)', 'Gold "Featured" badge on your salon', 'Monthly numbers: advert views, page visits, bookings'] },
+  { id: 'premium', name: 'Premium', about: 'The biggest spot on Home.', tag: 'Few per city',
+    perks: ['Everything in Featured', 'Your salon in the big Home banner (takes turns with other Premium salons)', 'Top of Search for salon words, like "braids"', 'Post one offer a week, shown on your page and in the banner'] },
+];
+const PLAN_RANK = { premium: 0, featured: 1, basic: 2 };
+export const planName = (id) => PLANS.find((p) => p.id === id)?.name ?? '';
+
+// ---------------------------------------------------------------- time
+
+const pad = (n) => String(n).padStart(2, '0');
+/** The South African date and time parts of a moment. */
+export function sast(date) {
+  const d = new Date(new Date(date).getTime() + SAST);
+  return { y: d.getUTCFullYear(), m: d.getUTCMonth(), d: d.getUTCDate(), dow: d.getUTCDay(), hh: d.getUTCHours(), mm: d.getUTCMinutes(), date: `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`, time: `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}` };
+}
+/** "2026-12-05" + "09:00" (South African time) → the moment. */
+export function sastMoment(day, time) {
+  const [y, m, d] = day.split('-').map(Number);
+  const [hh, mm] = time.split(':').map(Number);
+  return new Date(Date.UTC(y, m - 1, d, hh, mm) - SAST);
+}
+const minutesOf = (t) => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
+const timeOf = (n) => `${pad(Math.floor(n / 60))}:${pad(n % 60)}`;
+const dowOf = (day) => new Date(`${day}T12:00:00Z`).getUTCDay();
+
+/** The next days a client can book: today and 14 more, as South African dates. */
+export function bookingDays(now = new Date(), count = BOOK_DAYS + 1) {
+  const start = sast(now);
+  return Array.from({ length: count }, (_, i) => {
+    const t = new Date(Date.UTC(start.y, start.m, start.d + i, 12));
+    return { date: t.toISOString().slice(0, 10), dow: t.getUTCDay(), short: SHORT_DAYS[t.getUTCDay()], num: t.getUTCDate(), month: MONTHS[t.getUTCMonth()], label: i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : `${SHORT_DAYS[t.getUTCDay()]} ${t.getUTCDate()} ${MONTHS[t.getUTCMonth()]}` };
+  });
+}
+
+/** "45 min", "1 hour", "1½ hours", "2 h 15 min". */
+export function durationText(minutes) {
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  if (!h) return `${m} min`;
+  if (!m) return `${h} hour${h === 1 ? '' : 's'}`;
+  if (m === 30) return `${h}½ hours`;
+  return `${h} h ${m} min`;
+}
+
+/** "Fri 5 Dec · 09:00–14:00". */
+export function whenText(booking) {
+  const s = sast(booking.starts_at);
+  const e = sast(booking.ends_at);
+  return `${SHORT_DAYS[s.dow]} ${s.d} ${MONTHS[s.m]} · ${s.time}–${e.time}`;
+}
+
+// ---------------------------------------------------------------- hours and slots
+
+export const hoursOf = (shop) => shop?.hours ?? DEFAULT_HOURS;
+
+/** "Mon–Sat 08:00–17:00" style summary for today. */
+export function todayHoursText(shop, now = new Date()) {
+  const h = hoursOf(shop)[sast(now).dow];
+  return h ? `Open today ${h[0]}–${h[1]}` : 'Closed today';
+}
+
+/** Checks opening hours typed by the salon: { 0: ['08:00','17:00'] | null, ... }. */
+export function checkHours(hours) {
+  const clean = {};
+  for (let i = 0; i < 7; i += 1) {
+    const h = hours?.[i] ?? null;
+    if (!h) { clean[i] = null; continue; }
+    const [open, close] = h;
+    if (!/^([01]\d|2[0-3]):[03]0$/.test(open ?? '') || !/^([01]\d|2[0-3]):[03]0$/.test(close ?? '')) return { ok: false, error: `${DAY_NAMES[i]}: choose times on the hour or half hour.` };
+    if (open >= close) return { ok: false, error: `${DAY_NAMES[i]}: closing time must be after opening time.` };
+    clean[i] = [open, close];
+  }
+  if (Object.values(clean).every((h) => !h)) return { ok: false, error: 'Open at least one day.' };
+  return { ok: true, value: clean };
+}
+
+/** Start times on a day for a service of this length, every 30 minutes, ending by closing time. */
+export function startTimes(hours, day, minutes) {
+  const h = hours?.[dowOf(day)];
+  if (!h) return [];
+  const out = [];
+  for (let t = minutesOf(h[0]); t + minutes <= minutesOf(h[1]); t += STEP_MINUTES) out.push(timeOf(t));
+  return out;
+}
+
+const busyStatuses = ['booked', 'arrived', 'blocked'];
+/** Is this stylist (null: a salon with no stylists) busy between start and end? */
+export function isBusy(bookings, stylistId, start, end) {
+  return bookings.some((b) => busyStatuses.includes(b.status) && new Date(b.starts_at) < end && new Date(b.ends_at) > start && (b.stylist_id == null || b.stylist_id === stylistId));
+}
+
+/** The first free stylist (by name) for the whole time, or the salon itself when it lists none. */
+export function pickStylist(stylists, bookings, wanted, start, end) {
+  if (!stylists.length) return { ok: !isBusy(bookings, null, start, end), stylist: null };
+  const list = stylists.filter((s) => !wanted || s.id === wanted).slice().sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
+  const free = list.find((s) => !isBusy(bookings, s.id, start, end));
+  return free ? { ok: true, stylist: free } : { ok: false, stylist: null };
+}
+
+/** Times for a day: [{ slot: '09:00', isFree }]. Times within the next hour, or past 14 days, are not free. */
+export function freeTimes({ hours, day, minutes, stylists = [], bookings = [], wanted = null, now = new Date() }) {
+  return startTimes(hours, day, minutes).map((slot) => {
+    const start = sastMoment(day, slot);
+    const end = new Date(start.getTime() + minutes * 60000);
+    if (start.getTime() < now.getTime() + HOUR || start.getTime() > now.getTime() + (BOOK_DAYS + 1) * DAY) return { slot, isFree: false };
+    return { slot, isFree: pickStylist(stylists, bookings, wanted, start, end).ok };
+  });
+}
+
+// ---------------------------------------------------------------- plans and rules
+
+/** none | active | grace (unpaid, still showing for 3 days) | paused. */
+export function planStatus(shop, now = new Date()) {
+  if (!shop?.plan || !shop.plan_until) return 'none';
+  const until = new Date(shop.plan_until).getTime();
+  if (until > now.getTime()) return 'active';
+  return until > now.getTime() - GRACE_DAYS * DAY ? 'grace' : 'paused';
+}
+export const takesBookings = (shop, now = new Date()) => shop?.kind === 'salon' && shop.status === 'approved' && ['active', 'grace'].includes(planStatus(shop, now));
+
+/** Salons in the order they advertise: Premium, Featured, Basic, then by name. */
+export function sortSalons(shops) {
+  return shops.slice().sort((a, b) => (PLAN_RANK[a.plan] ?? 9) - (PLAN_RANK[b.plan] ?? 9) || a.name.localeCompare(b.name));
+}
+
+/** Clients may cancel online until 24 hours before. */
+export const canClientCancel = (booking, now = new Date()) => booking.status === 'booked' && new Date(booking.starts_at).getTime() - now.getTime() >= 24 * HOUR;
+
+/** Two no-shows at a salon in 90 days: no booking there until 30 days after the last. Returns that date, or null. */
+export function blockedUntil(clientBookings, now = new Date()) {
+  const missed = clientBookings.filter((b) => b.status === 'no_show' && new Date(b.starts_at).getTime() > now.getTime() - 90 * DAY);
+  if (missed.length < 2) return null;
+  const last = Math.max(...missed.map((b) => new Date(b.starts_at).getTime()));
+  return last + 30 * DAY > now.getTime() ? new Date(last + 30 * DAY) : null;
+}
+
+/** A booking today or tomorrow, for the reminder on Home and in My bookings. */
+export function nextReminder(bookings, now = new Date()) {
+  const today = sast(now).date;
+  const tomorrow = sast(now.getTime() + DAY).date;
+  return bookings.filter((b) => b.status === 'booked' && new Date(b.starts_at) > now && [today, tomorrow].includes(sast(b.starts_at).date))
+    .sort((a, b) => a.starts_at.localeCompare(b.starts_at))[0] ?? null;
+}
+
+/** Checks a service the salon types. */
+export function checkService({ name, category, minutes, price, note = '' }) {
+  const errors = {};
+  const title = String(name ?? '').trim().replace(/\s+/g, ' ');
+  if (title.length < 2 || title.length > 60) errors.name = 'Name the service (2 to 60 characters).';
+  if (!SERVICE_CATEGORIES.includes(category)) errors.category = 'Choose a type.';
+  const mins = Number(minutes);
+  if (!Number.isInteger(mins) || mins < 15 || mins > 600 || mins % 15) errors.minutes = 'Choose how long it takes.';
+  const rands = String(price ?? '').trim().replace(/^R\s*/i, '').replace(/\s/g, '').replace(',', '.');
+  const cents = /^\d+(\.\d{1,2})?$/.test(rands) ? Math.round(Number(rands) * 100) : null;
+  if (cents === null || cents > 10000000) errors.price = 'Enter the price in rand, like 350.';
+  if (String(note).trim().length > 80) errors.note = 'Keep it under 80 characters.';
+  return { ok: !Object.keys(errors).length, errors, value: { name: title, category, minutes: mins, price_cents: cents, note: String(note).trim() } };
+}
+
+export function checkClientName(name) {
+  const n = String(name ?? '').trim().replace(/\s+/g, ' ');
+  return n.length >= 2 && n.length <= 40 ? { ok: true, value: n } : { ok: false, error: 'Enter your name (2 to 40 letters) so the salon knows who is coming.' };
+}
+
+const fail = (message, code = '22023') => { throw { code, message }; };
+
+// ---------------------------------------------------------------- Demo (this browser)
+
+export const SALON_KEY = 'pluger.salon.v1';
+const SEED = {
+  services: [
+    ['svc-knotless', 'shop-nandi', 'Knotless braids, medium', 'Braids', 300, 65000, 'Hair included'],
+    ['svc-cornrows', 'shop-nandi', 'Cornrows (straight back)', 'Braids', 90, 20000, 'Own hair'],
+    ['svc-silk', 'shop-nandi', 'Silk press', 'Natural hair', 120, 35000, 'Wash included'],
+    ['svc-gel', 'shop-nandi', 'Gel nails, hands', 'Nails', 60, 25000, 'One colour'],
+    ['svc-lash', 'shop-nandi', 'Lash extensions, classic', 'Lashes and brows', 90, 30000, 'Refill R180'],
+    ['svc-fade', 'shop-kasicuts', 'Fade and line-up', 'Barber', 45, 12000, ''],
+    ['svc-chiskop', 'shop-kasicuts', 'Chiskop (clean shave)', 'Barber', 30, 8000, ''],
+    ['svc-beard', 'shop-kasicuts', 'Beard trim', 'Barber', 30, 6000, ''],
+  ].map(([id, shop_id, name, category, minutes, price_cents, note]) => ({ id, shop_id, name, category, minutes, price_cents, note, hidden: false, created_at: '2026-12-01T08:00:00Z' })),
+  stylists: [['sty-nandi', 'shop-nandi', 'Nandi'], ['sty-zinhle', 'shop-nandi', 'Zinhle'], ['sty-palesa', 'shop-nandi', 'Palesa'], ['sty-tumi', 'shop-kasicuts', 'Tumi']]
+    .map(([id, shop_id, name]) => ({ id, shop_id, name, created_at: '2026-12-01T08:00:00Z' })),
+};
+
+export function createDemoSalon(store = globalThis.localStorage, { clock = () => new Date() } = {}) {
+  const market = createDemoMarket(store);
+  const load = () => {
+    try { const d = JSON.parse(store.getItem(SALON_KEY) ?? 'null'); if (d?.services) return d; } catch { /* start again */ }
+    return { services: structuredClone(SEED.services), stylists: structuredClone(SEED.stylists), bookings: [], payments: [],
+      prices: { basic: 19900, featured: 39900, premium: 79900, featured_spots: 10, premium_spots: 3, test_payments: true, changed_at: null } };
+  };
+  const save = (d) => store.setItem(SALON_KEY, JSON.stringify(d));
+  const id = (p) => `${p}-${crypto.randomUUID()}`;
+  const nowIso = () => clock().toISOString();
+  const ownShop = async (userId) => { const s = await market.myShop(userId); return s; };
+  const mustOwn = async (userId, shopId) => { const s = await market.getShop(shopId); if (!s || s.owner_id !== userId) fail('Not your salon', '42501'); return s; };
+  const priceOf = (d, plan) => d.prices[plan] ?? null;
+
+  const api = {
+    async salonDetails(shopId, viewerId = null) {
+      const d = load();
+      const shop = await market.getShop(shopId);
+      const own = shop?.owner_id === viewerId;
+      return {
+        services: d.services.filter((s) => s.shop_id === shopId && (own || !s.hidden)).sort((a, b) => a.created_at.localeCompare(b.created_at)),
+        stylists: d.stylists.filter((s) => s.shop_id === shopId).sort((a, b) => a.name.localeCompare(b.name)),
+      };
+    },
+    async listSalons() {
+      return sortSalons((await market.allShops()).filter((s) => takesBookings(s, clock())));
+    },
+    async searchSalons(q) {
+      const words = String(q ?? '').trim().toLowerCase();
+      if (words.length < 2) return [];
+      const d = load();
+      const hit = new Set(d.services.filter((s) => !s.hidden && (s.name.toLowerCase().includes(words) || s.category.toLowerCase().includes(words))).map((s) => s.shop_id));
+      return sortSalons((await market.allShops()).filter((s) => takesBookings(s, clock()) && (hit.has(s.id) || s.name.toLowerCase().includes(words))));
+    },
+    async freeTimes(serviceId, day, stylistId = null) {
+      const d = load();
+      const sv = d.services.find((s) => s.id === serviceId && !s.hidden);
+      if (!sv) return [];
+      const shop = await market.getShop(sv.shop_id);
+      if (!takesBookings(shop, clock())) return [];
+      return freeTimes({ hours: hoursOf(shop), day, minutes: sv.minutes, stylists: d.stylists.filter((s) => s.shop_id === shop.id), bookings: d.bookings.filter((b) => b.shop_id === shop.id), wanted: stylistId, now: clock() });
+    },
+    async book(userId, { serviceId, startsAt, stylistId = null, name, note = '' }) {
+      if (!userId) fail('Log in to book', '42501');
+      const who = checkClientName(name);
+      if (!who.ok) fail(who.error);
+      if (String(note).length > 140) fail('Keep the note under 140 characters');
+      const d = load();
+      const sv = d.services.find((s) => s.id === serviceId && !s.hidden);
+      if (!sv) fail('This service is no longer offered');
+      const shop = await market.getShop(sv.shop_id);
+      const now = clock();
+      if (!takesBookings(shop, now)) fail('This salon is not taking bookings on Pluger right now');
+      if (shop.owner_id === userId) fail('You can\'t book your own salon. Use "Block a time" instead');
+      const start = new Date(startsAt);
+      if (start.getTime() < now.getTime() + HOUR) fail('Choose a time at least 1 hour from now');
+      if (start.getTime() > now.getTime() + (BOOK_DAYS + 1) * DAY) fail('You can book up to 14 days ahead');
+      const local = sast(start);
+      if (!startTimes(hoursOf(shop), local.date, sv.minutes).includes(local.time)) fail('The salon is closed then. Choose one of the times shown');
+      const mine = d.bookings.filter((b) => b.client_id === userId);
+      const until = blockedUntil(mine.filter((b) => b.shop_id === shop.id), now);
+      if (until) fail(`You missed 2 bookings at this salon without cancelling, so you can book here again from ${sast(until).d} ${MONTHS[sast(until).m]}`);
+      const coming = mine.filter((b) => b.status === 'booked' && new Date(b.starts_at) > now);
+      if (coming.length >= 10) fail('You have 10 bookings coming up. Wait for one to pass first');
+      if (coming.filter((b) => b.shop_id === shop.id).length >= 3) fail('You have 3 bookings coming up at this salon already');
+      const end = new Date(start.getTime() + sv.minutes * 60000);
+      const pick = pickStylist(d.stylists.filter((s) => s.shop_id === shop.id), d.bookings.filter((b) => b.shop_id === shop.id), stylistId, start, end);
+      if (!pick.ok) fail('Someone just booked that time. Choose another');
+      const booking = { id: id('bk'), shop_id: shop.id, service_id: sv.id, stylist_id: pick.stylist?.id ?? null, client_id: userId, client_name: who.value, service_name: sv.name, stylist_name: pick.stylist?.name ?? '', minutes: sv.minutes, price_cents: sv.price_cents, starts_at: start.toISOString(), ends_at: end.toISOString(), note: String(note).trim(), status: 'booked', cancelled_by: null, created_at: nowIso() };
+      d.bookings.push(booking);
+      save(d);
+      return booking.id;
+    },
+    async getBooking(bookingId, userId) {
+      const b = load().bookings.find((x) => x.id === bookingId);
+      if (!b) return null;
+      const shop = await market.getShop(b.shop_id);
+      return b.client_id === userId || shop?.owner_id === userId ? { ...b, shop } : null;
+    },
+    async myBookings(userId) {
+      const list = load().bookings.filter((b) => b.client_id === userId).sort((a, b) => b.starts_at.localeCompare(a.starts_at));
+      return Promise.all(list.map(async (b) => ({ ...b, shop: await market.getShop(b.shop_id) })));
+    },
+    async cancelBooking(userId, bookingId) {
+      const d = load();
+      const b = d.bookings.find((x) => x.id === bookingId);
+      if (!b) fail('Booking not found');
+      const shop = await market.getShop(b.shop_id);
+      if (shop.owner_id === userId) {
+        if (b.status === 'blocked') { d.bookings = d.bookings.filter((x) => x !== b); save(d); return; }
+        if (b.status !== 'booked') fail(`This booking is ${b.status.replace('_', ' ')}`);
+        Object.assign(b, { status: 'cancelled', cancelled_by: 'salon' });
+      } else {
+        if (b.client_id !== userId) fail('Not your booking', '42501');
+        if (b.status !== 'booked') fail(`This booking is ${b.status.replace('_', ' ')}`);
+        if (!canClientCancel(b, clock())) fail(`It's less than 24 hours before, so cancel by calling the salon on ${shop.phone}`);
+        Object.assign(b, { status: 'cancelled', cancelled_by: 'client' });
+      }
+      save(d);
+    },
+    async markBooking(userId, bookingId, status) {
+      const d = load();
+      const b = d.bookings.find((x) => x.id === bookingId);
+      if (!b) fail('Booking not found');
+      await mustOwn(userId, b.shop_id);
+      if (!['booked', 'arrived', 'no_show'].includes(status) || !['booked', 'arrived', 'no_show'].includes(b.status)) fail('This booking can\'t be changed');
+      if (status !== 'booked' && new Date(b.starts_at).getTime() > clock().getTime() + HOUR) fail('You can mark this from an hour before the time');
+      b.status = status;
+      save(d);
+    },
+    async blockTime(userId, { startsAt, minutes, stylistId = null, note = '' }) {
+      const shop = await ownShop(userId);
+      if (shop?.kind !== 'salon') fail('Only salons can block times', '42501');
+      const mins = Number(minutes);
+      if (!(mins >= 15 && mins <= 720)) fail('Choose 15 minutes to 12 hours');
+      const d = load();
+      const st = d.stylists.find((s) => s.id === stylistId && s.shop_id === shop.id) ?? null;
+      if (stylistId && !st) fail('Choose one of your stylists');
+      const start = new Date(startsAt);
+      d.bookings.push({ id: id('bk'), shop_id: shop.id, service_id: null, stylist_id: st?.id ?? null, client_id: null, client_name: '', service_name: 'Blocked', stylist_name: st?.name ?? '', minutes: mins, price_cents: 0, starts_at: start.toISOString(), ends_at: new Date(start.getTime() + mins * 60000).toISOString(), note: String(note).trim().slice(0, 140), status: 'blocked', cancelled_by: null, created_at: nowIso() });
+      save(d);
+    },
+    async salonBookings(userId, shopId, fromIso, toIso) {
+      await mustOwn(userId, shopId);
+      return load().bookings.filter((b) => b.shop_id === shopId && b.starts_at >= fromIso && b.starts_at < toIso).sort((a, b) => a.starts_at.localeCompare(b.starts_at));
+    },
+    async saveService(userId, shopId, serviceId, value) {
+      await mustOwn(userId, shopId);
+      const d = load();
+      if (serviceId) Object.assign(d.services.find((s) => s.id === serviceId && s.shop_id === shopId) ?? fail('Service not found'), value);
+      else {
+        if (d.services.filter((s) => s.shop_id === shopId).length >= 40) fail('A salon can list up to 40 services');
+        d.services.push({ id: id('svc'), shop_id: shopId, hidden: false, created_at: nowIso(), ...value });
+      }
+      save(d);
+    },
+    async removeService(userId, shopId, serviceId) {
+      await mustOwn(userId, shopId);
+      const d = load();
+      d.services = d.services.filter((s) => !(s.id === serviceId && s.shop_id === shopId));
+      save(d);
+    },
+    async addStylist(userId, shopId, name) {
+      await mustOwn(userId, shopId);
+      const n = String(name ?? '').trim();
+      if (n.length < 1 || n.length > 30) fail('Enter a name (up to 30 letters)');
+      const d = load();
+      if (d.stylists.filter((s) => s.shop_id === shopId).length >= 15) fail('A salon can list up to 15 stylists');
+      d.stylists.push({ id: id('sty'), shop_id: shopId, name: n, created_at: nowIso() });
+      save(d);
+    },
+    async removeStylist(userId, shopId, stylistId) {
+      await mustOwn(userId, shopId);
+      const d = load();
+      d.stylists = d.stylists.filter((s) => !(s.id === stylistId && s.shop_id === shopId));
+      d.bookings.forEach((b) => { if (b.stylist_id === stylistId) b.stylist_id = null; });
+      save(d);
+    },
+    async setSalon(userId, shopId, fields) {
+      await mustOwn(userId, shopId);
+      return market.updateShop(shopId, fields);
+    },
+    async planPrices() { return { ...load().prices }; },
+    async choosePlan(userId, plan) {
+      const shop = await ownShop(userId);
+      if (shop?.kind !== 'salon') fail('Turn on salon bookings first');
+      if (!PLAN_RANK.hasOwnProperty(plan)) fail('Choose Basic, Featured or Premium');
+      const d = load();
+      if (priceOf(d, plan) == null) fail('Pluger hasn\'t set a price for this plan yet');
+      if (plan !== 'basic') {
+        const spots = d.prices[`${plan}_spots`];
+        const taken = (await market.allShops()).filter((s) => s.id !== shop.id && s.kind === 'salon' && s.city.trim().toLowerCase() === shop.city.trim().toLowerCase() && (s.plan_requested === plan || (s.plan === plan && planStatus(s, clock()) === 'active'))).length;
+        if (taken >= spots) fail(`${planName(plan)} is full in ${shop.city} (${spots} salons). Choose another plan for now`);
+      }
+      await market.updateShop(shop.id, { plan_requested: plan });
+    },
+    async paid(shopId, how) {
+      const d = load();
+      const shop = await market.getShop(shopId);
+      const plan = shop.plan_requested ?? shop.plan;
+      if (!plan) fail('This salon hasn\'t chosen a plan');
+      let price = priceOf(d, plan);
+      if (price == null) fail('Set a price for this plan first');
+      const now = clock();
+      if (shop.plan === plan && shop.plan_price_cents != null && planStatus(shop, now) !== 'paused' && d.prices.changed_at && new Date(d.prices.changed_at).getTime() > now.getTime() - 30 * DAY) price = shop.plan_price_cents;
+      const from = Math.max(shop.plan_until ? new Date(shop.plan_until).getTime() : 0, now.getTime());
+      const f = new Date(from);
+      const until = new Date(Date.UTC(f.getUTCFullYear(), f.getUTCMonth() + 1, f.getUTCDate(), f.getUTCHours(), f.getUTCMinutes())).toISOString();
+      await market.updateShop(shopId, { plan, plan_requested: null, plan_until: until, plan_price_cents: price });
+      d.payments.unshift({ id: id('pay'), shop_id: shopId, plan, amount_cents: price, method: how, paid_until: until, created_at: nowIso() });
+      save(d);
+      return until;
+    },
+    async payPlanTest(userId) {
+      if (!load().prices.test_payments) fail('Test payments are off');
+      const shop = await ownShop(userId);
+      if (shop?.kind !== 'salon') fail('Turn on salon bookings first');
+      return api.paid(shop.id, 'test');
+    },
+    async planPayments(userId, shopId) {
+      await mustOwn(userId, shopId);
+      return load().payments.filter((p) => p.shop_id === shopId);
+    },
+    async setOffer(userId, text) {
+      const shop = await ownShop(userId);
+      if (shop?.kind !== 'salon') fail('Turn on salon bookings first');
+      const t = String(text ?? '').trim();
+      if (!t) { await market.updateShop(shop.id, { offer_text: '' }); return; }
+      if (!(shop.plan === 'premium' && planStatus(shop, clock()) === 'active')) fail('Offers come with the Premium plan');
+      if (t.length > 140) fail('Keep the offer under 140 characters');
+      if (shop.offer_at && new Date(shop.offer_at).getTime() > clock().getTime() - 7 * DAY) {
+        const n = sast(new Date(shop.offer_at).getTime() + 7 * DAY);
+        fail(`One offer a week: you can post a new one from ${n.d} ${MONTHS[n.m]}`);
+      }
+      await market.updateShop(shop.id, { offer_text: t, offer_at: nowIso() });
+    },
+    async adminSalons() {
+      const d = load();
+      return (await market.allShops()).filter((s) => s.kind === 'salon').map((s) => ({ ...s, last_payment: d.payments.find((p) => p.shop_id === s.id) ?? null }));
+    },
+    async setPlanPrices({ basic, featured, premium, featured_spots, premium_spots }) {
+      const d = load();
+      const changed = [basic, featured, premium].join() !== [d.prices.basic, d.prices.featured, d.prices.premium].join();
+      Object.assign(d.prices, { basic, featured, premium, featured_spots, premium_spots, changed_at: changed ? nowIso() : d.prices.changed_at });
+      save(d);
+    },
+    async markPlanPaid(shopId) { return api.paid(shopId, 'admin'); },
+  };
+  return api;
+}
+
+// ---------------------------------------------------------------- Supabase
+
+const BOOKING_COLUMNS = 'id, shop_id, service_id, stylist_id, client_id, client_name, service_name, stylist_name, minutes, price_cents, starts_at, ends_at, note, status, cancelled_by, created_at';
+const SALON_SHOP = 'id, owner_id, name, about, city, phone, status, demo, logo_path, kind, hours, plan, plan_requested, plan_until, plan_price_cents, offer_text, offer_at, created_at';
+const rpc = async (name, args) => {
+  const client = await getClient();
+  const { data, error } = await client.rpc(name, args);
+  if (error) throw error;
+  return data;
+};
+
+const supabaseSalon = {
+  async salonDetails(shopId) {
+    const client = await getClient();
+    const [sv, st] = await Promise.all([
+      client.from('salon_services').select('id, shop_id, name, category, minutes, price_cents, note, hidden, created_at').eq('shop_id', shopId).order('created_at'),
+      client.from('salon_stylists').select('id, shop_id, name').eq('shop_id', shopId).order('name'),
+    ]);
+    if (sv.error) throw sv.error;
+    if (st.error) throw st.error;
+    return { services: sv.data, stylists: st.data };
+  },
+  async listSalons() {
+    const client = await getClient();
+    const { data, error } = await client.from('shops').select(SALON_SHOP).eq('kind', 'salon').eq('status', 'approved')
+      .gt('plan_until', new Date(Date.now() - GRACE_DAYS * DAY).toISOString()).limit(60);
+    if (error) throw error;
+    return sortSalons(data.filter((s) => s.plan));
+  },
+  async searchSalons(q) {
+    const words = String(q ?? '').trim().replace(/[%_,()]/g, ' ').trim();
+    if (words.length < 2) return [];
+    const client = await getClient();
+    const { data: hits, error } = await client.from('salon_services').select('shop_id').or(`name.ilike.%${words}%,category.ilike.%${words}%`).limit(200);
+    if (error) throw error;
+    const ids = [...new Set(hits.map((h) => h.shop_id))];
+    const all = await supabaseSalon.listSalons();
+    return all.filter((s) => ids.includes(s.id) || s.name.toLowerCase().includes(words.toLowerCase()));
+  },
+  async freeTimes(serviceId, day, stylistId = null) {
+    const data = await rpc('salon_free_times', { service: serviceId, day, stylist: stylistId });
+    return (data ?? []).map((r) => ({ slot: r.slot, isFree: r.is_free }));
+  },
+  async book(_userId, { serviceId, startsAt, stylistId = null, name, note = '' }) {
+    return rpc('book_salon', { service: serviceId, starts: startsAt, stylist: stylistId, client_name: name, note });
+  },
+  async getBooking(bookingId) {
+    const client = await getClient();
+    const { data, error } = await client.from('salon_bookings').select(`${BOOKING_COLUMNS}, shop:shops(${SALON_SHOP})`).eq('id', bookingId).maybeSingle();
+    if (error) throw error;
+    return data;
+  },
+  async myBookings(userId) {
+    const client = await getClient();
+    const { data, error } = await client.from('salon_bookings').select(`${BOOKING_COLUMNS}, shop:shops(${SALON_SHOP})`).eq('client_id', userId).order('starts_at', { ascending: false }).limit(100);
+    if (error) throw error;
+    return data;
+  },
+  async cancelBooking(_userId, bookingId) { await rpc('cancel_salon_booking', { booking: bookingId }); },
+  async markBooking(_userId, bookingId, status) { await rpc('mark_salon_booking', { booking: bookingId, new_status: status }); },
+  async blockTime(_userId, { startsAt, minutes, stylistId = null, note = '' }) { await rpc('block_salon_time', { starts: startsAt, minutes: Number(minutes), stylist: stylistId, note }); },
+  async salonBookings(_userId, shopId, fromIso, toIso) {
+    const client = await getClient();
+    const { data, error } = await client.from('salon_bookings').select(BOOKING_COLUMNS).eq('shop_id', shopId).gte('starts_at', fromIso).lt('starts_at', toIso).order('starts_at').limit(500);
+    if (error) throw error;
+    return data;
+  },
+  async saveService(_userId, shopId, serviceId, value) {
+    const client = await getClient();
+    const { error } = serviceId
+      ? await client.from('salon_services').update(value).eq('id', serviceId)
+      : await client.from('salon_services').insert({ shop_id: shopId, ...value });
+    if (error) throw error;
+  },
+  async removeService(_userId, _shopId, serviceId) {
+    const client = await getClient();
+    const { error } = await client.from('salon_services').delete().eq('id', serviceId);
+    if (error) throw error;
+  },
+  async addStylist(_userId, shopId, name) {
+    const client = await getClient();
+    const { error } = await client.from('salon_stylists').insert({ shop_id: shopId, name: String(name ?? '').trim() });
+    if (error) throw error;
+  },
+  async removeStylist(_userId, _shopId, stylistId) {
+    const client = await getClient();
+    const { error } = await client.from('salon_stylists').delete().eq('id', stylistId);
+    if (error) throw error;
+  },
+  async setSalon(_userId, shopId, fields) {
+    const client = await getClient();
+    const { data, error } = await client.from('shops').update(fields).eq('id', shopId).select(SALON_SHOP).single();
+    if (error) throw error;
+    return data;
+  },
+  async planPrices() {
+    const p = await rpc('salon_plan_prices', {});
+    return p ?? {};
+  },
+  async choosePlan(_userId, plan) { await rpc('choose_salon_plan', { new_plan: plan }); },
+  async payPlanTest() { return rpc('pay_salon_plan_test', {}); },
+  async planPayments(_userId, shopId) {
+    const client = await getClient();
+    const { data, error } = await client.from('salon_plan_payments').select('id, shop_id, plan, amount_cents, method, paid_until, created_at').eq('shop_id', shopId).order('created_at', { ascending: false }).limit(24);
+    if (error) throw error;
+    return data;
+  },
+  async setOffer(_userId, text) { await rpc('set_salon_offer', { offer: text }); },
+  async adminSalons() {
+    const client = await getClient();
+    const [{ data: shops, error }, { data: pays, error: e2 }] = await Promise.all([
+      client.from('shops').select(SALON_SHOP).eq('kind', 'salon').order('name'),
+      client.from('salon_plan_payments').select('shop_id, plan, amount_cents, method, paid_until, created_at').order('created_at', { ascending: false }).limit(500),
+    ]);
+    if (error) throw error;
+    if (e2) throw e2;
+    return shops.map((s) => ({ ...s, last_payment: pays.find((p) => p.shop_id === s.id) ?? null }));
+  },
+  async setPlanPrices({ basic, featured, premium, featured_spots, premium_spots }) {
+    await rpc('set_salon_plan_prices', { basic, featured, premium, featured_spots, premium_spots });
+  },
+  async markPlanPaid(shopId) { return rpc('mark_salon_plan_paid', { shop: shopId }); },
+};
+
+let demo = null;
+const use = () => (isConfigured() ? supabaseSalon : (demo ??= createDemoSalon()));
+
+export const salonDetails = (shopId, viewerId) => use().salonDetails(shopId, viewerId);
+export const listSalons = () => use().listSalons();
+export const searchSalons = (q) => use().searchSalons(q);
+export const getFreeTimes = (serviceId, day, stylistId) => use().freeTimes(serviceId, day, stylistId);
+export const bookSalon = (userId, booking) => use().book(userId, booking);
+export const getBooking = (bookingId, userId) => use().getBooking(bookingId, userId);
+export const myBookings = (userId) => use().myBookings(userId);
+export const cancelBooking = (userId, bookingId) => use().cancelBooking(userId, bookingId);
+export const markBooking = (userId, bookingId, status) => use().markBooking(userId, bookingId, status);
+export const blockTime = (userId, block) => use().blockTime(userId, block);
+export const salonBookings = (userId, shopId, fromIso, toIso) => use().salonBookings(userId, shopId, fromIso, toIso);
+export const saveService = (userId, shopId, serviceId, value) => use().saveService(userId, shopId, serviceId, value);
+export const removeService = (userId, shopId, serviceId) => use().removeService(userId, shopId, serviceId);
+export const addStylist = (userId, shopId, name) => use().addStylist(userId, shopId, name);
+export const removeStylist = (userId, shopId, stylistId) => use().removeStylist(userId, shopId, stylistId);
+export const setSalon = (userId, shopId, fields) => use().setSalon(userId, shopId, fields);
+export const planPrices = () => use().planPrices();
+export const choosePlan = (userId, plan) => use().choosePlan(userId, plan);
+export const payPlanTest = (userId) => use().payPlanTest(userId);
+export const planPayments = (userId, shopId) => use().planPayments(userId, shopId);
+export const setOffer = (userId, text) => use().setOffer(userId, text);
+export const adminSalons = () => use().adminSalons();
+export const setPlanPrices = (prices) => use().setPlanPrices(prices);
+export const markPlanPaid = (shopId) => use().markPlanPaid(shopId);

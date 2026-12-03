@@ -41,6 +41,10 @@
 //   #/invite/<code>        a trusted seller's personal invite link
 //   #/shop/<id>            a shop's page: about, rating, reviews and products
 //   #/saved                products I saved and shops I follow
+//   #/book/<shop>/<service> book a salon service (choose stylist, day, time)
+//   #/booking/<id>         one salon booking
+//   #/bookings             my salon bookings
+//   #/sell/bookings        my salon's bookings; #/sell/salon services, stylists, hours; #/sell/plan advert plan
 //   #/signup #/signin #/forgot #/new-password #/profile #/terms #/seller-terms
 //   #/returns #/privacy #/admin/launch
 
@@ -48,11 +52,11 @@ import { isCategory } from './market/catalog.js';
 
 const HOME = { screen: 'home' };
 
-const SINGLE_SCREENS = ['signup', 'signin', 'forgot', 'new-password', 'profile', 'terms', 'seller-terms', 'returns', 'privacy', 'search', 'bag', 'checkout', 'sell', 'admin', 'studio', 'run', 'orders', 'saved'];
+const SINGLE_SCREENS = ['signup', 'signin', 'forgot', 'new-password', 'profile', 'terms', 'seller-terms', 'returns', 'privacy', 'search', 'bag', 'checkout', 'sell', 'admin', 'studio', 'run', 'orders', 'saved', 'bookings'];
 const ID = /^[\w-]{1,64}$/;
 
 /** Screens that only a signed-in person may open. */
-export const PROTECTED_SCREENS = ['profile', 'new-password', 'checkout', 'sell', 'sell-shop', 'sell-new', 'sell-edit', 'admin', 'admin-products', 'admin-designs', 'admin-reports', 'admin-money', 'admin-launch', 'admin-people', 'orders', 'order', 'sell-orders', 'sell-wallet', 'studio-new', 'run-live', 'run-crew', 'run-route', 'run-contacts', 'run-activity', 'run-record', 'run-activity-one', 'circle', 'invite', 'saved'];
+export const PROTECTED_SCREENS = ['profile', 'new-password', 'checkout', 'sell', 'sell-shop', 'sell-new', 'sell-edit', 'admin', 'admin-products', 'admin-designs', 'admin-reports', 'admin-money', 'admin-launch', 'admin-people', 'orders', 'order', 'sell-orders', 'sell-wallet', 'studio-new', 'run-live', 'run-crew', 'run-route', 'run-contacts', 'run-activity', 'run-record', 'run-activity-one', 'circle', 'invite', 'saved', 'bookings', 'booking', 'sell-bookings', 'sell-salon', 'sell-plan'];
 
 /** Screens that make no sense once signed in. */
 export const GUEST_SCREENS = ['signup', 'signin', 'forgot'];
@@ -67,7 +71,9 @@ export function parseRoute(hash) {
   if (parts.length === 2 && first === 'product' && ID.test(second)) return { screen: 'product', id: second };
   if (parts.length === 2 && first === 'shop' && ID.test(second)) return { screen: 'shop', id: second };
   if (parts.length === 2 && first === 'sell' && second === 'shop') return { screen: 'sell-shop' };
-  if (parts.length === 2 && first === 'sell' && ['orders', 'wallet'].includes(second)) return { screen: `sell-${second}` };
+  if (parts.length === 2 && first === 'sell' && ['orders', 'wallet', 'bookings', 'salon', 'plan'].includes(second)) return { screen: `sell-${second}` };
+  if (parts.length === 3 && first === 'book' && ID.test(second) && ID.test(third)) return { screen: 'book', shop: second, id: third };
+  if (parts.length === 2 && first === 'booking' && ID.test(second)) return { screen: 'booking', id: second };
   if (parts.length === 2 && first === 'orders' && ID.test(second)) return { screen: 'order', id: second };
   if (parts.length === 2 && first === 'admin' && ['products', 'designs', 'reports', 'money', 'launch', 'people'].includes(second)) return { screen: `admin-${second}` };
   if (parts.length === 2 && first === 'studio' && second === 'new') return { screen: 'studio-new' };
@@ -109,6 +115,11 @@ export function hashFor(route) {
     case 'order': return `#/orders/${route.id}`;
     case 'sell-orders': return '#/sell/orders';
     case 'sell-wallet': return '#/sell/wallet';
+    case 'sell-bookings': return '#/sell/bookings';
+    case 'sell-salon': return '#/sell/salon';
+    case 'sell-plan': return '#/sell/plan';
+    case 'book': return `#/book/${route.shop}/${route.id}`;
+    case 'booking': return `#/booking/${route.id}`;
     case 'studio-new': return '#/studio/new';
     case 'run-live': return '#/run/live';
     case 'run-crew': return '#/run/crew';

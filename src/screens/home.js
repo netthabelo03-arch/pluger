@@ -8,6 +8,8 @@ import { listProducts } from '../market/api.js';
 import { CATEGORIES } from '../market/catalog.js';
 import { productGrid, sampleNote } from '../market/ui.js';
 import { isDemo } from '../auth/api.js';
+import { listSalons, myBookings } from '../market/salon.js';
+import { salonRow, premiumBanner, reminderBox } from './salon.js';
 
 const SEARCH_ICON = '<circle cx="11" cy="11" r="7"></circle><path d="M20 20l-4-4"></path>';
 
@@ -43,11 +45,16 @@ export function emptyState(session, profile) {
 }
 
 export async function renderHome({ session }) {
-  const [{ profile }, latest] = await Promise.all([loadViewer(session), listProducts({ sort: 'popular' }, 4).catch(() => [])]);
+  const [{ profile }, latest, salons, bookings] = await Promise.all([
+    loadViewer(session),
+    listProducts({ sort: 'popular' }, 4).catch(() => []),
+    listSalons().catch(() => []),
+    session ? myBookings(session.user.id).catch(() => []) : [],
+  ]);
 
   const search = el('a', { href: '#/search', class: 'search search--link' }, [
     icon(SEARCH_ICON, 18),
-    el('span', { text: 'Search sneakers, beauty, crafts' }),
+    el('span', { text: 'Search sneakers, beauty, salons' }),
   ]);
   const chips = el('div', { class: 'chips' }, CATEGORIES.filter((c) => c.id !== 'other').slice(0, 8).map((c) => el('a', { href: `#/search/${c.id}`, class: 'chip-link', text: c.name })));
 
@@ -65,9 +72,12 @@ export async function renderHome({ session }) {
     topBar({ profile, session }),
     ...demoStrip(),
     greeting,
+    ...[reminderBox(bookings)].filter(Boolean),
     search,
     chips,
+    ...[premiumBanner(salons)].filter(Boolean),
     cards,
+    ...salonRow(salons),
     el('div', { class: 'section-head' }, [el('h2', { class: 'section-title', text: 'Popular now' }), ...(latest.length ? [el('a', { href: '#/search', class: 'see-all', text: 'See all' })] : [])]),
     ...(latest.length ? [productGrid(latest), ...sampleNote(isDemo())] : [el('div', { class: 'empty' }, [
       el('h3', { class: 'empty__title', text: empty.heading }),

@@ -34,6 +34,7 @@ import { renderLive } from './screens/live.js';
 import { renderActivity, renderRecord, renderRunDetail } from './screens/activity.js';
 import { watchForUpdates } from './update.js';
 import { renderBuddy } from './screens/buddy.js';
+import { renderBook, renderBooking, renderMyBookings, renderSalonBookings, renderSalonSetup, renderSalonPlan } from './screens/salon.js';
 
 const SCREENS = {
   home: renderHome,
@@ -80,6 +81,12 @@ const SCREENS = {
   'run-activity-one': renderRunDetail,
   live: renderBuddy,
   circle: renderCircleInvite,
+  book: renderBook,
+  booking: renderBooking,
+  bookings: renderMyBookings,
+  'sell-bookings': renderSalonBookings,
+  'sell-salon': renderSalonSetup,
+  'sell-plan': renderSalonPlan,
 };
 
 const root = document.getElementById('app');

@@ -9,6 +9,8 @@ import { loadViewer } from '../viewer.js';
 import { topBar, tabBar } from '../shell.js';
 import { el, icon } from '../dom.js';
 import { friendlyAuthError } from '../auth/errors.js';
+import { searchSalons } from '../market/salon.js';
+import { salonRow } from './salon.js';
 
 const SEARCH_ICON = '<circle cx="11" cy="11" r="7"></circle><path d="M20 20l-4-4"></path>';
 
@@ -68,10 +70,10 @@ export async function renderSearch({ session, route }) {
     const mine = ++latest;
     status.textContent = 'Searching…';
     try {
-      const products = await listProducts(f);
+      const [products, salons] = await Promise.all([listProducts(f), category ? [] : searchSalons(box.value).catch(() => [])]);
       if (mine !== latest) return;
-      status.textContent = products.length ? `${products.length} product${products.length === 1 ? '' : 's'}` : '';
-      results.replaceChildren(products.length ? productGrid(products) : el('div', { class: 'empty' }, [
+      status.textContent = [salons.length ? `${salons.length} salon${salons.length === 1 ? '' : 's'}` : '', products.length ? `${products.length} product${products.length === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · ');
+      results.replaceChildren(...salonRow(salons, 'Salons'), products.length ? productGrid(products) : salons.length ? el('span') : el('div', { class: 'empty' }, [
         el('p', { class: 'empty__text', text: noResultsMessage(f) }),
         el('button', { type: 'button', class: 'button button--quiet', text: 'Clear filters' }),
       ]));

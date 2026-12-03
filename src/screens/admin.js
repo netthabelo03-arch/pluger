@@ -5,6 +5,7 @@ import { allShops, setShopStatus, getChecks, saveCheckProgress, decideShop, prod
 import { SHOP_CHECKLIST, CALL_GUIDE, checklistComplete, brandsMentioned } from '../market/review.js';
 import { categoryLabel, AUDIENCES } from '../market/catalog.js';
 import { parseRand, formatRand } from '../market/money.js';
+import { adminSalonPlans } from './salon.js';
 import { productPhoto } from '../market/ui.js';
 import { showPhone } from '../auth/validate.js';
 import { friendlyAuthError } from '../auth/errors.js';
@@ -549,6 +550,7 @@ export async function renderAdminMoney({ session }) {
           ]);
         }) : [el('p', { class: 'lead', text: 'No monthly votes closed yet. The first closes at midnight at the end of this month.' })]),
       ]),
+      await adminSalonPlans(),
       el('section', { class: 'stack' }, [el('h2', { class: 'section-title', text: 'Refunds' }), ...(refundCards.length ? refundCards : [el('p', { class: 'lead', text: 'No paid orders yet.' })])]),
     );
   }

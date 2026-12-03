@@ -1,0 +1,149 @@
+// Salons: hours and free times, booking rules, plans and prices (demo mode).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  createDemoSalon, freeTimes, startTimes, pickStylist, durationText, checkService, checkHours, planStatus, takesBookings,
+  sortSalons, canClientCancel, blockedUntil, nextReminder, sast, sastMoment, bookingDays, whenText, DEFAULT_HOURS,
+} from '../src/market/salon.js';
+
+function memory() {
+  const data = new Map();
+  return { getItem: (k) => data.get(k) ?? null, setItem: (k, v) => data.set(k, v), removeItem: (k) => data.delete(k) };
+}
+const H = 3600000;
+// Wed 9 Dec 2026, 07:00 in South Africa.
+const NOW = new Date('2026-12-09T05:00:00Z');
+
+test('South African time and booking days', () => {
+  assert.equal(sast('2026-12-09T05:00:00Z').time, '07:00');
+  assert.equal(sastMoment('2026-12-10', '09:00').toISOString(), '2026-12-10T07:00:00.000Z');
+  const days = bookingDays(NOW);
+  assert.equal(days.length, 15);
+  assert.deepEqual(days.slice(0, 2).map((d) => d.label), ['Today', 'Tomorrow']);
+  assert.equal(days[2].label, 'Fri 11 Dec');
+  assert.equal(whenText({ starts_at: '2026-12-11T07:00:00Z', ends_at: '2026-12-11T12:00:00Z' }), 'Fri 11 Dec · 09:00–14:00');
+  assert.equal(durationText(90), '1½ hours');
+  assert.equal(durationText(300), '5 hours');
+  assert.equal(durationText(45), '45 min');
+  assert.equal(durationText(135), '2 h 15 min');
+});
+
+test('start times end by closing, and taken times are not free', () => {
+  assert.deepEqual(startTimes(DEFAULT_HOURS, '2026-12-10', 300), ['08:00', '08:30', '09:00', '09:30', '10:00', '10:30', '11:00', '11:30', '12:00']);
+  assert.deepEqual(startTimes(DEFAULT_HOURS, '2026-12-13', 60), [], 'Sunday closed');
+  const stylists = [{ id: 'a', name: 'Nandi' }, { id: 'b', name: 'Zinhle' }];
+  const at = (t, mins, stylist) => ({ status: 'booked', stylist_id: stylist, starts_at: sastMoment('2026-12-10', t).toISOString(), ends_at: new Date(sastMoment('2026-12-10', t).getTime() + mins * 60000).toISOString() });
+  const bookings = [at('09:00', 120, 'a'), at('09:00', 60, 'b')];
+  const times = freeTimes({ hours: DEFAULT_HOURS, day: '2026-12-10', minutes: 60, stylists, bookings, now: NOW });
+  assert.equal(times.find((t) => t.slot === '09:00').isFree, false, 'both stylists busy');
+  assert.equal(times.find((t) => t.slot === '10:00').isFree, true, 'Zinhle is free from 10:00');
+  assert.equal(freeTimes({ hours: DEFAULT_HOURS, day: '2026-12-10', minutes: 60, stylists, bookings, wanted: 'a', now: NOW }).find((t) => t.slot === '10:00').isFree, false, 'Nandi is busy until 11:00');
+  assert.equal(freeTimes({ hours: DEFAULT_HOURS, day: '2026-12-09', minutes: 60, now: NOW }).find((t) => t.slot === '07:30'), undefined);
+  assert.equal(freeTimes({ hours: DEFAULT_HOURS, day: '2026-12-09', minutes: 60, now: new Date(NOW.getTime() + 60000) }).find((t) => t.slot === '08:00').isFree, false, 'within the hour');
+  const blocked = [{ status: 'blocked', stylist_id: null, starts_at: sastMoment('2026-12-10', '12:00').toISOString(), ends_at: sastMoment('2026-12-10', '13:00').toISOString() }];
+  assert.equal(pickStylist(stylists, blocked, null, sastMoment('2026-12-10', '12:30'), sastMoment('2026-12-10', '13:30')).ok, false, 'a whole-salon block blocks everyone');
+  assert.equal(pickStylist([], [at('09:00', 60, null)], null, sastMoment('2026-12-10', '09:30'), sastMoment('2026-12-10', '10:30')).ok, false, 'no stylists: one client at a time');
+});
+
+test('checks for services and hours', () => {
+  assert.equal(checkService({ name: 'Silk press', category: 'Natural hair', minutes: '120', price: 'R350' }).value.price_cents, 35000);
+  const bad = checkService({ name: 'x', category: 'Cars', minutes: '7', price: 'abc' });
+  assert.deepEqual(Object.keys(bad.errors).sort(), ['category', 'minutes', 'name', 'price']);
+  assert.equal(checkHours({ 1: ['09:00', '08:00'] }).ok, false);
+  assert.equal(checkHours({}).ok, false, 'open at least one day');
+  assert.deepEqual(checkHours({ 2: ['08:00', '18:00'] }).value[2], ['08:00', '18:00']);
+});
+
+test('plans, order of salons, cancelling and missed bookings', () => {
+  assert.equal(planStatus({ plan: 'basic', plan_until: new Date(NOW.getTime() + H).toISOString() }, NOW), 'active');
+  assert.equal(planStatus({ plan: 'basic', plan_until: new Date(NOW.getTime() - 2 * 24 * H).toISOString() }, NOW), 'grace');
+  assert.equal(planStatus({ plan: 'basic', plan_until: new Date(NOW.getTime() - 4 * 24 * H).toISOString() }, NOW), 'paused');
+  assert.equal(takesBookings({ kind: 'salon', status: 'approved', plan: null }, NOW), false);
+  assert.deepEqual(sortSalons([{ name: 'B', plan: 'basic' }, { name: 'P', plan: 'premium' }, { name: 'F', plan: 'featured' }]).map((s) => s.name), ['P', 'F', 'B']);
+  assert.equal(canClientCancel({ status: 'booked', starts_at: new Date(NOW.getTime() + 25 * H).toISOString() }, NOW), true);
+  assert.equal(canClientCancel({ status: 'booked', starts_at: new Date(NOW.getTime() + 23 * H).toISOString() }, NOW), false);
+  const missed = (days) => ({ status: 'no_show', starts_at: new Date(NOW.getTime() - days * 24 * H).toISOString() });
+  assert.equal(blockedUntil([missed(5)], NOW), null);
+  assert.equal(blockedUntil([missed(5), missed(40)], NOW).toISOString(), new Date(NOW.getTime() + 25 * 24 * H).toISOString());
+  assert.equal(blockedUntil([missed(35), missed(40)], NOW), null, '30 days after the last have passed');
+  const tomorrow = { status: 'booked', starts_at: sastMoment('2026-12-10', '09:00').toISOString() };
+  assert.equal(nextReminder([tomorrow, { ...tomorrow, starts_at: sastMoment('2026-12-12', '09:00').toISOString() }], NOW), tomorrow);
+});
+
+test('demo: plans, prices and spots', async () => {
+  const store = memory();
+  let now = NOW;
+  const api = createDemoSalon(store, { clock: () => now });
+  const owner = 'owner-1';
+  // Kasi Kicks (Soweto) becomes a salon.
+  const shops = JSON.parse(JSON.stringify((await import('../src/market/seed.js')).SAMPLE_SHOPS));
+  shops.find((s) => s.id === 'shop-kasi').owner_id = owner;
+  store.setItem('hamba.market.v1', JSON.stringify({ shops, products: [], delivery: {} }));
+  await assert.rejects(api.choosePlan(owner, 'basic'), { message: /Turn on salon bookings/ });
+  await api.setSalon(owner, 'shop-kasi', { kind: 'salon', hours: DEFAULT_HOURS });
+  await api.setPlanPrices({ basic: 19900, featured: 39900, premium: 79900, featured_spots: 10, premium_spots: 1 });
+  await assert.rejects(api.choosePlan(owner, 'premium'), { message: /Premium is full in Soweto \(1 salons\)/, }, "Nandi's has the one Premium spot");
+  await api.choosePlan(owner, 'featured');
+  assert.equal((await api.listSalons()).some((s) => s.id === 'shop-kasi'), false, 'not shown until paid');
+  await api.payPlanTest(owner);
+  let shop = (await api.listSalons()).find((s) => s.id === 'shop-kasi');
+  assert.equal(shop.plan, 'featured');
+  assert.equal(shop.plan_until, '2027-01-09T05:00:00.000Z');
+  assert.equal(shop.plan_price_cents, 39900);
+  // Price goes up: a salon already paying keeps its price for 30 days.
+  await api.setPlanPrices({ basic: 19900, featured: 49900, premium: 79900, featured_spots: 10, premium_spots: 1 });
+  await api.markPlanPaid('shop-kasi');
+  shop = (await api.adminSalons()).find((s) => s.id === 'shop-kasi');
+  assert.equal(shop.plan_price_cents, 39900);
+  assert.equal(shop.plan_until, '2027-02-09T05:00:00.000Z', 'a month added after the paid month');
+  assert.deepEqual((await api.planPayments(owner, 'shop-kasi')).map((p) => p.method), ['admin', 'test']);
+  now = new Date(NOW.getTime() + 40 * 24 * H);
+  await api.markPlanPaid('shop-kasi');
+  assert.equal((await api.adminSalons()).find((s) => s.id === 'shop-kasi').plan_price_cents, 49900, 'new price after 30 days');
+  assert.deepEqual((await api.searchSalons('braids')).map((s) => s.id), ['shop-nandi']);
+  assert.deepEqual((await api.searchSalons('fade')).map((s) => s.id), ['shop-kasicuts']);
+});
+
+test('demo: booking, double booking, cancelling, no-shows and blocks', async () => {
+  const store = memory();
+  let now = NOW;
+  const api = createDemoSalon(store, { clock: () => now });
+  const shops = JSON.parse(JSON.stringify((await import('../src/market/seed.js')).SAMPLE_SHOPS));
+  shops.find((s) => s.id === 'shop-nandi').owner_id = 'nandi';
+  store.setItem('hamba.market.v1', JSON.stringify({ shops, products: [], delivery: {} }));
+  const at = (day, t) => sastMoment(day, t).toISOString();
+  // Nandi's is closed Monday and Sunday; Thursday 10 Dec 08:00–18:00.
+  await assert.rejects(api.book('c1', { serviceId: 'svc-knotless', startsAt: at('2026-12-14', '09:00'), name: 'Thandi' }), { message: /closed then/ });
+  await assert.rejects(api.book('c1', { serviceId: 'svc-knotless', startsAt: at('2026-12-10', '09:15'), name: 'Thandi' }), { message: /closed then|times shown/ });
+  await assert.rejects(api.book('c1', { serviceId: 'svc-knotless', startsAt: at('2026-12-10', '09:00'), name: 'T' }), { message: /Enter your name/ });
+  await assert.rejects(api.book('nandi', { serviceId: 'svc-knotless', startsAt: at('2026-12-10', '09:00'), name: 'Nandi' }), { message: /own salon/ });
+  const ids = [];
+  for (const c of ['c1', 'c2', 'c3']) ids.push(await api.book(c, { serviceId: 'svc-knotless', startsAt: at('2026-12-10', '09:00'), name: `Client ${c}` }));
+  await assert.rejects(api.book('c4', { serviceId: 'svc-knotless', startsAt: at('2026-12-10', '09:00'), name: 'Client 4' }), { message: /Someone just booked/ }, '3 stylists, 3 bookings');
+  const stylists = await Promise.all(ids.map(async (id) => (await api.getBooking(id, 'nandi')).stylist_name));
+  assert.deepEqual(stylists, ['Nandi', 'Palesa', 'Zinhle']);
+  assert.equal((await api.freeTimes('svc-knotless', '2026-12-10')).find((t) => t.slot === '09:00').isFree, false);
+  // Cancel: free until 24 hours before.
+  await api.cancelBooking('c3', ids[2]);
+  assert.equal((await api.getBooking(ids[2], 'c3')).status, 'cancelled');
+  await assert.rejects(api.cancelBooking('c2', ids[0]), { message: /Not your booking/ });
+  now = new Date(sastMoment('2026-12-10', '08:30').getTime());
+  await assert.rejects(api.cancelBooking('c1', ids[0]), { message: /less than 24 hours.*\+27821110005/ });
+  // The salon marks arrived / didn't come from an hour before.
+  await api.markBooking('nandi', ids[0], 'arrived');
+  await api.markBooking('nandi', ids[1], 'no_show');
+  await assert.rejects(api.markBooking('c1', ids[0], 'booked'), { message: /Not your salon/ });
+  // A second no-show: no bookings at this salon for 30 days.
+  const late = await api.book('c2', { serviceId: 'svc-cornrows', startsAt: at('2026-12-11', '10:00'), name: 'Client c2' });
+  now = new Date(sastMoment('2026-12-11', '10:30').getTime());
+  await api.markBooking('nandi', late, 'no_show');
+  await assert.rejects(api.book('c2', { serviceId: 'svc-cornrows', startsAt: at('2026-12-15', '10:00'), name: 'Client c2' }), { message: /book here again from 10 Jan/ });
+  // Blocks: a whole-salon break.
+  await api.blockTime('nandi', { startsAt: at('2026-12-15', '12:00'), minutes: 60 });
+  assert.equal((await api.freeTimes('svc-gel', '2026-12-15')).find((t) => t.slot === '12:00').isFree, false);
+  assert.equal((await api.freeTimes('svc-gel', '2026-12-15')).find((t) => t.slot === '13:00').isFree, true);
+  const day = await api.salonBookings('nandi', 'shop-nandi', at('2026-12-15', '00:00'), at('2026-12-15', '23:59'));
+  assert.equal(day[0].status, 'blocked');
+  await assert.rejects(api.salonBookings('c1', 'shop-nandi', at('2026-12-15', '00:00'), at('2026-12-15', '23:59')), { message: /Not your salon/ });
+  assert.equal((await api.myBookings('c1')).length, 1);
+});

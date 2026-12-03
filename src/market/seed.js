@@ -17,6 +17,12 @@ export const SAMPLE_SHOPS = [
   { id: 'shop-runjozi', owner_id: 'sample', name: 'Run Jozi', about: 'Running kit for Joburg streets: quick-dry tees, caps and reflective gear.', city: 'Johannesburg', phone: '+27821110002', status: 'approved', created_at: '2026-11-02T08:00:00Z' },
   { id: 'shop-glow', owner_id: 'sample', name: 'Glow Durban', about: 'Small-batch shea butter, body oils and lip balm from Durban.', city: 'Durban', phone: '+27821110003', status: 'approved', created_at: '2026-11-03T08:00:00Z' },
   { id: 'shop-weave', owner_id: 'sample', name: 'Ilala Weave', about: 'Woven ilala palm baskets and homeware from KwaZulu-Natal.', city: 'Eshowe', phone: '+27821110004', status: 'approved', created_at: '2026-11-04T08:00:00Z' },
+  // Salons: services to book (free) and pay at the salon; they pay Pluger monthly to advertise.
+  { id: 'shop-nandi', owner_id: 'sample', name: "Nandi's Hair Lounge", about: 'Braids, silk presses, nails and lashes in Orlando West. Book online and pay at the salon.', city: 'Soweto', phone: '+27821110005', status: 'approved', created_at: '2026-11-05T08:00:00Z',
+    kind: 'salon', hours: { 0: null, 1: null, 2: ['08:00', '18:00'], 3: ['08:00', '18:00'], 4: ['08:00', '18:00'], 5: ['08:00', '18:00'], 6: ['08:00', '15:00'] },
+    plan: 'premium', plan_until: '2099-12-31T22:00:00Z', plan_price_cents: 79900, offer_text: '20% off knotless braids on weekdays this week', offer_at: '2026-12-01T08:00:00Z' },
+  { id: 'shop-kasicuts', owner_id: 'sample', name: 'Kasi Cuts Barbershop', about: 'Fades, chiskop and beard trims in Soweto. Walk in or book a time.', city: 'Soweto', phone: '+27821110006', status: 'approved', created_at: '2026-11-06T08:00:00Z',
+    kind: 'salon', hours: null, plan: 'featured', plan_until: '2099-12-31T22:00:00Z', plan_price_cents: 39900, offer_text: '', offer_at: null },
 ];
 
 const P = (id, shop_id, title, [category, subcategory, audience], rands, stock, photo, day, description, options = null) => ({
@@ -34,6 +40,7 @@ export const SAMPLE_PRODUCTS = [
   P('p-cap', 'shop-runjozi', 'Run Jozi cap', ['bags', 'Caps & hats', 'unisex'], 199, 15, CAP('#1f1f1f', '#c9a227'), 18, 'Breathable running cap, one size, adjustable.'),
   P('p-shea', 'shop-glow', 'Whipped shea butter', ['beauty', 'Body care', 'unisex'], 145, 30, JAR('#f6e7d0', '#c9a227'), 20, '250 ml whipped shea butter with coconut oil. For skin and hair.', { label: 'Size', values: ['100 ml', '250 ml'], stock: { '100 ml': 12, '250 ml': 18 } }),
   P('p-oil', 'shop-glow', 'Marula body oil', ['beauty', 'Body care', 'women'], 185, 8, JAR('#e8c36a', '#1f1f1f'), 14, '100 ml cold-pressed marula oil.'),
+  P('p-edge', 'shop-nandi', 'Edge control, strong hold', ['beauty', 'Hair care', 'women'], 89, 20, JAR('#2b2b2b', '#c9a227'), 18, '100 ml edge control for sleek edges and braids. Sold at Nandi\'s Hair Lounge.'),
   P('p-basket', 'shop-weave', 'Ilala palm basket', ['home', 'Baskets & storage', null], 450, 4, BASKET('#d9b36c', '#c9a227'), 17, 'Hand-woven ilala palm basket, about 30 cm wide. Each one is different.'),
   P('p-bowl', 'shop-weave', 'Woven fruit bowl', ['crafts', 'Weaving', null], 320, 2, BASKET('#c99b52', '#1f1f1f'), 10, 'Small woven bowl, about 22 cm wide.'),
 ];

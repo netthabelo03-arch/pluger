@@ -1,0 +1,28 @@
+# Salons: book a service, monthly advert plans (Sprint 12, 4 Dec)
+
+Demo: Nandi's Hair Lounge (Premium, closed Sunday and Monday) and Kasi Cuts Barbershop (Featured), both in Soweto.
+
+| ID | Test Scenario | Test Case Description | Test Steps | Expected Result | Actual Result |
+|---|---|---|---|---|---|
+| SL-01 | Home | Premium banner and salons | Open Home | A black and gold "Advert · Salon" banner for a Premium salon with its offer and "Book a time"; "Salons near you" lists Premium, then Featured, then Basic salons, each with a badge, town and today's hours. | |
+| SL-02 | Salon page | Services tab | Open Nandi's Hair Lounge | "Salon · Soweto · Open today …", a "Premium salon" badge; the Services tab opens first with the weekly offer, type chips and each service's time, note, price and Book; "How booking works" says booking is free and you pay at the salon. | |
+| SL-03 | Book | Choose stylist, day, time | Press Book on Knotless braids | Stylists (Anyone, Nandi, Palesa, Zinhle), only open days, times every 30 minutes that end by closing; taken times crossed out; the button reads "Book · Sat 5 Dec, 09:00". | |
+| SL-04 | Book | Signed out | Open a Book screen signed out | Times show; the button says "Log in to book" and brings you back after logging in. | |
+| SL-05 | Book | Confirmed | Book a time | "You're booked" with a black booking card (date, time, stylist, salon, pay at the salon), Add to calendar (.ics), Directions, Call the salon, Salon page; free to cancel until 24 hours before. | |
+| SL-06 | Book | Same time taken | Two clients book the last free stylist at the same time | The second sees "Someone just booked that time. Choose another" and the times reload. | |
+| SL-07 | Book | Rules | Book within the hour, more than 14 days ahead, at 09:15, or a closed day (database call) | Refused with a clear reason; your own salon: "You can't book your own salon". | |
+| SL-08 | My bookings | List and reminder | Open My bookings (menu) the day before | "Tomorrow at 09:00 …" reminder at the top (also on Home); Coming up, and Past and cancelled. | |
+| SL-09 | Cancel | Client | Cancel more than 24 hours before; then try within 24 hours | First: cancelled. Within 24 hours there is no Cancel button and the database says to call the salon on its number. | |
+| SL-10 | No-shows | Two missed bookings | The salon marks a client "Didn't come" twice in 90 days, then the client books again | "You missed 2 bookings at this salon without cancelling, so you can book here again from …" (30 days after the last). | |
+| SL-11 | Salon | Turn on bookings | Sell, "Is your shop a salon?", Turn on salon bookings | Sell shows Bookings, Advert plan and Salon set-up cards; default hours Mon–Sat 08:00–17:00. | |
+| SL-12 | Salon | Services, stylists, hours | Salon set-up: add, change, hide and remove a service; add and remove a stylist; change hours | Saved; hidden services don't show to clients; with no stylists one client is booked at a time; closing must be after opening. | |
+| SL-13 | Salon | Bookings by day | Sell, Bookings | Today, next 7 days and plan; day chips with counts; each booking with time, client, service, stylist, note; Arrived / Didn't come from an hour before; Cancel earlier. | |
+| SL-14 | Salon | Block a time | Block 12:00 for 1 hour, whole salon | Shows as Blocked; clients can't book over it; Remove takes it away. | |
+| SL-15 | Plan | Choose and pay | Sell, Advert plan: choose Featured | Three plan cards with admin prices; after choosing: "Next: pay for Featured"; Pay (test) while test payments are on; then Active, paid until a month later, and the salon shows on Home and takes bookings. | |
+| SL-16 | Plan | No price yet | Admin leaves a plan's price empty | That plan shows "Price coming soon" and can't be chosen. | |
+| SL-17 | Plan | Spots per city | Premium full in a city (database call) | "Premium is full in Soweto (3 salons). Choose another plan for now". | |
+| SL-18 | Plan | Unpaid | Let the plan run out | 3 days' grace ("Unpaid"), then Paused: no advert, no Book buttons; the page, reviews and old bookings stay. | |
+| SL-19 | Plan | Weekly offer | Premium salon posts an offer, then another the same week | First shows on the salon page and Home banner; second: "One offer a week: you can post a new one from …". | |
+| SL-20 | Admin | Prices and paying | Admin, Money, Salon plans | Counts per plan; set Basic/Featured/Premium prices and spots per city; each salon with its plan, paid-until date and "Mark paid" (adds a month); salons already paying keep their price for 30 days after a change. | |
+| SL-21 | Search | Salon words | Search "braids" or "fade" | Matching salons show above products, Premium first. | |
+| SL-22 | Privacy | Who sees bookings | A client opens another client's booking (database call) | Not shown: clients see only their own; salons see only theirs. | |

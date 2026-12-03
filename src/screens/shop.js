@@ -13,6 +13,7 @@ import { loadViewer } from '../viewer.js';
 import { topBar, tabBar } from '../shell.js';
 import { el } from '../dom.js';
 import { saveNext } from '../next.js';
+import { salonPanels } from './salon.js';
 
 const CHECK = '<svg viewBox="0 0 16 16" aria-hidden="true" width="14" height="14"><path d="M3 8.5l3 3 7-7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const SHARE = '<svg viewBox="0 0 24 24" aria-hidden="true" width="20" height="20"><path d="M12 3v12M7 8l5-5 5 5M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -94,6 +95,7 @@ export async function renderShop({ session, route, navigate }) {
     userId ? savedIds(userId).catch(() => []) : [],
   ]);
   const own = shop.owner_id === userId;
+  const salon = shop.kind === 'salon' ? await salonPanels(shop, { userId, own }) : null;
   const checked = shop.status === 'approved' && !shop.demo;
   const reviewCount = Number(stats?.reviews ?? reviews.length);
   const rating = Number(stats?.rating ?? 0);
@@ -221,8 +223,8 @@ export async function renderShop({ session, route, navigate }) {
   ]);
 
   // ---- Tabs
-  const panels = { products: productsPanel, reviews: reviewsPanel, about: aboutPanel };
-  const tabDefs = [['products', 'Products', products.length], ['reviews', 'Reviews', reviewCount], ['about', 'About', null]];
+  const panels = { services: salon?.panel, products: productsPanel, reviews: reviewsPanel, about: aboutPanel };
+  const tabDefs = [...(salon ? [['services', 'Services', salon.count]] : []), ['products', 'Products', products.length], ['reviews', 'Reviews', reviewCount], ['about', 'About', null]];
   const panelBox = el('div', { class: 'shop-panel', role: 'tabpanel' });
   const tabs = tabDefs.map(([id, label, count]) => {
     const t = el('button', { type: 'button', role: 'tab', class: 'shop-tab', id: `shop-tab-${id}`, 'aria-selected': 'false' }, [label, ...(count === null ? [] : [el('span', { class: 'shop-tab__count', text: String(count) })])]);
@@ -234,7 +236,7 @@ export async function renderShop({ session, route, navigate }) {
     panelBox.setAttribute('aria-labelledby', `shop-tab-${id}`);
     panelBox.replaceChildren(panels[id]);
   }
-  pick('products');
+  pick(salon ? 'services' : 'products');
 
   return [
     bar,
@@ -246,7 +248,8 @@ export async function renderShop({ session, route, navigate }) {
           el('h1', { class: 'title', text: shop.name }),
           ...(checked ? [el('span', { class: 'badge-checked' }, [icon(CHECK), 'Checked by Pluger'])] : []),
         ]),
-        el('p', { class: 'line__meta', text: `${shop.city}${stats?.since ? ` · On Pluger since ${monthYear(stats.since)}` : ''}` }),
+        el('p', { class: 'line__meta', text: salon ? salon.line : `${shop.city}${stats?.since ? ` · On Pluger since ${monthYear(stats.since)}` : ''}` }),
+        ...(salon && ['featured', 'premium'].includes(shop.plan) ? [el('span', { class: 'badge-featured', text: shop.plan === 'premium' ? 'Premium salon' : 'Featured salon' })] : []),
         ...(shop.demo ? [el('p', { class: 'notice', text: 'Demo shop for trying Pluger, not a real seller.' })] : []),
         ...(shop.status !== 'approved' ? [el('p', { class: 'notice', text: 'Only you can see this page until Pluger approves your shop.' })] : []),
         el('div', { class: 'shop-actions' }, [

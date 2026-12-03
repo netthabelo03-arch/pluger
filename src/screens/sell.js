@@ -223,6 +223,11 @@ export async function renderSell({ session, navigate }) {
       el('a', { href: '#/sell/orders', class: 'feature-card' }, [el('b', { class: 'feature-card__title', text: 'Orders to send' }), el('span', { class: 'feature-card__about', text: 'Add tracking numbers' })]),
       el('a', { href: '#/sell/wallet', class: 'feature-card' }, [el('b', { class: 'feature-card__title', text: 'Wallet' }), el('span', { class: 'feature-card__about', text: 'Earnings and payouts' })]),
       el('a', { href: '#/sell/shop', class: 'feature-card feature-card--wide' }, [el('b', { class: 'feature-card__title', text: 'Shop page look' }), el('span', { class: 'feature-card__about', text: 'Logo, and a picture or video' })]),
+      ...(shop.kind === 'salon' ? [
+        el('a', { href: '#/sell/bookings', class: 'feature-card' }, [el('b', { class: 'feature-card__title', text: 'Bookings' }), el('span', { class: 'feature-card__about', text: 'Today, the week, block a time' })]),
+        el('a', { href: '#/sell/plan', class: 'feature-card' }, [el('b', { class: 'feature-card__title', text: 'Advert plan' }), el('span', { class: 'feature-card__about', text: 'Basic, Featured or Premium' })]),
+        el('a', { href: '#/sell/salon', class: 'feature-card feature-card--wide' }, [el('b', { class: 'feature-card__title', text: 'Salon set-up' }), el('span', { class: 'feature-card__about', text: 'Services, stylists and opening hours' })]),
+      ] : [el('a', { href: '#/sell/salon', class: 'feature-card feature-card--wide' }, [el('b', { class: 'feature-card__title', text: 'Is your shop a salon?' }), el('span', { class: 'feature-card__about', text: 'Take bookings for hair, nails and lashes' })])]),
     ])] : [el('a', { href: '#/sell/shop', class: 'text-link', text: 'Add your logo, and a picture or video' })]),
     ...(shop.status === 'suspended' ? [] : room.ok
       ? [el('a', { href: '#/sell/new', class: 'button button--primary', text: 'Add a product' })]
