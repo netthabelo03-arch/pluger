@@ -46,17 +46,13 @@ export function coverTiles(products, count = 48) {
 }
 
 /** Cover photo; without one, a live grid of the shop's products drifting across the pink. */
-function cover(shop) {
-  if (!shop.cover_path) return null;
-  return el('div', { class: 'shop-cover' }, [el('img', { src: photoUrl(shop.cover_path), alt: '', loading: 'lazy' })]);
-}
-
-// The moving strip of the shop's own product photos, shown under the products.
-function liveStrip(products) {
+function cover(shop, products) {
+  if (shop.cover_path) return el('div', { class: 'shop-cover' }, [el('img', { src: photoUrl(shop.cover_path), alt: '', loading: 'lazy' })]);
   const tiles = coverTiles(products);
-  if (!tiles.length) return null;
+  if (!tiles.length) return el('div', { class: 'shop-cover shop-cover--plain', 'aria-hidden': 'true' });
+  // Two identical halves, so the drift can loop without a jump.
   const half = () => el('div', { class: 'live-grid__half' }, tiles.map((photo) => el('div', { class: 'live-grid__tile' }, [productPhoto(photo, '')])));
-  return el('div', { class: 'shop-cover shop-cover--live live-strip', 'aria-hidden': 'true' }, [el('div', { class: 'live-grid' }, [half(), half()])]);
+  return el('div', { class: 'shop-cover shop-cover--live', 'aria-hidden': 'true' }, [el('div', { class: 'live-grid' }, [half(), half()])]);
 }
 
 function logo(shop) {
@@ -175,7 +171,6 @@ export async function renderShop({ session, route, navigate }) {
     ...(types.length > 1 ? [chips] : []),
     el('div', { class: 'shop-sortbar' }, [countLine, sortSelect]),
     grid,
-    ...[liveStrip(products)].filter(Boolean),
   ] : [el('p', { class: 'lead', text: own ? 'No products showing yet. Add them from Sell; each one shows here once Pluger approves it.' : 'Nothing for sale right now. Follow the shop to hear when something new is added.' })]);
 
   // ---- Reviews tab
@@ -228,8 +223,8 @@ export async function renderShop({ session, route, navigate }) {
 
   return [
     bar,
-    el('section', { class: `shop-hero${shop.cover_path ? '' : ' shop-hero--nocover'}` }, [
-      ...[cover(shop)].filter(Boolean),
+    el('section', { class: 'shop-hero' }, [
+      cover(shop, products),
       el('div', { class: 'shop-hero__body' }, [
         logo(shop),
         el('div', { class: 'shop-hero__name' }, [

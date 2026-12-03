@@ -6,7 +6,7 @@ Phone-first web app: plain HTML, CSS and JavaScript (no build step), Supabase fo
 
 ## New shop page (2 Dec)
 
-- **Storefront layout** (chosen from three designs): a cover only when the seller uploads one, a live strip of their product photos under the products (sharp on a soft pink blurred background; still for people who turn off motion), a logo circle (their logo, or their initials), "Checked by Pluger" on approved shops, a stats card (rating, orders delivered, followers), Follow and Share, then tabs: **Products** (the shop's own types as chips, sort, hearts, "Best seller" tag), **Reviews** (score and a 5-to-1 star breakdown) and **About** (a trust strip and the best review under "What buyers say").
+- **Storefront layout** (chosen from three designs): a cover (the seller’s photo, or a live grid of their product photos drifting sharp over a soft pink blurred background; still for people who turn off motion), a logo circle (their logo, or their initials), "Checked by Pluger" on approved shops, a stats card (rating, orders delivered, followers), Follow and Share, then tabs: **Products** (the shop's own types as chips, sort, hearts, "Best seller" tag), **Reviews** (score and a 5-to-1 star breakdown) and **About** (a trust strip and the best review under "What buyers say").
 - **Logo and cover:** sellers add them in Sell, Shop details, "How your shop page looks". They must be uploaded to the shop's own photo folder; admins can remove them (Admin, Shops). Database: `supabase/020_shop_look.sql`.
 
 ## Sprint 11: bringing buyers back (2 Dec)
