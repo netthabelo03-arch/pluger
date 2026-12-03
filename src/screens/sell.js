@@ -218,7 +218,8 @@ export async function renderSell({ session, navigate }) {
     ...(shop.status === 'approved' ? [el('div', { class: 'feature-cards' }, [
       el('a', { href: '#/sell/orders', class: 'feature-card' }, [el('b', { class: 'feature-card__title', text: 'Orders to send' }), el('span', { class: 'feature-card__about', text: 'Add tracking numbers' })]),
       el('a', { href: '#/sell/wallet', class: 'feature-card' }, [el('b', { class: 'feature-card__title', text: 'Wallet' }), el('span', { class: 'feature-card__about', text: 'Earnings and payouts' })]),
-    ])] : []),
+      el('a', { href: '#/sell/shop', class: 'feature-card feature-card--wide' }, [el('b', { class: 'feature-card__title', text: 'Shop page look' }), el('span', { class: 'feature-card__about', text: 'Logo, cover, and a picture or video' })]),
+    ])] : [el('a', { href: '#/sell/shop', class: 'text-link', text: 'Add your logo, cover, and a picture or video' })]),
     ...(shop.status === 'suspended' ? [] : room.ok
       ? [el('a', { href: '#/sell/new', class: 'button button--primary', text: 'Add a product' })]
       : [el('p', { class: 'message message--warning', text: `You have reached the ${NEW_SELLER.maxProducts}-product limit for new sellers.` })]),
@@ -351,7 +352,7 @@ function shopLook(shop) {
     ]);
   })();
 
-  return el('section', { class: 'stack look' }, [
+  return el('section', { class: 'stack look', id: 'look' }, [
     el('h2', { class: 'section-title', text: 'How your shop page looks' }),
     el('p', { class: 'field__hint', text: 'A logo, a cover photo and a feature picture or video make your shop page feel like your own brand. Only use photos and videos you own; Pluger removes ones that break the rules.' }),
     el('div', { class: 'look-grid' }, [
