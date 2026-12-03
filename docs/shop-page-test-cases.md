@@ -17,4 +17,4 @@ Live app, a buyer and a seller with an approved shop. `supabase/020_shop_look.sq
 | SP-11 | Reviews | Breakdown | Reviews tab | The score, stars, and a 5-to-1 bar breakdown, then every review with the seller's answers. | |
 | SP-12 | About | Trust and review | About tab | Checked / rating / delivered strip, the about text, and "What buyers say" with the best review that has words. | |
 | SP-13 | Look | Phone, laptop, dark | Open on a phone, a laptop and in Dark | Everything readable; the cover fills the width; the logo circle stands out in Dark. | |
-| SP-14 | Look | Live grid | Open a shop without a cover photo | Its product photos fill the cover in a mixed grid, softly blurred under pink, that drifts slowly sideways and loops; with "reduce motion" on in the phone settings it stays still. | |
+| SP-14 | Look | Live grid | Open a shop without a cover photo | Its product photos fill the cover in a mixed grid, shown sharp on a soft pink blurred background, that drifts slowly sideways and loops; with "reduce motion" on in the phone settings it stays still. | |
