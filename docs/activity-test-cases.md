@@ -29,3 +29,6 @@
 | MA-25 | Record | Buddy follows | Open the link on another phone (no account) | The buddy sees the runner's live position on the map, updated at least every 15 seconds while the run screen is open. | |
 | MA-26 | Record | Sharing stops | Press Stop sharing, or Finish, or Discard the run | Sharing ends and the location is deleted; the buddy's page says sharing ended. | |
 | MA-27 | Record | Already sharing | Start sharing on Share my location, then start a run | The run screen uses the same link, so the buddy keeps following without a new link. | |
+| MA-28 | Share my location | Location off | Turn Location off on the phone (or block it for Pluger), then press Start sharing, or Share my location while I run | No link is made; the screen says what to switch on ("Your phone’s location is switched off…" or "Location is blocked for Pluger…"). | |
+| MA-29 | Share my location | Location on | Turn Location on and press Start sharing again | The private link appears and the first location is sent straight away. | |
+| MA-30 | SOS | Location off | Location off, two taps on SOS | Sharing does not start; "SOS couldn’t start: …" with how to turn on Location, and the emergency numbers to call. | |

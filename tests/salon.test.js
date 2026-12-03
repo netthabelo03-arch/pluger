@@ -179,3 +179,13 @@ test('a salon proves its work space with a photo or a short video', async () => 
   assert.match(checkApplicationPhotos({ idPhoto: photo, selfie: photo, stockPhoto: { ...video, size: 30 * 1024 * 1024 } }, { salon: true }).errors.stockPhoto, /under 25 MB/);
   assert.match(checkApplicationPhotos({ idPhoto: photo, selfie: photo }, { salon: true }).errors.stockPhoto, /work space, chairs and tools/);
 });
+
+test('sharing my location needs the phone’s location switched on', async () => {
+  const { locateOnce, locationProblem } = await import('../src/community/locate.js');
+  const geo = (ok, code) => ({ getCurrentPosition: (yes, no) => (ok ? yes({ coords: { latitude: -26.2, longitude: 27.9, accuracy: 8 } }) : no({ code })) });
+  assert.equal((await locateOnce({ geo: geo(true) })).latitude, -26.2);
+  await assert.rejects(locateOnce({ geo: geo(false, 2) }), { code: 'location_off', message: /location is switched off/ });
+  await assert.rejects(locateOnce({ geo: geo(false, 1) }), { message: /blocked for Pluger/ });
+  await assert.rejects(locateOnce({ geo: null }), { message: /can’t share location/ });
+  assert.match(locationProblem(3), /Can’t find your location yet/);
+});

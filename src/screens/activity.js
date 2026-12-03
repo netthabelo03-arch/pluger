@@ -14,6 +14,7 @@ import { sosButton } from '../community/sos-button.js';
 import { startShare, myShare, sendLocation, endShare } from '../community/api.js';
 import { SEND_EVERY_MS, whatsappLink, shouldSend, shareEnded } from '../community/rules.js';
 import { buddyUrl } from './live.js';
+import { locateOnce } from '../community/locate.js';
 import { loadViewer } from '../viewer.js';
 import { displayName } from '../shell.js';
 import { drawScoreCard, cardFile, shareText } from '../community/scorecard.js';
@@ -159,15 +160,19 @@ export async function renderRecord({ session, navigate }) {
   function drawShare() {
     if (!share) {
       const go = el('button', { type: 'button', class: 'button button--quiet rec-share__go', text: 'Share my location while I run' });
-      go.addEventListener('click', () => whileBusy(go, 'Starting…', async () => {
+      go.addEventListener('click', () => whileBusy(go, 'Checking your location…', async () => {
+        message.clear();
         try {
+          // Only once the phone's location is on.
+          const here = await locateOnce();
+          latest = here;
           await startShare(userId, name);
           share = await myShare(userId);
           drawShare();
-          sendLive(latest, true);
-        } catch (e) { message.show(friendlyAuthError(e)); }
+          sendLive(here, true);
+        } catch (e) { message.show(e?.code === 'location_off' ? e.message : friendlyAuthError(e)); }
       }));
-      shareBox.replaceChildren(go, el('span', { class: 'rec-share__hint', text: 'Send a buddy a private link: they see you move on a map while you run. It stops when you finish.' }));
+      shareBox.replaceChildren(go, el('span', { class: 'rec-share__hint', text: 'Turn on Location on your phone first. Then send a buddy a private link: they see you move on a map while you run. It stops when you finish.' }));
       return;
     }
     const url = buddyUrl(share.token);

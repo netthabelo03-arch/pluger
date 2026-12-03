@@ -6,6 +6,7 @@ import { sosText, smsLink, sosPushNote } from '../community/safety.js';
 import { SOS_NOW_KEY } from '../community/sos-button.js';
 import { EMERGENCY, SEND_EVERY_MS, whatsappLink, shouldSend, ago, shareEnded } from '../community/rules.js';
 import { screenHead } from '../community/ui.js';
+import { locateOnce } from '../community/locate.js';
 import { friendlyAuthError } from '../auth/errors.js';
 import { loadViewer } from '../viewer.js';
 import { displayName } from '../shell.js';
@@ -28,25 +29,35 @@ export async function renderLive({ session, navigate }) {
   // SOS from beside Start a run: start sharing if needed, then turn SOS on.
   let sosNow = false;
   try { sosNow = sessionStorage.getItem(SOS_NOW_KEY) === '1'; sessionStorage.removeItem(SOS_NOW_KEY); } catch { /* no storage */ }
+  // Sharing only starts once the phone's location is on.
+  let locationOff = null;
   if (sosNow && !share) {
-    try { await startShare(session.user.id, name); share = await myShare(session.user.id); } catch { /* falls back to the start screen */ }
+    try { await locateOnce(); await startShare(session.user.id, name); share = await myShare(session.user.id); } catch (e) { if (e?.code === 'location_off') locationOff = e.message; }
   }
 
   const message = messageBox();
   if (!share) {
     const start = el('button', { type: 'button', class: 'button button--primary', text: 'Start sharing' });
-    start.addEventListener('click', () => whileBusy(start, 'Starting…', async () => {
-      try { await startShare(session.user.id, name); navigate('#/run/live'); } catch (e) { message.show(friendlyAuthError(e)); }
+    start.addEventListener('click', () => whileBusy(start, 'Checking your location…', async () => {
+      message.clear();
+      try {
+        await locateOnce();
+        await startShare(session.user.id, name);
+        navigate('#/run/live');
+      } catch (e) { message.show(e?.code === 'location_off' ? e.message : friendlyAuthError(e)); }
     }));
+    if (locationOff) message.show(`SOS couldn’t start: ${locationOff}`);
     return [
       screenHead('Share my location', '#/run'),
       el('ul', { class: 'plain-list' }, [
+        el('li', { text: 'Turn on Location on your phone first: sharing only starts once Pluger can see where you are.' }),
         el('li', { text: 'You get a private link to send to a buddy on WhatsApp.' }),
         el('li', { text: 'Your buddy sees where you are, updated every 15 seconds while this screen is open.' }),
         el('li', { text: 'SOS alerts your buddy and your emergency contacts, with the emergency numbers.' }),
         el('li', { text: 'When you end sharing, your location is deleted. Shares end by themselves after 4 hours.' }),
       ]),
       message.node,
+      ...(locationOff ? [el('p', { class: 'sos-note' }, ['In danger? Call ', ...EMERGENCY.flatMap((e, i) => [i ? ' · ' : '', `${e.name} `, el('a', { href: `tel:${e.number}`, text: e.number })])])] : []),
       start,
       el('a', { href: '#/run/contacts', class: 'text-link', text: 'Set up emergency contacts for SOS' }),
     ];
