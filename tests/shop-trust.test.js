@@ -158,3 +158,28 @@ test('product reviews: choose the shop or a product bought in that order', async
   assert.equal((await r.productForParts(['part-1'])).length, 2);
   assert.equal((await r.forParts(['part-1'])).length, 0, 'product reviews are not shop reviews');
 });
+
+test('admin: low product reviews wait to be checked, and count on the Reports tab', async () => {
+  const { productReviewsToCheck } = await import('../src/market/reviews.js');
+  const { countTabs } = await import('../src/admin-counts.js');
+  const list = [
+    { id: 'a', stars: 1, checked_at: null, created_at: '2026-12-02' },
+    { id: 'b', stars: 2, checked_at: null, created_at: '2026-12-01' },
+    { id: 'c', stars: 2, checked_at: '2026-12-03', created_at: '2026-11-30' },
+    { id: 'd', stars: 5, checked_at: null, created_at: '2026-11-29' },
+  ];
+  assert.deepEqual(productReviewsToCheck(list).map((r) => r.id), ['b', 'a'], '1-2 stars, not checked, oldest first');
+  assert.equal(countTabs({ productReviews: list }).reports, 2);
+
+  const store = memory();
+  store.setItem('hamba.market.v1', JSON.stringify({ shops: [{ id: 'shop-1', name: 'Kasi Kicks' }], products: [{ id: 'p1', title: 'Runner' }] }));
+  store.setItem('pluger.product-reviews.v1', JSON.stringify([{ id: 'r1', product_id: 'p1', shop_id: 'shop-1', buyer_id: 'buyer', stars: 1, comment: 'Bad', hidden: false, created_at: '2026-12-01' }]));
+  const r = createDemoReviews(store);
+  const [row] = await r.adminProducts();
+  assert.deepEqual([row.product_title, row.shop_name, 'buyer_id' in row], ['Runner', 'Kasi Kicks', false]);
+  await r.decideProduct('r1', true);
+  assert.equal((await r.forProduct('p1')).length, 0, 'hidden reviews leave the product page');
+  assert.equal(productReviewsToCheck(await r.adminProducts()).length, 0, 'decided reviews stop waiting');
+  await r.decideProduct('r1', false);
+  assert.equal((await r.forProduct('p1')).length, 1, 'and can be shown again');
+});

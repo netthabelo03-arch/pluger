@@ -185,6 +185,17 @@ export function createDemoReviews(storage = globalThis.localStorage) {
     async forProduct(productId, limit = 50) {
       return read(PRODUCT_REVIEW_KEY, []).filter((r) => r.product_id === productId && !r.hidden).slice(0, limit).map(({ buyer_id, ...r }) => r);
     },
+    async adminProducts() {
+      const m = read('hamba.market.v1', { shops: [], products: [] });
+      return read(PRODUCT_REVIEW_KEY, []).map(({ buyer_id, ...r }) => ({ ...r, checked_at: r.checked_at ?? null, product_title: m.products?.find((x) => x.id === r.product_id)?.title ?? 'Product', shop_name: m.shops?.find((x) => x.id === r.shop_id)?.name ?? 'Shop' }));
+    },
+    async decideProduct(reviewId, hide) {
+      const list = read(PRODUCT_REVIEW_KEY, []);
+      const r = list.find((x) => x.id === reviewId);
+      if (!r) throw { code: '22023', message: 'Review not found' };
+      Object.assign(r, { hidden: hide, checked_at: new Date().toISOString() });
+      storage.setItem(PRODUCT_REVIEW_KEY, JSON.stringify(list));
+    },
     async stats(shopId) {
       const visible = load().filter((r) => r.shop_id === shopId && !r.hidden);
       const shop = read('hamba.market.v1', { shops: [] }).shops.find((s) => s.id === shopId);
@@ -273,6 +284,17 @@ const supabaseReviews = {
     if (error) throw error;
     return data;
   },
+  async adminProducts() {
+    const client = await getClient();
+    const { data, error } = await client.rpc('admin_product_reviews');
+    if (error) throw error;
+    return data ?? [];
+  },
+  async decideProduct(reviewId, hide) {
+    const client = await getClient();
+    const { error } = await client.rpc('decide_product_review', { review: reviewId, hide });
+    if (error) throw error;
+  },
   async stats(shopId) {
     const client = await getClient();
     const { data, error } = await client.rpc('shop_stats', { shop: shopId });
@@ -300,4 +322,12 @@ export const productReviews = (productId, limit) => use().forProduct(productId, 
 export function averageStars(reviews) {
   if (!reviews.length) return null;
   return Math.round((reviews.reduce((sum, r) => sum + r.stars, 0) / reviews.length) * 10) / 10;
+}
+export const adminProductReviews = () => use().adminProducts();
+export const decideProductReview = (reviewId, hide) => use().decideProduct(reviewId, hide);
+
+/** Product reviews an admin should look at: 1 or 2 stars, not checked yet, oldest first. */
+export function productReviewsToCheck(list) {
+  return list.filter((r) => r.stars <= 2 && !r.checked_at)
+    .sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
 }

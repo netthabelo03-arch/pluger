@@ -37,6 +37,16 @@ export async function renderProduct({ session, route, navigate }) {
     el('h2', { class: 'section-title', text: 'Product reviews' }),
     el('p', { class: 'line__meta', text: 'Loading reviews…' }),
   ]);
+  const FIRST = 3;
+  function firstReviews(list) {
+    const cards = list.map((r) => reviewCard(r, product.shop?.name ?? 'The shop'));
+    if (cards.length <= FIRST) return cards;
+    const more = el('button', { type: 'button', class: 'button button--quiet button--small', text: `Show all ${cards.length} reviews` });
+    const rest = cards.slice(FIRST);
+    rest.forEach((c) => { c.hidden = true; });
+    more.addEventListener('click', () => { rest.forEach((c) => { c.hidden = false; }); more.remove(); });
+    return [...cards, more];
+  }
   productReviews(product.id).then((list) => {
     const avg = averageStars(list);
     if (avg !== null) {
@@ -46,8 +56,8 @@ export async function renderProduct({ session, route, navigate }) {
     reviewsBox.replaceChildren(
       el('h2', { class: 'section-title', text: list.length ? `Product reviews (${list.length})` : 'Product reviews' }),
       ...(list.length
-        ? [el('p', { class: 'review-summary__line' }, [el('b', { text: avg.toFixed(1) }), ` ${starsText(Math.round(avg))} from ${list.length} buyer${list.length === 1 ? '' : 's'}`]), ...list.map((r) => reviewCard(r, product.shop?.name ?? 'The shop'))]
-        : [el('p', { class: 'lead', text: 'No reviews for this product yet. Buyers can review it once their order is delivered.' })]),
+        ? [el('p', { class: 'review-summary__line' }, [el('b', { text: avg.toFixed(1) }), ` ${starsText(Math.round(avg))} from ${list.length} buyer${list.length === 1 ? '' : 's'}`]), ...firstReviews(list)]
+        : [el('p', { class: 'line__meta', text: 'No reviews for this product yet. Buyers can review it once their order is delivered.' })]),
     );
   }).catch(() => { reviewsBox.hidden = true; });
   // Counts towards "Most popular" (once a day per person, never the shop's owner).
@@ -101,7 +111,7 @@ export async function renderProduct({ session, route, navigate }) {
 
   return [
     bar,
-    gallery,
+    el('div', { class: 'product-media' }, [gallery, reviewsBox]),
     el('div', { class: 'stack' }, [
       ...(product.hidden ? [el('p', { class: 'notice', text: 'Hidden: only you can see this product.' })] : []),
       ...(product.shop?.status !== 'approved' ? [el('p', { class: 'notice', text: 'Your shop is not approved yet, so shoppers cannot see this.' })] : []),
@@ -115,7 +125,6 @@ export async function renderProduct({ session, route, navigate }) {
     el('div', { class: 'stack' }, [holder, add, message.node, view]),
     ...(own ? [el('a', { href: `#/sell/edit/${product.id}`, class: 'button button--quiet', text: 'Edit this product' })] : []),
     el('p', { class: 'body-text', text: product.description }),
-    reviewsBox,
     el('a', { class: 'shop-box shop-box--link', href: `#/shop/${product.shop_id}` }, [
       el('span', { class: 'shop-box__name', text: product.shop?.name ?? '' }),
       rating,

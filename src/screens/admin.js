@@ -23,7 +23,7 @@ import { listTodos, addTodo, setTodoDone, removeTodo, checkTodo } from '../admin
 import { SHOP_ORDER_STATUS, BANKS, orderNumber, namesMatch } from '../market/orders.js';
 import { goLive, createInvite, listInvites, cancelInvite, userInformation, adminUsage, inviteUrl, inviteMessage, inviteState, usageLevel, sizeText, downloadJson, FREE_PLAN } from '../admin-tools.js';
 import { adminTabCounts, refreshTabCounts } from '../admin-counts.js';
-import { flaggedReviews, decideReview, starsText } from '../market/reviews.js';
+import { flaggedReviews, decideReview, starsText, adminProductReviews, decideProductReview, productReviewsToCheck } from '../market/reviews.js';
 
 const TABS = [
   ['admin', '#/admin', 'Shops', 'shops'],
@@ -327,7 +327,7 @@ export async function renderAdminReports({ session }) {
   const head = el('div');
   const kinds = { design: 'Design', crew: 'Crew', route: 'Route' };
   async function draw() {
-    const [problems, reports, flagged] = await Promise.all([adminProblems(), openReports(), flaggedReviews().catch(() => [])]);
+    const [problems, reports, flagged, itemReviews] = await Promise.all([adminProblems(), openReports(), flaggedReviews().catch(() => []), adminProductReviews().catch(() => [])]);
     head.replaceChildren(tabs('admin-reports'));
     const openProblems = problems.filter((p) => p.status === 'open')
       .sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
@@ -391,6 +391,24 @@ export async function renderAdminReports({ session }) {
         el('p', { class: 'field__hint', text: 'Hide only reviews that are abusive, about something else, or clearly false. A low score on its own is not a reason.' }),
       ]);
     });
+    const toCheck = productReviewsToCheck(itemReviews);
+    const productReviewCard = (r, { check }) => {
+      const hide = el('button', { type: 'button', class: `button ${check ? 'button--primary' : 'button--quiet'} button--small`, text: r.hidden ? 'Show it again' : 'Hide review' });
+      hide.addEventListener('click', () => whileBusy(hide, '…', async () => {
+        try { await decideProductReview(r.id, !r.hidden); refreshTabCounts(); await draw(); } catch (error) { errorAfter(hide, error); }
+      }));
+      const keep = el('button', { type: 'button', class: 'button button--quiet button--small', text: 'Keep it' });
+      keep.addEventListener('click', () => whileBusy(keep, '…', async () => {
+        try { await decideProductReview(r.id, false); refreshTabCounts(); await draw(); } catch (error) { errorAfter(keep, error); }
+      }));
+      return el('div', { class: 'admin-shop' }, [
+        el('b', { class: 'admin-shop__name' }, [el('a', { href: `#/product/${r.product_id}`, class: 'text-link', text: r.product_title }), ` · ${r.shop_name}`]),
+        el('span', { class: 'line__meta', text: `${starsText(r.stars)} · ${r.reviewer_name} · ${String(r.created_at).slice(0, 10)}${r.hidden ? ' · hidden' : ''}` }),
+        el('p', { class: 'body-text', text: r.comment || '(no comment, stars only)' }),
+        el('div', { class: 'line__actions' }, check ? [hide, keep] : [hide]),
+      ]);
+    };
+    const recent = itemReviews.filter((r) => !toCheck.includes(r)).slice(0, 30);
     body.replaceChildren(
       el('section', { class: 'stack' }, [
         el('h2', { class: 'section-title', text: `Order disputes (${openProblems.length})` }),
@@ -399,6 +417,15 @@ export async function renderAdminReports({ session }) {
       el('section', { class: 'stack' }, [
         el('h2', { class: 'section-title', text: `Reviews flagged by sellers (${flagged.length})` }),
         ...(reviewCards.length ? reviewCards : [el('p', { class: 'lead', text: 'None. Sellers can flag a review they think is unfair; you decide whether to hide it.' })]),
+      ]),
+      el('section', { class: 'stack' }, [
+        el('h2', { class: 'section-title', text: `Product reviews to check (${toCheck.length})` }),
+        el('p', { class: 'field__hint', text: '1 and 2 star product reviews wait here. Keep them unless they are abusive, about something else, or clearly false; a low score on its own is not a reason to hide.' }),
+        ...(toCheck.length ? toCheck.map((r) => productReviewCard(r, { check: true })) : [el('p', { class: 'lead', text: 'None waiting.' })]),
+        el('details', { class: 'admin-more' }, [
+          el('summary', { text: `Recent product reviews (${recent.length})` }),
+          el('div', { class: 'stack' }, recent.length ? recent.map((r) => productReviewCard(r, { check: false })) : [el('p', { class: 'lead', text: 'No product reviews yet.' })]),
+        ]),
       ]),
       el('section', { class: 'stack' }, [
         el('h2', { class: 'section-title', text: `Reported designs, crews and routes (${reports.length})` }),
