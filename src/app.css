@@ -989,3 +989,4 @@ button.avatar { border: 0; cursor: pointer; font-family: var(--font-heading); }
 .salon-banner__meta { font-size: 13px; color: #D4D4D8; }
 .salon-banner__go { align-self: flex-start; margin-top: 6px; padding: 10px 16px; border-radius: 12px; background: var(--color-accent); color: var(--color-on-accent); font-weight: 800; font-size: 14px; }
 
+.sos--run { box-sizing: border-box; min-height: 64px; font-size: 26px; margin-top: 4px; }

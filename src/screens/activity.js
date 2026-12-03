@@ -61,7 +61,7 @@ export async function renderActivity({ session, navigate }) {
 
   return [
     screenHead('My activity', '#/run'),
-    el('div', { class: 'start-row' }, [el('a', { href: '#/run/record', class: 'button button--primary act-start start-run', text: 'Start a run' }), sosButton(navigate)]),
+    el('div', { class: 'start-row' }, [el('a', { href: '#/run/record', class: 'button button--primary act-start start-run', text: 'Start a run' })]),
     el('section', { class: 'act-card' }, [
       el('h2', { class: 'section-title', text: 'This week' }),
       el('div', { class: 'act-stats' }, [stat(kmText(week.metres), 'km', true), stat(String(week.runs), week.runs === 1 ? 'run' : 'runs'), stat(week.pace, 'avg pace /km'), stat(timeText(week.seconds), 'time')]),
@@ -189,6 +189,11 @@ export async function renderRecord({ session, navigate }) {
     });
   });
 
+  // SOS shows once the run has started: two taps open Share my location with SOS on.
+  const sos = sosButton(navigate, { className: 'sos sos--run' });
+  sos.hidden = !state.startedAt;
+  start.addEventListener('click', () => { sos.hidden = false; });
+
   watch();
   if (state.startedAt) keepAwake();
   const tick = setInterval(() => { if (!distance.isConnected) { stop(); return; } paint(); }, 1000);
@@ -207,6 +212,7 @@ export async function renderRecord({ session, navigate }) {
       ]),
       gps,
       el('div', { class: 'rec__buttons' }, [start, pause, finish]),
+      sos,
       message.node,
       discard,
     ]),

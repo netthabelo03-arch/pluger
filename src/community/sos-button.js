@@ -1,4 +1,4 @@
-// A quick SOS button (beside Start a run). Two taps, so a pocket tap does not
+// A quick SOS button (on the run screen, once a run is started). Two taps, so a pocket tap does not
 // alert anyone: the first asks "Tap again for SOS", the second opens Share my
 // location, starts sharing if needed, and turns SOS on.
 
@@ -6,8 +6,8 @@ import { el } from '../dom.js';
 
 export const SOS_NOW_KEY = 'pluger.sos.now';
 
-export function sosButton(navigate) {
-  const button = el('button', { type: 'button', class: 'sos sos--small start-run', text: 'SOS', 'aria-label': 'SOS: alert my buddy, safety circle and emergency contacts' });
+export function sosButton(navigate, { className = 'sos sos--small' } = {}) {
+  const button = el('button', { type: 'button', class: className, text: 'SOS', 'aria-label': 'SOS: alert my buddy, safety circle and emergency contacts' });
   let armed = false;
   let timer = null;
   button.addEventListener('click', () => {
