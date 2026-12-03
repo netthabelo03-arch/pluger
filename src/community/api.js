@@ -11,7 +11,7 @@ import { MAX_CREW_REQUESTS, CREW_WAIT_DAYS, checkChatMessage, studioRound } from
 import { SAMPLE_DESIGNS, SAMPLE_CREWS, SAMPLE_ROUTES } from './seed.js';
 
 const DESIGN_BUCKET = 'design-images';
-const DESIGN_COLUMNS = 'id, designer_id, designer_name, title, about, kind, image, status, review_note, reports, hidden, created_at';
+const DESIGN_COLUMNS = 'id, designer_id, designer_name, title, about, kind, image, status, review_note, reports, hidden, created_at, won_at';
 const CREW_COLUMNS = 'id, owner_id, name, area, days, time, pace, meet_point, meet_lat, meet_lng, reports, hidden, created_at';
 const ROUTE_COLUMNS = 'id, added_by, name, area, distance_km, tip, start_lat, start_lng, reports, hidden, created_at';
 
@@ -445,6 +445,7 @@ export function createDemoCommunity(store = pickStore(), { clock = () => Date.no
       if (status === 'rejected' && String(note ?? '').trim().length < 5) throw { code: '22023', message: 'Say what must be fixed (at least a few words).' };
       const data = load();
       const design = data.designs.find((d) => d.id === designId);
+      if (status === 'made' && design.status !== 'made') design.won_at = now();
       design.status = status;
       design.review_note = status === 'rejected' ? String(note).trim() : '';
       save(data);

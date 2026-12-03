@@ -99,7 +99,13 @@ export async function renderStudio({ session, navigate }) {
     if (d.status === 'made') {
       const won = winners.find((w) => w.design_id === d.id);
       const month = won ? new Date(won.month).toLocaleDateString('en-ZA', { month: 'long', year: 'numeric', timeZone: 'UTC' }) : null;
-      return month ? `Your design won the ${month} vote, which closed ${closingDay(won.month)}. You earn ${PRIZE_SHARE * 100}% of Pluger's earnings for ${month}.` : DESIGN_STATUS.made.about;
+      if (month) return `Your design won the ${month} vote, which closed ${closingDay(won.month)}. You earn ${PRIZE_SHARE * 100}% of Pluger's earnings for ${month}.`;
+      if (d.won_at) {
+        const at = new Date(d.won_at);
+        const wonMonth = at.toLocaleDateString('en-ZA', { month: 'long', year: 'numeric', timeZone: 'Africa/Johannesburg' });
+        return `Picked as a winner on ${at.toLocaleDateString('en-ZA', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Africa/Johannesburg' })}. You earn ${PRIZE_SHARE * 100}% of Pluger's earnings for ${wonMonth}.`;
+      }
+      return DESIGN_STATUS.made.about;
     }
     return DESIGN_STATUS[d.status].about;
   }
