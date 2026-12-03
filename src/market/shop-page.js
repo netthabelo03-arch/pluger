@@ -59,3 +59,27 @@ export function highlightReview(reviews) {
   return [...reviews].filter((r) => String(r.comment ?? '').trim())
     .sort((a, b) => b.stars - a.stars || String(b.created_at).localeCompare(String(a.created_at)))[0] ?? null;
 }
+
+/** Short advert lines for the moving shop cover. */
+export const AD_LINES = [
+  'Ready for every event',
+  'Made to be noticed',
+  'Step out in style',
+  'Your new favourite',
+  'Turn heads today',
+  'Comfort meets style',
+  'Wear it your way',
+  'Own the moment',
+  'Everyday, elevated',
+  'Local made, world ready',
+  'Fresh look, fresh you',
+  'Dressed for the weekend',
+];
+/** Each advert line gets its own look: font, size and colours. */
+export const AD_STYLES = ['script', 'serif', 'bold', 'tall', 'type'];
+
+/** The advert for the n-th write-up in the strip: a different line and look each time. */
+export function adFor(n) {
+  const i = Math.abs(Math.trunc(n));
+  return { text: AD_LINES[(i * 5) % AD_LINES.length], style: AD_STYLES[i % AD_STYLES.length] };
+}

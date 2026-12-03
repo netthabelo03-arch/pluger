@@ -70,7 +70,16 @@ test('live cover: a picture then a write-up for each product, mixed; none withou
   assert.deepEqual(fn([a, b], 6), fn([a, b], 6), 'the same every time');
   assert.deepEqual(fn([{ photos: [] }]), []);
   assert.equal(fn([a]).length, 10, 'one product repeats to fill the strip');
-  assert.match(src, /live-strip__photo[\s\S]*live-strip__text/, 'picture first, then its write-up');
+  assert.match(src, /live-strip__photo[\s\S]*live-strip__ad/, 'picture first, then an advert line');
   const css = readFileSync(new URL('../src/app.css', import.meta.url), 'utf8');
   assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{ \.live-strip \{ animation: none; \} \}/);
+});
+
+test('cover adverts: a different line and a different look each time', async () => {
+  const { adFor, AD_LINES, AD_STYLES } = await import('../src/market/shop-page.js');
+  const ads = Array.from({ length: 10 }, (_, i) => adFor(i));
+  assert.equal(new Set(ads.map((a) => a.text)).size, 10, 'no line repeats in one strip');
+  assert.ok(ads.every((a, i) => i === 0 || a.style !== ads[i - 1].style), 'next to each other, never the same font');
+  assert.equal(adFor(0).text, 'Ready for every event');
+  assert.ok(ads.every((a) => AD_LINES.includes(a.text) && AD_STYLES.includes(a.style)));
 });

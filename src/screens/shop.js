@@ -6,9 +6,8 @@
 import { getShop, shopListing, photoUrl } from '../market/api.js';
 import { shopStats, shopReviews, starsText } from '../market/reviews.js';
 import { followedIds, setFollow, savedIds, setSaved } from '../market/saved.js';
-import { shopInitials, shopCategories, sortShopProducts, bestSellerId, starBreakdown, highlightReview, SHOP_SORTS } from '../market/shop-page.js';
+import { shopInitials, shopCategories, sortShopProducts, bestSellerId, starBreakdown, highlightReview, adFor, SHOP_SORTS } from '../market/shop-page.js';
 import { productCard, productPhoto } from '../market/ui.js';
-import { formatRand } from '../market/money.js';
 import { loadViewer } from '../viewer.js';
 import { topBar, tabBar } from '../shell.js';
 import { el } from '../dom.js';
@@ -50,14 +49,13 @@ function cover(shop, products) {
   const items = coverProducts(products);
   if (!items.length) return el('div', { class: 'shop-cover shop-cover--plain', 'aria-hidden': 'true' });
   // A picture, then a short write-up about it, then the next product, and so on.
-  const half = () => el('div', { class: 'live-strip__half' }, items.flatMap((p) => [
-    el('div', { class: 'live-strip__photo' }, [productPhoto(p.photos[0], '')]),
-    el('div', { class: 'live-strip__text' }, [
-      el('b', { text: p.title }),
-      el('span', { class: 'live-strip__price', text: formatRand(p.price_cents) }),
-      ...(p.description ? [el('span', { class: 'live-strip__about', text: p.description })] : []),
-    ]),
-  ]));
+  const half = () => el('div', { class: 'live-strip__half' }, items.flatMap((p, i) => {
+    const ad = adFor(i);
+    return [
+      el('div', { class: 'live-strip__photo' }, [productPhoto(p.photos[0], '')]),
+      el('div', { class: `live-strip__ad live-strip__ad--${ad.style}` }, [el('span', { text: ad.text })]),
+    ];
+  }));
   return el('div', { class: 'shop-cover shop-cover--live', 'aria-hidden': 'true' }, [el('div', { class: 'live-strip' }, [half(), half()])]);
 }
 
