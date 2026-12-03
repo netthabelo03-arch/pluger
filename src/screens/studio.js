@@ -91,6 +91,23 @@ export async function renderStudio({ session, navigate }) {
   tick();
   const ticking = setInterval(() => { if (!timer.isConnected) { clearInterval(ticking); return; } tick(); }, 1000);
 
+  // Your designs: the real dates instead of "the month".
+  const dayFmt = (d) => d.toLocaleString('en-ZA', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Johannesburg' });
+  function mineLine(d) {
+    if (d.status === 'open' && round.open) return `${d.votes} vote${d.votes === 1 ? '' : 's'} so far. Voting closes ${dayFmt(round.closesAt)}.`;
+    if (d.status === 'open') return `In the next vote: ${dayFmt(round.opensAt)} to ${dayFmt(round.closesAt)}. The most votes wins.`;
+    if (d.status === 'made') {
+      const won = winners.find((w) => w.design_id === d.id);
+      const month = won ? new Date(won.month).toLocaleDateString('en-ZA', { month: 'long', year: 'numeric', timeZone: 'UTC' }) : null;
+      return month ? `Your design won the ${month} vote, which closed ${closingDay(won.month)}. You earn ${PRIZE_SHARE * 100}% of Pluger's earnings for ${month}.` : DESIGN_STATUS.made.about;
+    }
+    return DESIGN_STATUS[d.status].about;
+  }
+  function closingDay(monthIso) {
+    const [y, m] = monthIso.slice(0, 7).split('-').map(Number);
+    return new Date(Date.UTC(y, m, 1)).toLocaleDateString('en-ZA', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }) + ' at 00:00';
+  }
+
   const submit = el('a', { href: '#/studio/new', class: 'button button--primary button--small', text: 'Submit' });
   const mineSection = mine.length ? [
     el('h2', { class: 'section-title', text: 'Your designs' }),
@@ -99,7 +116,7 @@ export async function renderStudio({ session, navigate }) {
       el('div', { class: 'line__body' }, [
         el('b', { text: d.title }),
         el('span', { class: `status status--${d.status === 'open' || d.status === 'made' ? 'approved' : d.status === 'rejected' ? 'suspended' : 'pending'}`, text: DESIGN_STATUS[d.status].tag }),
-        el('span', { class: 'line__meta', text: d.status === 'rejected' && d.review_note ? `To fix: ${d.review_note}` : d.status === 'open' && round.open ? `${d.votes} vote${d.votes === 1 ? '' : 's'} so far` : DESIGN_STATUS[d.status].about }),
+        el('span', { class: 'line__meta', text: d.status === 'rejected' && d.review_note ? `To fix: ${d.review_note}` : mineLine(d) }),
       ]),
     ])),
   ] : [];
