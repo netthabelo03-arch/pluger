@@ -50,7 +50,7 @@ function cover(shop, products) {
   if (!items.length) return el('div', { class: 'shop-cover shop-cover--plain', 'aria-hidden': 'true' });
   // A picture, then a short write-up about it, then the next product, and so on.
   const half = () => el('div', { class: 'live-strip__half' }, items.flatMap((p, i) => {
-    const ad = adFor(i);
+    const ad = adFor(i, p);
     return [
       el('div', { class: 'live-strip__photo' }, [productPhoto(p.photos[0], '')]),
       el('div', { class: `live-strip__ad live-strip__ad--${ad.style}` }, [el('span', { text: ad.text })]),

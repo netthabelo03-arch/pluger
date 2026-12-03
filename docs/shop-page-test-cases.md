@@ -22,3 +22,5 @@ Live app, a buyer and a seller with an approved shop. `supabase/020_shop_look.sq
 | SP-16 | Reviews | No name | A buyer with no name on their profile reviews | The review shows "A Pluger buyer"; their email is never shown. | |
 | SP-17 | Reviews | Name required | On a delivered order, open "Rate the shop", pick stars, leave the name empty, press Send review | "Type your name." shows and nothing is sent. | |
 | SP-18 | Reviews | Name shown | Type "thabo mokoena", pick stars, press Send review; open the shop page | The review shows "Thabo M."; the buyer's own order page shows the same name on their review; their profile name is filled in if it was empty. | |
+| SP-19 | Look | Beauty lines | Open a shop selling beauty and care products (for example skincare or makeup) | The advert lines next to those products are beauty lines such as "Glow like you mean it" or "Your skin, your rules". | |
+| SP-20 | Look | Men's lines | Open a shop with products marked for Men, or Men’s grooming | The advert lines next to those products are manly lines such as "Built for the bold" or "Sharp. Clean. Ready."; other products keep the everyday lines. | |

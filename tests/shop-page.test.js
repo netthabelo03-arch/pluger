@@ -83,3 +83,17 @@ test('cover adverts: a different line and a different look each time', async () 
   assert.equal(adFor(0).text, 'Ready for every event');
   assert.ok(ads.every((a) => AD_LINES.includes(a.text) && AD_STYLES.includes(a.style)));
 });
+
+test('cover adverts: beauty lines for beauty products, manly lines for men', async () => {
+  const { adFor, adKind, AD_LINES, BEAUTY_AD_LINES, MEN_AD_LINES } = await import('../src/market/shop-page.js');
+  assert.equal(adKind({ category: 'beauty', subcategory: 'Skincare', audience: 'women' }), 'beauty');
+  assert.equal(adKind({ category: 'beauty', subcategory: 'Men’s grooming', audience: 'unisex' }), 'men');
+  assert.equal(adKind({ category: 'clothing', subcategory: 'Shirts & blouses', audience: 'men' }), 'men');
+  assert.equal(adKind({ category: 'shoes', subcategory: 'Sneakers', audience: 'unisex' }), 'general');
+  for (let i = 0; i < 10; i++) {
+    assert.ok(BEAUTY_AD_LINES.includes(adFor(i, { category: 'beauty' }).text));
+    assert.ok(MEN_AD_LINES.includes(adFor(i, { audience: 'men' }).text));
+    assert.ok(AD_LINES.includes(adFor(i, { category: 'shoes' }).text));
+  }
+  assert.equal(new Set(Array.from({ length: 10 }, (_, i) => adFor(i, { category: 'beauty' }).text)).size, 10, 'no beauty line repeats in one strip');
+});

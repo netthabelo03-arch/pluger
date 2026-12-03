@@ -78,8 +78,48 @@ export const AD_LINES = [
 /** Each advert line gets its own look: font, size and colours. */
 export const AD_STYLES = ['script', 'serif', 'bold', 'tall', 'type'];
 
-/** The advert for the n-th write-up in the strip: a different line and look each time. */
-export function adFor(n) {
+/** Lines for beauty and care products. */
+export const BEAUTY_AD_LINES = [
+  'Glow like you mean it',
+  'Your skin, your rules',
+  'Beauty in every drop',
+  'Soft, smooth, radiant',
+  'Made for your glow',
+  'Self-care, sorted',
+  'Pretty is a mood',
+  'Fresh face, full confidence',
+  'Love the skin you’re in',
+  'Treat yourself today',
+  'Shine from within',
+  'Your daily glow-up',
+];
+/** Lines for men's products. */
+export const MEN_AD_LINES = [
+  'Built for the bold',
+  'Sharp. Clean. Ready.',
+  'Stand tall, stand out',
+  'Made for real men',
+  'Command the room',
+  'Strong look, strong man',
+  'Gear up, step up',
+  'Confidence, tailored',
+  'Dress like the boss',
+  'No limits, just style',
+  'Rugged and ready',
+  'Own every street',
+];
+
+/** Which set of lines fits a product: men's, beauty, or everyday. */
+export function adKind(product) {
+  if (product?.audience === 'men' || /men.s grooming/i.test(product?.subcategory ?? '')) return 'men';
+  if (product?.category === 'beauty') return 'beauty';
+  return 'general';
+}
+const LINES_FOR = { general: AD_LINES, beauty: BEAUTY_AD_LINES, men: MEN_AD_LINES };
+
+/** The advert for the n-th write-up in the strip: a line that fits the product, and a different look each time. */
+export function adFor(n, product) {
   const i = Math.abs(Math.trunc(n));
-  return { text: AD_LINES[(i * 5) % AD_LINES.length], style: AD_STYLES[i % AD_STYLES.length] };
+  const lines = LINES_FOR[adKind(product)];
+  return { text: lines[(i * 5) % lines.length], style: AD_STYLES[i % AD_STYLES.length] };
 }
