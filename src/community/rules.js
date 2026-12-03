@@ -3,9 +3,40 @@
 
 // ---------------------------------------------------------------- Studio
 
-/** At this many votes a design is made, and the designer earns a royalty. */
-export const VOTE_GOAL = 500;
-export const ROYALTY_RATE = 0.05;
+/**
+ * Studio is a monthly vote. Voting is open for the last 3 days (72 hours) of
+ * each month, South African time. The design with the most votes wins, and its
+ * designer earns 1.5% of Pluger's commission on orders delivered that month.
+ */
+export const VOTE_DAYS = 3;
+export const PRIZE_SHARE = 0.015;
+const SA_OFFSET_MS = 2 * 3600 * 1000; // South Africa: UTC+2 all year
+
+/** This month's vote: is it open, when it opens and when it closes. */
+export function studioRound(now = Date.now()) {
+  const local = new Date(now + SA_OFFSET_MS); // read with getUTC* as South African time
+  const y = local.getUTCFullYear();
+  const m = local.getUTCMonth();
+  const monthEnd = Date.UTC(y, m + 1, 1) - SA_OFFSET_MS;
+  const opens = monthEnd - VOTE_DAYS * 86400000;
+  if (now >= opens) return { open: true, opensAt: new Date(opens), closesAt: new Date(monthEnd) };
+  return { open: false, opensAt: new Date(opens), closesAt: new Date(monthEnd) };
+}
+
+/** "2d 14h 03m 12s" until a time; "0s" when it has passed. */
+export function countdown(to, now = Date.now()) {
+  let s = Math.max(0, Math.floor((new Date(to).getTime() - now) / 1000));
+  const d = Math.floor(s / 86400); s -= d * 86400;
+  const h = Math.floor(s / 3600); s -= h * 3600;
+  const m = Math.floor(s / 60); s -= m * 60;
+  const two = (n) => String(n).padStart(2, '0');
+  return d ? `${d}d ${two(h)}h ${two(m)}m ${two(s)}s` : h ? `${h}h ${two(m)}m ${two(s)}s` : `${m}m ${two(s)}s`;
+}
+
+/** The winner's prize from Pluger's commission for the month, in cents. */
+export function prizeFor(commissionCents) {
+  return Math.round(Math.max(0, commissionCents) * PRIZE_SHARE);
+}
 
 export const DESIGN_KINDS = [
   { id: 'sneakers', name: 'Sneakers' },
@@ -18,9 +49,9 @@ export const DESIGN_KINDS = [
 
 export const DESIGN_STATUS = {
   pending: { tag: 'Waiting for review', about: 'Pluger checks every design before members can vote, usually within a day.' },
-  open: { tag: 'Open for votes', about: `Members are voting. At ${VOTE_GOAL} votes it gets made.` },
+  open: { tag: 'In the monthly vote', about: 'Members vote in the last 3 days of the month. The most votes wins.' },
   rejected: { tag: 'Not approved', about: 'Read the note, fix it and submit again.' },
-  made: { tag: 'Made and selling', about: `You earn ${ROYALTY_RATE * 100}% of every sale.` },
+  made: { tag: 'Monthly winner', about: `Your design won. You earn ${PRIZE_SHARE * 100}% of Pluger's earnings for that month.` },
 };
 
 function text(value) {
@@ -42,16 +73,12 @@ export function checkDesign({ title, about, kind, hasImage, ownWork }) {
  * Whether this member may vote for (or un-vote) this design.
  * @returns {string | null} why not, or null if they may
  */
-export function voteBlocked(design, userId) {
+export function voteBlocked(design, userId, now = Date.now()) {
   if (!userId) return 'Log in to vote.';
   if (design.designer_id === userId) return 'You cannot vote for your own design.';
   if (design.status !== 'open') return 'Voting is closed for this design.';
+  if (!studioRound(now).open) return 'Voting opens in the last 3 days of the month.';
   return null;
-}
-
-/** Progress towards the goal, 0 to 100, for the bar. */
-export function voteProgress(votes) {
-  return Math.min(100, Math.round((Math.max(0, votes) / VOTE_GOAL) * 100));
 }
 
 /** Most votes first, then newest; designs that reached the goal stay at the top. */
@@ -61,9 +88,6 @@ export function sortDesigns(designs, by = 'top') {
 }
 
 /** The designer's share of a sale, in cents. */
-export function royaltyFor(priceCents) {
-  return Math.round(priceCents * ROYALTY_RATE);
-}
 
 // ---------------------------------------------------------------- Crews and routes
 

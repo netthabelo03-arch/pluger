@@ -65,7 +65,7 @@ export function terms(c = COMPANY) {
       ] },
       { heading: 'Studio', points: [
         'Only submit designs that are your own work. Designs are checked before members can vote.',
-        'A design that reaches 500 votes may be made into a product. Its designer earns 5% of every sale, paid from Pluger’s commission.',
+        'Members vote in the last 3 days of each month (72 hours, South African time). The design with the most votes wins (a tie goes to the design submitted first) and may be made into a product. Its designer earns 1.5% of Pluger’s commission on orders delivered that month, paid by Pluger after the month ends.',
       ] },
       { heading: 'Run safe', points: [
         'Run safe helps you run with others and share your location with a buddy you choose. It is not an emergency service and does not alert the police.',
@@ -113,7 +113,7 @@ export function sellerTerms(c = COMPANY) {
       ] },
       { heading: 'Fees and money', points: [
         'Pluger keeps 14% of the price of the items you sell. Delivery is yours to arrange with each buyer; agree and collect any delivery cost outside Pluger. Payment fees (PayFast, Paystack) are paid by Pluger.',
-        'If an item was made from a Studio design, the designer’s 5% comes out of Pluger’s 14%, not your share.',
+        'Studio prizes are paid from Pluger’s own commission, never from your share.',
         `Your money for an order is released once the buyer confirms delivery, or ${AUTO_CONFIRM_AFTER_DAYS} days after you send it if the buyer has not reported a problem. If the buyer later reports it never arrived, the money is held again until Pluger decides.`,
         'New sellers: up to 20 products, R5 000 in sales, and a tracked courier or collection by the buyer (no own delivery) until 2 successful orders. Your money is held until then.',
         'You can be paid out from R100, only to a bank account in the name on your ID.',

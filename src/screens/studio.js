@@ -1,8 +1,9 @@
-// Studio: members submit designs, everyone votes. At 500 votes a design is
-// made, and the designer earns 5% of every sale. Also the submit form.
+// Studio: members submit designs any time; everyone votes in the last 3 days
+// of each month (72 hours, with a countdown). The most votes wins. Also the
+// submit form. What the winner earns is shown only to designers.
 
-import { listDesigns, myDesigns, vote, uploadDesignImage, submitDesign } from '../community/api.js';
-import { VOTE_GOAL, ROYALTY_RATE, DESIGN_KINDS, DESIGN_STATUS, checkDesign, voteBlocked, voteProgress, sortDesigns } from '../community/rules.js';
+import { listDesigns, myDesigns, vote, uploadDesignImage, submitDesign, studioWinners } from '../community/api.js';
+import { PRIZE_SHARE, DESIGN_KINDS, DESIGN_STATUS, checkDesign, voteBlocked, sortDesigns, studioRound, countdown } from '../community/rules.js';
 import { needLogin, reportControl, screenHead } from '../community/ui.js';
 import { cropPhoto } from '../market/cropper.js';
 import { checkPhotoFile, PHOTO_TYPES } from '../market/validate.js';
@@ -17,16 +18,16 @@ let sortBy = 'top';
 
 export async function renderStudio({ session, navigate }) {
   const userId = session?.user?.id ?? null;
-  const [designs, mine] = await Promise.all([listDesigns(userId), userId ? myDesigns(userId) : []]);
-  const made = designs.filter((d) => d.status === 'made');
+  const [designs, mine, winners] = await Promise.all([listDesigns(userId), userId ? myDesigns(userId) : [], studioWinners().catch(() => [])]);
+  const round = studioRound();
   const list = el('div', { class: 'stack' });
 
   function designCard(design) {
     const blocked = voteBlocked(design, userId);
     const button = el('button', { type: 'button', class: design.voted ? 'vote vote--on' : 'vote', 'aria-pressed': String(design.voted), 'aria-label': `${design.voted ? 'Remove vote for' : 'Vote for'} ${design.title}`, text: design.voted ? 'Voted' : 'Vote' });
     if (design.designer_id === userId) { button.disabled = true; button.textContent = 'Yours'; button.title = blocked; }
-    const count = el('span', { class: 'line__meta', text: `by ${design.designer_name} · ${design.votes} of ${VOTE_GOAL}` });
-    const bar = el('div', { class: 'bar' }, [el('div', { class: 'bar__fill', style: `width: ${voteProgress(design.votes)}%` })]);
+    else if (!round.open) { button.disabled = true; button.textContent = 'Soon'; button.setAttribute('aria-label', `Voting for ${design.title} opens soon`); }
+    const count = el('span', { class: 'line__meta', text: `by ${design.designer_name}${round.open ? ` · ${design.votes} vote${design.votes === 1 ? '' : 's'}` : ''}` });
     const error = el('p', { class: 'field__error', role: 'alert' });
     error.hidden = true;
     button.addEventListener('click', () => {
@@ -51,7 +52,6 @@ export async function renderStudio({ session, navigate }) {
       el('div', { class: 'design__body' }, [
         el('b', { class: 'design__title', text: design.title }),
         count,
-        bar,
         el('p', { class: 'design__about', text: design.about }),
         el('div', { class: 'line__actions' }, [reportButton]),
         holder,
@@ -64,15 +64,32 @@ export async function renderStudio({ session, navigate }) {
 
   function draw() {
     const open = sortDesigns(designs.filter((d) => d.status === 'open'), sortBy);
-    list.replaceChildren(...(open.length ? open.map(designCard) : [el('div', { class: 'empty' }, [el('p', { class: 'empty__text', text: 'No designs open for votes yet. Be the first to submit one.' })])]));
+    list.replaceChildren(...(open.length ? open.map(designCard) : [el('div', { class: 'empty' }, [el('p', { class: 'empty__text', text: 'No designs in this month\u2019s vote yet. Be the first to submit one.' })])]));
   }
-  const sorts = el('div', { class: 'chips' }, [['top', 'Most votes'], ['new', 'Newest']].map(([id, text]) => {
+  if (!round.open && sortBy === 'top') sortBy = 'new';
+  const sorts = el('div', { class: 'chips' }, (round.open ? [['top', 'Most votes'], ['new', 'Newest']] : [['new', 'Newest']]).map(([id, text]) => {
     const chip = el('button', { type: 'button', class: 'chip-link chip-link--small', text });
     chip.setAttribute('aria-pressed', String(sortBy === id));
     chip.addEventListener('click', () => { sortBy = id; for (const c of sorts.children) c.setAttribute('aria-pressed', String(c === chip)); draw(); });
     return chip;
   }));
   draw();
+
+  // The countdown: to the end of voting while it is open, or to the next vote.
+  const clock = el('b', { class: 'vote-timer__clock' });
+  const label = el('span', { class: 'vote-timer__label' });
+  const when = el('span', { class: 'vote-timer__when' });
+  const timer = el('div', { class: `vote-timer${round.open ? ' vote-timer--open' : ''}`, role: 'timer', 'aria-live': 'off' }, [label, clock, when]);
+  const fmt = (d) => d.toLocaleString('en-ZA', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Johannesburg' });
+  function tick() {
+    const now = studioRound();
+    if (now.open !== round.open) { navigate('#/studio'); return; }
+    label.textContent = round.open ? 'Voting closes in' : 'Next vote opens in';
+    clock.textContent = countdown(round.open ? round.closesAt : round.opensAt);
+    when.textContent = round.open ? `Ends ${fmt(round.closesAt)}. One vote per design; the most votes wins.` : `Voting is open for 72 hours: ${fmt(round.opensAt)} to ${fmt(round.closesAt)}. Submit your design before then.`;
+  }
+  tick();
+  const ticking = setInterval(() => { if (!timer.isConnected) { clearInterval(ticking); return; } tick(); }, 1000);
 
   const submit = el('a', { href: '#/studio/new', class: 'button button--primary button--small', text: 'Submit' });
   const mineSection = mine.length ? [
@@ -82,15 +99,16 @@ export async function renderStudio({ session, navigate }) {
       el('div', { class: 'line__body' }, [
         el('b', { text: d.title }),
         el('span', { class: `status status--${d.status === 'open' || d.status === 'made' ? 'approved' : d.status === 'rejected' ? 'suspended' : 'pending'}`, text: DESIGN_STATUS[d.status].tag }),
-        el('span', { class: 'line__meta', text: d.status === 'rejected' && d.review_note ? `To fix: ${d.review_note}` : d.status === 'open' ? `${d.votes} of ${VOTE_GOAL} votes` : DESIGN_STATUS[d.status].about }),
+        el('span', { class: 'line__meta', text: d.status === 'rejected' && d.review_note ? `To fix: ${d.review_note}` : d.status === 'open' && round.open ? `${d.votes} vote${d.votes === 1 ? '' : 's'} so far` : DESIGN_STATUS[d.status].about }),
       ]),
     ])),
   ] : [];
 
   return [
     screenHead('Studio', '#/', submit),
-    el('p', { class: 'lead', text: `Members design, everyone votes. At ${VOTE_GOAL} votes it gets made, and the designer earns ${ROYALTY_RATE * 100}% of every sale.` }),
-    ...made.map((d) => el('div', { class: 'made' }, [el('b', { text: `${d.title} is made and selling` }), el('span', { text: `${d.designer_name} earns ${ROYALTY_RATE * 100}% of every one sold` })])),
+    el('p', { class: 'lead', text: 'Members design, everyone votes. Once a month, the design with the most votes wins and Pluger makes it.' }),
+    timer,
+    ...(winners.length ? [el('div', { class: 'made' }, [el('b', { text: `Last winner: ${winners[0].title}` }), el('span', { text: `Designed by ${winners[0].designer_name} · ${winners[0].votes} votes · ${new Date(winners[0].month).toLocaleDateString('en-ZA', { month: 'long', year: 'numeric' })}` })])] : []),
     sorts,
     list,
     ...sampleNote(isDemo()),
@@ -133,7 +151,7 @@ export async function renderStudioNew({ session, navigate }) {
     el('div', { class: 'field' }, [preview, picker, imageError]),
     ...Object.values(fields).map((f) => f.node),
     el('div', { class: 'field' }, [el('label', { class: 'check', for: 'd-own' }, [own, el('span', { class: 'check__label', text: 'This is my own design. It does not copy another brand’s logo or artwork.' })]), ownError]),
-    el('p', { class: 'field__hint', text: `Pluger checks each design before voting opens. If it reaches ${VOTE_GOAL} votes, Pluger gets it made and you earn ${ROYALTY_RATE * 100}% of every sale.` }),
+    el('p', { class: 'field__hint', text: `Pluger checks each design within a day. Members vote in the last 3 days of each month; the design with the most votes wins, Pluger makes it, and you earn ${PRIZE_SHARE * 100}% of Pluger\u2019s earnings for that month.` }),
     message.node,
     send,
   ]);

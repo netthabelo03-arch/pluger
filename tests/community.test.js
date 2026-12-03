@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  VOTE_GOAL, checkDesign, voteBlocked, voteProgress, sortDesigns, royaltyFor,
+  checkDesign, voteBlocked, sortDesigns, studioRound, countdown, prizeFor,
   checkCrew, crewSchedule, checkRoute, feltSafe, upsertRating,
   newShareToken, isShareToken, ago, isStale, shareEnded, formatCoords, mapsLink, whatsappLink, shouldSend, EMERGENCY, HIDE_AFTER_REPORTS,
 } from '../src/community/rules.js';
@@ -21,14 +21,13 @@ test('designs need a name, description, kind, picture and the own-work promise',
 
 test('one vote per member, never for your own design, only while open', () => {
   const design = { designer_id: 'musa', status: 'open' };
-  assert.equal(voteBlocked(design, 'lerato'), null);
-  assert.match(voteBlocked(design, 'musa'), /own design/);
-  assert.match(voteBlocked(design, null), /Log in/);
-  assert.match(voteBlocked({ ...design, status: 'made' }, 'lerato'), /closed/);
-  assert.equal(VOTE_GOAL, 500);
-  assert.equal(voteProgress(250), 50);
-  assert.equal(voteProgress(900), 100);
-  assert.equal(royaltyFor(89900), 4495);
+  const during = Date.parse('2026-12-30T12:00:00+02:00');
+  const before = Date.parse('2026-12-03T12:00:00+02:00');
+  assert.equal(voteBlocked(design, 'lerato', during), null);
+  assert.match(voteBlocked(design, 'lerato', before), /last 3 days/);
+  assert.match(voteBlocked(design, 'musa', during), /own design/);
+  assert.match(voteBlocked(design, null, during), /Log in/);
+  assert.match(voteBlocked({ ...design, status: 'made' }, 'lerato', during), /closed/);
   assert.deepEqual(sortDesigns([{ id: 'a', votes: 3, created_at: '1' }, { id: 'b', votes: 9, created_at: '0' }]).map((d) => d.id), ['b', 'a']);
   assert.deepEqual(sortDesigns([{ id: 'a', votes: 3, created_at: '1' }, { id: 'b', votes: 9, created_at: '0' }], 'new').map((d) => d.id), ['a', 'b']);
 });
@@ -81,8 +80,10 @@ test('location is sent every 15 seconds, and at once when SOS changes', () => {
   assert.equal(shouldSend(last, { sos: false }, 16000), true);
 });
 
-test('demo Studio: vote and un-vote, no self-votes, new designs wait for review', async () => {
-  const c = createDemoCommunity(memory());
+test('demo Studio: vote and un-vote, no self-votes, only in the monthly vote, new designs wait for review', async () => {
+  const closed = createDemoCommunity(memory(), { clock: () => Date.parse('2026-12-03T10:00:00+02:00') });
+  await assert.rejects(closed.vote('d-gold', 'lerato', true), (e) => /last 3 days/.test(e.message));
+  const c = createDemoCommunity(memory(), { clock: () => Date.parse('2026-12-30T10:00:00+02:00') });
   const [gold] = (await c.listDesigns('lerato')).filter((d) => d.id === 'd-gold');
   assert.equal(gold.votes, 497);
   await c.vote('d-gold', 'lerato', true);
@@ -137,4 +138,21 @@ test('demo reports: 3 reports hide an item until an admin decides', async () => 
   await c.resolveReport('route', 'r-rietvlei', false);
   assert.equal((await c.listRoutes()).some((r) => r.id === 'r-rietvlei'), true);
   assert.deepEqual(await c.openReports(), []);
+});
+
+test('Studio monthly vote: the last 72 hours of the month, South African time', () => {
+  const dec = studioRound(Date.parse('2026-12-03T10:00:00+02:00'));
+  assert.equal(dec.open, false);
+  assert.equal(dec.opensAt.toISOString(), '2026-12-28T22:00:00.000Z', '29 Dec 00:00 in South Africa');
+  assert.equal(dec.closesAt.toISOString(), '2026-12-31T22:00:00.000Z', '1 Jan 00:00 in South Africa');
+  assert.equal((dec.closesAt - dec.opensAt) / 3600000, 72);
+  assert.equal(studioRound(Date.parse('2026-12-29T00:00:00+02:00')).open, true, 'opens on the dot');
+  assert.equal(studioRound(Date.parse('2026-12-31T23:59:59+02:00')).open, true);
+  assert.equal(studioRound(Date.parse('2027-01-01T00:00:00+02:00')).open, false, 'closes at midnight');
+  const feb = studioRound(Date.parse('2027-02-10T10:00:00+02:00'));
+  assert.equal(feb.opensAt.toISOString(), '2027-02-25T22:00:00.000Z', 'February: 26 to 28 Feb');
+  assert.equal(countdown('2026-12-29T00:00:00+02:00', Date.parse('2026-12-27T21:56:48+02:00')), '1d 02h 03m 12s');
+  assert.equal(countdown('2026-12-29T00:00:00+02:00', Date.parse('2026-12-28T23:58:30+02:00')), '1m 30s');
+  assert.equal(countdown('2026-12-29T00:00:00+02:00', Date.parse('2027-01-01T00:00:00+02:00')), '0m 00s');
+  assert.equal(prizeFor(1234500), 18518, '1.5% of R12 345 commission');
 });

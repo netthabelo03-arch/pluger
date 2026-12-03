@@ -20,7 +20,7 @@ import { AUTO_CONFIRM_AFTER_DAYS } from '../legal/content.js';
 import { COMMISSION_RATE, DELIVERY_FEE_CENTS } from './money.js';
 import { NEW_SELLER } from './review.js';
 
-export const ROYALTY_RATE = 0.05;
+export const ROYALTY_RATE = 0; // Studio designers now win a monthly prize instead of a share of each sale.
 export const AUTO_CONFIRM_DAYS = AUTO_CONFIRM_AFTER_DAYS; // 3, set with the legal pages
 export const MIN_PAYOUT_CENTS = 10000; // R100
 

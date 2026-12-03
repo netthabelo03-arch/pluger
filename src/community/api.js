@@ -7,7 +7,7 @@ import { isConfigured } from '../config.js';
 import { shrinkPhoto, blobToDataUrl } from '../market/photos.js';
 import { upsertRating, HIDE_AFTER_REPORTS, newShareToken } from './rules.js';
 import { checkContact, MAX_CIRCLE } from './safety.js';
-import { MAX_CREW_REQUESTS, CREW_WAIT_DAYS, checkChatMessage } from './rules.js';
+import { MAX_CREW_REQUESTS, CREW_WAIT_DAYS, checkChatMessage, studioRound } from './rules.js';
 import { SAMPLE_DESIGNS, SAMPLE_CREWS, SAMPLE_ROUTES } from './seed.js';
 
 const DESIGN_BUCKET = 'design-images';
@@ -68,6 +68,23 @@ const supabaseCommunity = {
       ? await client.from('design_votes').insert({ design_id: designId, user_id: userId })
       : await client.from('design_votes').delete().eq('design_id', designId).eq('user_id', userId);
     if (error && error.code !== '23505') throw error;
+  },
+  async studioWinners() {
+    const client = await getClient();
+    const { data, error } = await client.from('studio_rounds').select('month, design_id, title, designer_name, votes').not('design_id', 'is', null).order('month', { ascending: false }).limit(6);
+    if (error) throw error;
+    return data;
+  },
+  async adminStudioRounds() {
+    const client = await getClient();
+    const { data, error } = await client.rpc('admin_studio_rounds');
+    if (error) throw error;
+    return data ?? [];
+  },
+  async markStudioPrizePaid(month) {
+    const client = await getClient();
+    const { error } = await client.rpc('mark_studio_prize_paid', { round_month: month });
+    if (error) throw error;
   },
   async designsToReview() {
     const client = await getClient();
@@ -335,7 +352,7 @@ function pickStore() {
 }
 
 /** @param {Storage} [store] where to keep the demo data (tests pass their own) */
-export function createDemoCommunity(store = pickStore()) {
+export function createDemoCommunity(store = pickStore(), { clock = () => Date.now() } = {}) {
   const now = () => new Date().toISOString();
   function load() {
     try {
@@ -403,8 +420,21 @@ export function createDemoCommunity(store = pickStore()) {
       const data = load();
       const design = data.designs.find((d) => d.id === designId);
       if (!design || design.designer_id === userId || design.status !== 'open') throw { code: 42501 };
+      if (!studioRound(clock()).open) throw { code: '22023', message: 'Voting opens in the last 3 days of the month.' };
       data.votes = data.votes.filter((v) => !(v.design_id === designId && v.user_id === userId));
       if (on) data.votes.push({ design_id: designId, user_id: userId });
+      save(data);
+    },
+    async studioWinners() {
+      return (load().rounds ?? []).filter((r) => r.design_id).sort((a, b) => b.month.localeCompare(a.month)).slice(0, 6);
+    },
+    async adminStudioRounds() {
+      return [...(load().rounds ?? [])].sort((a, b) => b.month.localeCompare(a.month));
+    },
+    async markStudioPrizePaid(month) {
+      const data = load();
+      const r = (data.rounds ?? []).find((x) => x.month === month);
+      if (r && !r.paid_at) r.paid_at = now();
       save(data);
     },
     async designsToReview() {
@@ -703,3 +733,6 @@ export const addContact = (userId, contact) => use().addContact(userId, contact)
 export const removeContact = (id) => use().removeContact(id);
 export const smsOn = () => use().smsOn();
 export const sendSosTexts = (token) => use().sendSosTexts(token);
+export const studioWinners = () => use().studioWinners();
+export const adminStudioRounds = () => use().adminStudioRounds();
+export const markStudioPrizePaid = (month) => use().markStudioPrizePaid(month);

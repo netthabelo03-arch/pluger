@@ -13,7 +13,8 @@ import { loadViewer } from '../viewer.js';
 import { topBar, tabBar } from '../shell.js';
 import { el, whileBusy, messageBox } from '../dom.js';
 import { designsToReview, reviewDesign, openReports, resolveReport } from '../community/api.js';
-import { VOTE_GOAL, DESIGN_KINDS } from '../community/rules.js';
+import { DESIGN_KINDS, PRIZE_SHARE } from '../community/rules.js';
+import { adminStudioRounds, markStudioPrizePaid } from '../community/api.js';
 import { adminOrders, refundShopOrder, adminPayouts, accountNumber, sendPayout, finishPayout, setIdName, adminProblems, decideProblem, launchStatus } from '../market/orders-api.js';
 import { reasonLabel } from '../market/problems.js';
 import { problemCard, messageThread } from './orders.js';
@@ -286,13 +287,12 @@ function designReviewCard(design, redraw) {
     actions.push(button);
   };
   if (design.status === 'pending') { act('Open for votes', 'open', true); act('Reject', 'rejected', false, true); }
-  else { act('Mark as made', 'made', design.votes >= VOTE_GOAL); act('Close voting', 'rejected', false, true); }
+  else { act('Take out of the vote', 'rejected', false, true); }
   const kind = DESIGN_KINDS.find((k) => k.id === design.kind)?.name ?? '';
   return el('div', { class: 'admin-shop' }, [
     el('img', { class: 'design__image design__image--large', src: design.image, alt: design.title }),
     el('b', { class: 'admin-shop__name', text: design.title }),
-    el('span', { class: 'line__meta', text: `${kind} · by ${design.designer_name} · ${design.status === 'pending' ? 'waiting for review' : `${design.votes} of ${VOTE_GOAL} votes`}` }),
-    ...(design.status === 'open' && design.votes >= VOTE_GOAL ? [el('p', { class: 'message message--success', text: 'Reached the goal. Arrange production with a seller, list it, then mark it as made. The designer earns 5% of each sale.' })] : []),
+    el('span', { class: 'line__meta', text: `${kind} · by ${design.designer_name} · ${design.status === 'pending' ? 'waiting for review' : `in the monthly vote · ${design.votes} vote${design.votes === 1 ? '' : 's'}`}` }),
     el('p', { class: 'body-text', text: design.about }),
     el('p', { class: 'field__hint', text: 'Check it is original: no copied logos or artwork from other brands.' }),
     note,
@@ -450,7 +450,7 @@ export async function renderAdminMoney({ session }) {
   const body = el('div', { class: 'stack stack--wide' });
 
   async function draw() {
-    const [orders, payouts] = await Promise.all([adminOrders(), adminPayouts()]);
+    const [orders, payouts, rounds] = await Promise.all([adminOrders(), adminPayouts(), adminStudioRounds().catch(() => [])]);
     const waiting = payouts.filter((p) => ['requested', 'sending'].includes(p.status));
 
     const payoutCards = waiting.map((p) => {
@@ -508,10 +508,24 @@ export async function renderAdminMoney({ session }) {
     body.replaceChildren(
       el('div', { class: 'money-tiles' }, [
         el('div', { class: 'money-tile' }, [el('span', { class: 'money-tile__label', text: 'Paid orders' }), el('b', { class: 'money-tile__value', text: formatRand(sold) }), el('span', { class: 'money-tile__note', text: `${orders.filter((o) => o.status === 'paid').length} orders` })]),
-        el('div', { class: 'money-tile' }, [el('span', { class: 'money-tile__label', text: 'Pluger\u2019s 14%' }), el('b', { class: 'money-tile__value', text: formatRand(commission) }), el('span', { class: 'money-tile__note', text: 'Before payment fees and royalties' })]),
+        el('div', { class: 'money-tile' }, [el('span', { class: 'money-tile__label', text: 'Pluger\u2019s 14%' }), el('b', { class: 'money-tile__value', text: formatRand(commission) }), el('span', { class: 'money-tile__note', text: 'Before payment fees and Studio prizes' })]),
       ]),
       el('p', { class: 'field__hint' }, ['Order disputes from buyers are under ', el('a', { href: '#/admin/reports', class: 'text-link', text: 'Reports' }), '.']),
       el('section', { class: 'stack' }, [el('h2', { class: 'section-title', text: `Payouts to send (${waiting.length})` }), ...(payoutCards.length ? payoutCards : [el('p', { class: 'lead', text: 'None.' })])]),
+      el('section', { class: 'stack' }, [
+        el('h2', { class: 'section-title', text: `Studio prizes to pay (${rounds.filter((r) => r.design_id && r.prize_cents > 0 && !r.paid_at).length})` }),
+        el('p', { class: 'field__hint', text: `Each month's winning designer earns ${PRIZE_SHARE * 100}% of Pluger's commission on orders delivered that month. Pay them, then mark it paid.` }),
+        ...(rounds.length ? rounds.map((r) => {
+          const paid = el('button', { type: 'button', class: 'button button--primary button--small', text: 'Mark as paid' });
+          paid.addEventListener('click', () => whileBusy(paid, '…', async () => { try { await markStudioPrizePaid(r.month); refreshTabCounts(); await draw(); } catch (error) { errorAfter(paid, error); } }));
+          const month = new Date(r.month).toLocaleDateString('en-ZA', { month: 'long', year: 'numeric' });
+          return el('div', { class: 'admin-shop' }, [
+            el('b', { class: 'admin-shop__name', text: r.design_id ? `${month}: ${r.title} by ${r.designer_name}` : `${month}: no winner (no votes)` }),
+            el('span', { class: 'line__meta', text: `${r.votes} votes · Pluger's commission ${formatRand(r.commission_cents)} · prize ${formatRand(r.prize_cents)}${r.paid_at ? ` · paid ${String(r.paid_at).slice(0, 10)}` : ''}` }),
+            ...(r.design_id && r.prize_cents > 0 && !r.paid_at ? [el('div', { class: 'line__actions' }, [paid])] : []),
+          ]);
+        }) : [el('p', { class: 'lead', text: 'No monthly votes closed yet. The first closes at midnight at the end of this month.' })]),
+      ]),
       el('section', { class: 'stack' }, [el('h2', { class: 'section-title', text: 'Refunds' }), ...(refundCards.length ? refundCards : [el('p', { class: 'lead', text: 'No paid orders yet.' })])]),
     );
   }

@@ -813,3 +813,11 @@ button.avatar { border: 0; cursor: pointer; font-family: var(--font-heading); }
 .card-preview--busy { opacity: 0.6; }
 .score-card .check { align-items: center; }
 .score-card__actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+/* Studio countdown */
+.vote-timer { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 12px; padding: 12px 14px; border-radius: var(--radius-card); background: #0E0E0E; color: #fff; border: 1px solid #262626; }
+.vote-timer__label { font-size: 13px; color: #b3b3b3; }
+.vote-timer__clock { grid-row: 1 / span 2; grid-column: 2; font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; font-size: 18px; font-weight: 700; color: var(--color-accent); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.vote-timer__when { font-size: 12px; color: #d9d9d9; }
+.vote-timer--open { border-color: var(--color-accent); }
+.vote-timer--open .vote-timer__label { color: var(--color-accent); font-weight: 700; }

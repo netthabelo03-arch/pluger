@@ -17,12 +17,11 @@ test('a shop order splits into commission and seller earnings, to the cent', () 
   assert.equal(split.sellerEarns + split.commission, split.total, 'every cent is accounted for');
 });
 
-test('a Studio design earns its designer 5%, out of Pluger’s commission', () => {
+test('Studio designs no longer take a share of each sale (they win a monthly prize instead)', () => {
   const split = splitShopOrder([{ price_cents: 50000, qty: 2, design_id: 'd1' }, { price_cents: 10000, qty: 1 }]);
-  assert.deepEqual(split.royalties, [{ design_id: 'd1', amount: 5000 }]);
   assert.equal(split.commission, 15400);
-  assert.equal(split.hambaKeeps, 10400);
-  assert.equal(split.sellerEarns, 110000 - 15400, 'the seller is not charged for the royalty');
+  assert.equal(split.hambaKeeps, 15400);
+  assert.equal(split.sellerEarns, 110000 - 15400);
 });
 
 test('new sellers: R5 000 in sales, and graduate after 2 successful orders', () => {
