@@ -6,7 +6,7 @@ import { shopInitials } from '../market/shop-page.js';
 import { cropPhoto } from '../market/cropper.js';
 import { trimVideo, clock } from '../market/video-editor.js';
 import { clipVideo } from '../market/clip.js';
-import { checkShop, checkApplicationPhotos, PHOTO_TYPES } from '../market/validate.js';
+import { checkShop, checkApplicationPhotos, PHOTO_TYPES, SPACE_VIDEO_TYPES, isVideoFile } from '../market/validate.js';
 import { formatRand, sellerShare, COMMISSION_RATE } from '../market/money.js';
 import { PRODUCT_STATUS, NEW_SELLER, canAddProduct } from '../market/review.js';
 import { popularityText } from '../market/catalog.js';
@@ -30,29 +30,53 @@ const PHOTO_FIELDS = [
   { key: 'stockPhoto', label: 'Photo of your products', hint: 'Your real products next to a piece of paper with "Pluger" and today’s date written on it.' },
 ];
 
-/** A photo picker with a preview, for the application. */
+/** A photo picker with a preview, for the application. The salon box also takes a short video. */
 function photoPicker({ key, label, hint }) {
   const id = `c-${key}`;
   const picker = el('input', { type: 'file', id, accept: PHOTO_TYPES.join(','), class: 'visually-hidden' });
   const preview = el('span', { class: 'proof__preview', text: '+' });
+  const labelText = el('span', { class: 'check__label', text: label });
+  const hintText = el('span', { class: 'check__hint', text: hint });
   const error = el('p', { class: 'field__error', id: `${id}-error` });
   error.hidden = true;
   let file = null;
-  picker.addEventListener('change', () => {
-    file = picker.files[0] ?? null;
-    error.hidden = true;
-    preview.replaceChildren(file ? el('img', { src: URL.createObjectURL(file), alt: '' }) : '+');
-  });
+  const showFile = () => {
+    if (!file) { preview.replaceChildren('+'); return; }
+    const url = URL.createObjectURL(file);
+    preview.replaceChildren(isVideoFile(file) ? el('video', { src: url, muted: '', playsinline: '', 'aria-label': 'Your video' }) : el('img', { src: url, alt: '' }));
+  };
+  picker.addEventListener('change', () => { file = picker.files[0] ?? null; error.hidden = true; showFile(); });
   const node = el('div', { class: 'field' }, [
-    el('label', { for: id, class: 'proof' }, [preview, el('span', { class: 'check__text' }, [el('span', { class: 'check__label', text: label }), el('span', { class: 'check__hint', text: hint })])]),
+    el('label', { for: id, class: 'proof' }, [preview, el('span', { class: 'check__text' }, [labelText, hintText])]),
     picker,
     error,
   ]);
-  return { key, node, get file() { return file; }, setError(message) { error.textContent = message ?? ''; error.hidden = !message; } };
+  return {
+    key, node,
+    get file() { return file; },
+    setError(message) { error.textContent = message ?? ''; error.hidden = !message; },
+    /** Swap what the box asks for (salon: photo or video of the work space). */
+    ask({ label: l, hint: h, video }) {
+      labelText.textContent = l;
+      hintText.textContent = h;
+      picker.accept = [...PHOTO_TYPES, ...(video ? SPACE_VIDEO_TYPES : [])].join(',');
+      if (file && isVideoFile(file) && !video) { file = null; picker.value = ''; showFile(); }
+    },
+  };
 }
 
-function photoSection() {
+const SALON_SPACE = { label: 'Photo or video of your salon', hint: 'Show your work space, chairs and tools (and products, if you sell them), with a piece of paper with "Pluger" and today’s date. A short video (up to 25 MB) works best.' };
+
+function photoSection({ salon = false } = {}) {
   const pickers = PHOTO_FIELDS.map(photoPicker);
+  let isSalon = false;
+  const stock = pickers.find((p) => p.key === 'stockPhoto');
+  const setSalon = (yes) => {
+    isSalon = yes;
+    const field = PHOTO_FIELDS.find((f) => f.key === 'stockPhoto');
+    stock.ask(yes ? { ...SALON_SPACE, video: true } : { label: field.label, hint: field.hint, video: false });
+  };
+  setSalon(salon);
   const node = el('div', { class: 'stack' }, [
     el('h2', { class: 'section-title', text: 'Prove it’s you' }),
     el('p', { class: 'field__hint', text: 'Only Pluger admins can see these photos. We delete them as soon as your shop is approved or declined.' }),
@@ -60,9 +84,10 @@ function photoSection() {
   ]);
   return {
     node,
+    setSalon,
     check() {
       const files = Object.fromEntries(pickers.map((p) => [p.key, p.file]));
-      const { ok, errors } = checkApplicationPhotos(files);
+      const { ok, errors } = checkApplicationPhotos(files, { salon: isSalon });
       for (const p of pickers) p.setError(errors[p.key] ?? null);
       return { ok, files };
     },
@@ -84,7 +109,7 @@ function shopForm({ shop, profile, session, onSaved, withPhotos }) {
   salonNote.hidden = true;
   const kindOpt = (value, title, about) => {
     const radio = el('input', { type: 'radio', name: 's-kind', value });
-    radio.addEventListener('change', () => { kindError.hidden = true; salonNote.hidden = value !== 'salon'; });
+    radio.addEventListener('change', () => { kindError.hidden = true; salonNote.hidden = value !== 'salon'; photos?.setSalon(value === 'salon'); });
     return el('label', { class: 'kind-choice__opt' }, [radio, el('span', {}, [el('b', { text: title }), el('span', { text: about })])]);
   };
   const kindRow = shop ? null : el('fieldset', { class: 'field' }, [
@@ -137,7 +162,7 @@ function shopForm({ shop, profile, session, onSaved, withPhotos }) {
 
 /** For a shop opened without its photos (or before the checks existed): send them now. */
 function sendChecksForm({ shop, session, navigate }) {
-  const photos = photoSection();
+  const photos = photoSection({ salon: shop.kind === 'salon' });
   const message = messageBox();
   const send = el('button', { type: 'submit', class: 'button button--primary', text: 'Send photos' });
   const form = el('form', { class: 'form', novalidate: '' }, [photos.node, message.node, send]);

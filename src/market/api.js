@@ -181,9 +181,12 @@ const supabaseMarket = {
     const client = await getClient();
     const paths = {};
     for (const [key, file] of Object.entries(files)) {
-      const blob = await shrinkPhoto(file, 1600, 0.85);
-      const path = `${userId}/${key}-${crypto.randomUUID()}.jpg`;
-      const { error } = await client.storage.from(CHECKS_BUCKET).upload(path, blob, { contentType: 'image/jpeg' });
+      // A salon's work-space video goes up as it is; photos are made smaller first.
+      const video = VIDEO_TYPES.includes(file.type);
+      const blob = video ? file : await shrinkPhoto(file, 1600, 0.85);
+      const ext = video ? { 'video/mp4': 'mp4', 'video/webm': 'webm', 'video/quicktime': 'mov' }[file.type] : 'jpg';
+      const path = `${userId}/${key}-${crypto.randomUUID()}.${ext}`;
+      const { error } = await client.storage.from(CHECKS_BUCKET).upload(path, blob, { contentType: video ? file.type : 'image/jpeg' });
       if (error) throw error;
       paths[key] = path;
     }
@@ -404,7 +407,8 @@ export function createDemoMarket(store = pickStore()) {
     async submitChecks(userId, shopId, files) {
       const data = load();
       const urls = {};
-      for (const [key, file] of Object.entries(files)) urls[key] = await blobToDataUrl(await shrinkPhoto(file, 480, 0.6));
+      // Demo: a video stays in this browser tab only (too big to keep).
+      for (const [key, file] of Object.entries(files)) urls[key] = VIDEO_TYPES.includes(file.type) ? `${URL.createObjectURL(file)}#video` : await blobToDataUrl(await shrinkPhoto(file, 480, 0.6));
       data.checks = { ...(data.checks ?? {}), [shopId]: { shop_id: shopId, owner_id: userId, id_photo: urls.idPhoto, selfie: urls.selfie, stock_photo: urls.stockPhoto, checklist: {}, call_notes: '', created_at: now() } };
       save(data);
     },

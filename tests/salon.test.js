@@ -169,3 +169,13 @@ test('a salon can apply, set up and preview, but goes live only once its fee is 
   await market.decideShop(plain.id, 'approved', 'admin');
   assert.equal((await market.getShop(plain.id)).kind ?? 'shop', 'shop', 'shops need no fee');
 });
+
+test('a salon proves its work space with a photo or a short video', async () => {
+  const { checkApplicationPhotos } = await import('../src/market/validate.js');
+  const photo = { type: 'image/jpeg', size: 200000, name: 'a.jpg' };
+  const video = { type: 'video/mp4', size: 10 * 1024 * 1024, name: 'salon.mp4' };
+  assert.equal(checkApplicationPhotos({ idPhoto: photo, selfie: photo, stockPhoto: video }, { salon: true }).ok, true, 'video allowed for salons');
+  assert.equal(checkApplicationPhotos({ idPhoto: photo, selfie: photo, stockPhoto: video }).ok, false, 'shops send a photo of products');
+  assert.match(checkApplicationPhotos({ idPhoto: photo, selfie: photo, stockPhoto: { ...video, size: 30 * 1024 * 1024 } }, { salon: true }).errors.stockPhoto, /under 25 MB/);
+  assert.match(checkApplicationPhotos({ idPhoto: photo, selfie: photo }, { salon: true }).errors.stockPhoto, /work space, chairs and tools/);
+});

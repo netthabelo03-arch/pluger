@@ -75,15 +75,26 @@ export function checkDelivery({ name, phone, street, suburb, city, postalCode, p
   return result(errors, value);
 }
 
-/** The shop application's three photos: ID, a selfie holding the ID, and the stock photo. */
-export function checkApplicationPhotos({ idPhoto, selfie, stockPhoto }) {
+/** Salons prove their work space with a photo or a short video (MP4, WebM or MOV, up to 25 MB). */
+export const SPACE_VIDEO_TYPES = ['video/mp4', 'video/webm', 'video/quicktime'];
+export const SPACE_VIDEO_MAX_BYTES = 25 * 1024 * 1024;
+export const isVideoFile = (file) => SPACE_VIDEO_TYPES.includes(file?.type);
+
+/**
+ * The shop application's three photos: ID, a selfie holding the ID, and the
+ * stock photo. A salon sends a photo or video of its work space and tools instead.
+ */
+export function checkApplicationPhotos({ idPhoto, selfie, stockPhoto }, { salon = false } = {}) {
   const errors = {};
   for (const [key, file, missing] of [
     ['idPhoto', idPhoto, 'Add a photo of your green ID book, ID card or passport.'],
     ['selfie', selfie, 'Add a selfie of you holding your ID next to your face.'],
-    ['stockPhoto', stockPhoto, 'Add a photo of your products next to a note saying "Pluger" and today\u2019s date.'],
+    ['stockPhoto', stockPhoto, salon
+      ? 'Add a photo or short video of your salon: your work space, chairs and tools, with a note saying "Pluger" and today\u2019s date.'
+      : 'Add a photo of your products next to a note saying "Pluger" and today\u2019s date.'],
   ]) {
-    const problem = file ? checkPhotoFile(file) : missing;
+    let problem = file ? checkPhotoFile(file) : missing;
+    if (file && salon && key === 'stockPhoto' && isVideoFile(file)) problem = file.size > SPACE_VIDEO_MAX_BYTES ? 'Keep the video under 25 MB (about 30 seconds).' : null;
     if (problem) errors[key] = problem;
   }
   return { ok: Object.keys(errors).length === 0, errors };

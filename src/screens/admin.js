@@ -71,8 +71,10 @@ async function pendingShopCard(shop, session, redraw) {
   const ticks = { ...(checks?.checklist ?? {}) };
 
   const proof = checks
-    ? el('div', { class: 'proof-grid' }, [['id_photo', 'ID'], ['selfie', 'Selfie with ID'], ['stock_photo', 'Products + note']].map(([key, label]) => el('figure', { class: 'proof-grid__item' }, [
-      checks.urls?.[key] ? el('a', { href: checks.urls[key], target: '_blank', rel: 'noopener' }, [el('img', { src: checks.urls[key], alt: label })]) : el('span', { class: 'photo__none', text: 'Missing' }),
+    ? el('div', { class: 'proof-grid' }, [['id_photo', 'ID'], ['selfie', 'Selfie with ID'], ['stock_photo', shop.kind === 'salon' ? 'Salon space + note' : 'Products + note']].map(([key, label]) => el('figure', { class: 'proof-grid__item' }, [
+      !checks.urls?.[key] ? el('span', { class: 'photo__none', text: 'Missing' })
+        : /\.(mp4|webm|mov)(\?|$)|#video$/i.test(String(checks[key] ?? '')) ? el('video', { src: checks.urls[key], controls: '', playsinline: '', preload: 'metadata', 'aria-label': label })
+          : el('a', { href: checks.urls[key], target: '_blank', rel: 'noopener' }, [el('img', { src: checks.urls[key], alt: label })]),
       el('figcaption', { text: label }),
     ])))
     : el('p', { class: 'message message--warning', text: 'The seller has not sent their photos yet. They are asked to when they open Sell.' });
