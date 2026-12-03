@@ -15,3 +15,6 @@
 | S12-11 | Run safe | SOS beside Start a run | On a phone tap SOS beside Start a run, then again within 4 seconds | First tap: "Tap again"; second: sharing starts (if not already) and SOS turns on; the SOS on the sharing screen still works. | |
 | S12-12 | Run safe | Desktop | Open Run safe and My activity on a laptop | Start a run and its SOS are hidden; "My past runs" shows. | |
 | S12-13 | Shop page | No stats card | Open a shop page and scroll under the products | No rating / delivered / followers box under the products. | |
+| S12-14 | Photos | Four sides | Sell, Add a product | Four slots: Front (Required), Back, Left side, Right side (Optional). Saving without a front shows "Add a photo of the front of the product."; each slot crops on its own and has Change and ×. | |
+| S12-15 | Photos | Only the front | Add only a front photo and save | Saved; the product page shows one photo with no arrows or dots. | |
+| S12-16 | Photos | Buyer scrolls | Open a product with 3 photos on a phone, then a laptop | Phone: swipe left and right between photos; the dots and "Back · 2 of 3" follow. Laptop: ‹ and › arrows, the dots, and the arrow keys move between photos. | |

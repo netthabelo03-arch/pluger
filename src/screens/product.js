@@ -63,8 +63,45 @@ export async function renderProduct({ session, route, navigate }) {
   }).catch(() => { reviewsBox.hidden = true; });
   // Counts towards "Most popular" (once a day per person, never the shop's owner).
   if (!own && product.status === 'approved') countView(product.id, session?.user?.id ?? null);
-  const photos = (product.photos?.length ? product.photos : ['']).map((path, i) => el('div', { class: 'gallery__item' }, [productPhoto(path, `${product.title}, photo ${i + 1}`, { large: true })]));
-  const gallery = el('div', { class: 'gallery', tabindex: '0', 'aria-label': 'Photos' }, photos);
+  // Photos: swipe, or use the arrows or dots, to see each side of the product.
+  const SIDE_NAMES = { front: 'Front', back: 'Back', left: 'Left side', right: 'Right side' };
+  const paths = product.photos?.length ? product.photos : [''];
+  const sideOf = (i) => SIDE_NAMES[product.photo_sides?.[i]] ?? `Photo ${i + 1}`;
+  const photos = paths.map((path, i) => el('div', { class: 'gallery__item' }, [productPhoto(path, `${product.title}: ${sideOf(i).toLowerCase()}`, { large: true })]));
+  const track = el('div', { class: 'gallery', tabindex: '0', 'aria-label': `Photos of ${product.title}. Swipe or use the arrow keys.` }, photos);
+  let current = 0;
+  const caption = el('span', { class: 'gallery__caption', 'aria-live': 'polite' });
+  const dots = paths.map((_, i) => {
+    const d = el('button', { type: 'button', class: 'gallery__dot', 'aria-label': `Show ${sideOf(i).toLowerCase()}` });
+    d.addEventListener('click', () => go(i));
+    return d;
+  });
+  const prev = el('button', { type: 'button', class: 'gallery__arrow gallery__arrow--prev', 'aria-label': 'Previous photo', text: '‹' });
+  const next = el('button', { type: 'button', class: 'gallery__arrow gallery__arrow--next', 'aria-label': 'Next photo', text: '›' });
+  function show(i) {
+    current = i;
+    dots.forEach((d, j) => d.setAttribute('aria-current', String(j === i)));
+    caption.textContent = paths.length > 1 ? `${sideOf(i)} · ${i + 1} of ${paths.length}` : '';
+    prev.hidden = i === 0;
+    next.hidden = i === paths.length - 1;
+  }
+  function go(i) {
+    const to = Math.max(0, Math.min(paths.length - 1, i));
+    track.scrollTo({ left: to * track.clientWidth, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    show(to);
+  }
+  prev.addEventListener('click', () => go(current - 1));
+  next.addEventListener('click', () => go(current + 1));
+  track.addEventListener('scroll', () => { const i = Math.round(track.scrollLeft / Math.max(1, track.clientWidth)); if (i !== current) show(i); }, { passive: true });
+  track.addEventListener('keydown', (event) => {
+    if (event.key === 'ArrowRight') { event.preventDefault(); go(current + 1); }
+    if (event.key === 'ArrowLeft') { event.preventDefault(); go(current - 1); }
+  });
+  show(0);
+  const gallery = el('div', { class: 'gallery-wrap' }, [
+    track,
+    ...(paths.length > 1 ? [prev, next, el('div', { class: 'gallery__bar' }, [el('div', { class: 'gallery__dots' }, dots), caption])] : []),
+  ]);
 
   const message = messageBox();
   const inBag = () => readBag().filter((i) => i.productId === product.id).reduce((n, i) => n + i.qty, 0);

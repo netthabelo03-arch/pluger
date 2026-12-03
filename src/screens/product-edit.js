@@ -1,10 +1,10 @@
-// Add or edit a product: photos (cropped square, up to 4), name, description,
+// Add or edit a product: photos of four sides (front required; back, left and right optional; each cropped), name, description,
 // department and type (or the seller's own words), who it is for, price
 // (with what the seller keeps) and stock. New products, and changes to what
 // shoppers read or see, wait for an admin's review.
 
 import { myShop, getProduct, saveProduct, uploadPhoto, photoUrl, shopProducts } from '../market/api.js';
-import { checkProduct, checkPhotoFile, MAX_PHOTOS, PHOTO_TYPES } from '../market/validate.js';
+import { checkProduct, checkPhotoFile, PHOTO_TYPES } from '../market/validate.js';
 import { CATEGORIES, AUDIENCES, OTHER, typesFor } from '../market/catalog.js';
 import { optionKind, checkOptions, splitChoices, BEAUTY_LABELS, BEAUTY_PRESETS } from '../market/options.js';
 import { PRODUCT_STATUS, brandsMentioned, canAddProduct, NEW_SELLER } from '../market/review.js';
@@ -35,51 +35,58 @@ export async function renderProductEdit({ session, route, navigate }) {
     }
   }
 
-  // ---- Photos: saved ones are kept by path; new ones are cropped blobs until saving.
-  /** @type {({ path: string } | { blob: Blob, preview: string })[]} */
-  let photos = (product?.photos ?? []).map((path) => ({ path }));
+  // ---- Photos: four sides of the product. Front is required; back, left and
+  // right are optional. Saved ones are kept by path; new ones are cropped blobs.
+  const SIDES = [
+    { id: 'front', name: 'Front', hint: 'Required' },
+    { id: 'back', name: 'Back', hint: 'Optional' },
+    { id: 'left', name: 'Left side', hint: 'Optional' },
+    { id: 'right', name: 'Right side', hint: 'Optional' },
+  ];
+  /** @type {Record<string, { path: string } | { blob: Blob, preview: string } | null>} */
+  const slots = { front: null, back: null, left: null, right: null };
+  (product?.photos ?? []).forEach((path, i) => {
+    const side = product?.photo_sides?.[i] ?? SIDES[i]?.id;
+    if (side && !slots[side]) slots[side] = { path };
+  });
   const photoError = el('p', { class: 'field__error', id: 'photos-error', role: 'alert' });
   photoError.hidden = true;
-  const picker = el('input', { type: 'file', id: 'photos', accept: PHOTO_TYPES.join(','), multiple: '', class: 'visually-hidden' });
   const strip = el('div', { class: 'photo-strip' });
+  const pickers = Object.fromEntries(SIDES.map((side) => {
+    const input = el('input', { type: 'file', id: `photo-${side.id}`, accept: PHOTO_TYPES.join(','), class: 'visually-hidden' });
+    input.addEventListener('change', async () => {
+      const file = input.files?.[0];
+      input.value = '';
+      if (!file) return;
+      const problem = checkPhotoFile(file);
+      if (problem) { photoError.textContent = problem; photoError.hidden = false; return; }
+      try {
+        const blob = await cropPhoto(file, { title: `${side.name} of the product`, hint: `Show the ${side.name.toLowerCase()} of the product. Drag to move, pinch or slide to zoom.` });
+        if (blob) { slots[side.id] = { blob, preview: URL.createObjectURL(blob) }; photoError.hidden = true; }
+      } catch { photoError.textContent = `"${file.name}" could not be opened. Try another photo.`; photoError.hidden = false; }
+      drawPhotos();
+    });
+    return [side.id, input];
+  }));
 
   function drawPhotos() {
-    const tiles = photos.map((photo, index) => {
-      const remove = el('button', { type: 'button', class: 'photo-tile__remove', 'aria-label': `Remove photo ${index + 1}`, text: '×' });
-      remove.addEventListener('click', () => { photos.splice(index, 1); drawPhotos(); });
-      const tile = [el('img', { src: 'blob' in photo ? photo.preview : photoUrl(photo.path), alt: `Photo ${index + 1}` })];
-      if (index === 0) tile.push(el('span', { class: 'photo-tile__main', text: 'Main' }));
-      else {
-        const main = el('button', { type: 'button', class: 'photo-tile__make-main', text: 'Make main' });
-        main.addEventListener('click', () => { photos.unshift(...photos.splice(index, 1)); drawPhotos(); });
-        tile.push(main);
+    strip.replaceChildren(...SIDES.map((side) => {
+      const photo = slots[side.id];
+      if (!photo) {
+        return el('label', { for: `photo-${side.id}`, class: `photo-tile photo-tile--add${side.id === 'front' ? ' photo-tile--needed' : ''}` }, [
+          el('span', { text: '+' }), el('span', { class: 'photo-tile__side', text: side.name }), el('span', { class: 'photo-tile__hint', text: side.hint }),
+        ]);
       }
-      tile.push(remove);
-      return el('div', { class: 'photo-tile' }, tile);
-    });
-    const add = el('label', { for: 'photos', class: 'photo-tile photo-tile--add' }, [el('span', { text: '+' }), el('span', { class: 'photo-tile__hint', text: 'Add photo' })]);
-    strip.replaceChildren(...tiles, ...(photos.length < MAX_PHOTOS ? [add] : []));
+      const remove = el('button', { type: 'button', class: 'photo-tile__remove', 'aria-label': `Remove the ${side.name.toLowerCase()} photo`, text: '×' });
+      remove.addEventListener('click', () => { slots[side.id] = null; drawPhotos(); });
+      const change = el('label', { for: `photo-${side.id}`, class: 'photo-tile__make-main', text: 'Change' });
+      return el('div', { class: 'photo-tile' }, [
+        el('img', { src: 'blob' in photo ? photo.preview : photoUrl(photo.path), alt: `${side.name} of the product` }),
+        el('span', { class: 'photo-tile__main photo-tile__label', text: side.name }),
+        change, remove,
+      ]);
+    }));
   }
-  picker.addEventListener('change', async () => {
-    const problems = [];
-    const files = [...picker.files];
-    picker.value = '';
-    for (const file of files) {
-      const problem = checkPhotoFile(file);
-      if (problem) { problems.push(problem); continue; }
-      if (photos.length >= MAX_PHOTOS) { problems.push(`Only ${MAX_PHOTOS} photos per product.`); break; }
-      try {
-        const blob = await cropPhoto(file);
-        if (blob) photos.push({ blob, preview: URL.createObjectURL(blob) });
-      } catch {
-        problems.push(`"${file.name}" could not be opened. Try another photo.`);
-      }
-      drawPhotos();
-    }
-    photoError.textContent = [...new Set(problems)].join(' ');
-    photoError.hidden = problems.length === 0;
-    drawPhotos();
-  });
   drawPhotos();
 
   // ---- Department, type, or the seller's own words.
@@ -198,7 +205,11 @@ export async function renderProductEdit({ session, route, navigate }) {
 
   const form = el('form', { class: 'form', novalidate: '' }, [
     ...statusBox,
-    el('div', { class: 'field' }, [el('span', { class: 'field__label', text: `Photos (up to ${MAX_PHOTOS}; you can crop each one)` }), strip, picker, photoError]),
+    el('div', { class: 'field' }, [
+      el('span', { class: 'field__label', text: 'Photos: the four sides of the product' }),
+      el('p', { class: 'field__hint', text: 'The front is required. Add the back and both sides too, so buyers can see the whole product.' }),
+      strip, ...Object.values(pickers), photoError,
+    ]),
     fields.title.node,
     fields.description.node,
     brandWarning,
@@ -221,23 +232,26 @@ export async function renderProductEdit({ session, route, navigate }) {
     const values = Object.fromEntries(Object.entries(fields).map(([k, f]) => [k, f.input.value]));
     const { ok, errors, value } = checkProduct(values);
     showErrors(fields, errors);
-    if (photos.length === 0) {
-      photoError.textContent = 'Add at least one photo, so buyers can see what they are getting.';
+    if (!slots.front) {
+      photoError.textContent = 'Add a photo of the front of the product.';
       photoError.hidden = false;
     }
     const choiceCheck = checkOptions(values.category, { label: values.category === 'beauty' ? beautyLabel : 'Size', values: [...picked] });
     optionsError.textContent = choiceCheck.error ?? '';
     optionsError.hidden = choiceCheck.ok;
-    if (!ok || photos.length === 0 || !choiceCheck.ok) { if (!choiceCheck.ok) optionsBox.scrollIntoView({ block: 'center' }); return; }
+    if (!ok || !slots.front || !choiceCheck.ok) { if (!choiceCheck.ok) optionsBox.scrollIntoView({ block: 'center' }); return; }
     await whileBusy(save, 'Saving…', async () => {
       try {
+        const filled = SIDES.filter((side) => slots[side.id]);
         const paths = [];
-        for (const [i, photo] of photos.entries()) {
-          save.textContent = 'blob' in photo ? `Uploading photo ${i + 1} of ${photos.length}…` : 'Saving…';
-          paths.push('blob' in photo ? await uploadPhoto(shop.id, photo.blob) : photo.path);
+        for (const [i, side] of filled.entries()) {
+          const photo = slots[side.id];
+          save.textContent = 'blob' in photo ? `Uploading photo ${i + 1} of ${filled.length}…` : 'Saving…';
+          const path = 'blob' in photo ? await uploadPhoto(shop.id, photo.blob) : photo.path;
+          slots[side.id] = { path };
+          paths.push(path);
         }
-        photos = paths.map((path) => ({ path }));
-        const saved = await saveProduct(shop.id, product?.id ?? null, { ...value, options: choiceCheck.value, photos: paths, hidden: hidden.checked });
+        const saved = await saveProduct(shop.id, product?.id ?? null, { ...value, options: choiceCheck.value, photos: paths, photo_sides: filled.map((side) => side.id), hidden: hidden.checked });
         navigate(`#/product/${saved.id}`);
       } catch (error) {
         message.show(error?.message === 'Could not read that photo' ? 'One of the photos could not be read. Try another.' : friendlyAuthError(error));

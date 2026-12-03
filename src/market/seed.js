@@ -20,13 +20,14 @@ export const SAMPLE_SHOPS = [
 ];
 
 const P = (id, shop_id, title, [category, subcategory, audience], rands, stock, photo, day, description, options = null) => ({
-  id, shop_id, title, category, subcategory, audience, status: 'approved', price_cents: rands * 100, stock, photos: [photo], hidden: false,
+  id, shop_id, title, category, subcategory, audience, status: 'approved', price_cents: rands * 100, stock, photos: Array.isArray(photo) ? photo : [photo], hidden: false,
+  photo_sides: Array.isArray(photo) ? ['front', 'back', 'right'].slice(0, photo.length) : ['front'],
   created_at: `2026-11-${String(day).padStart(2, '0')}T09:00:00Z`, description, options,
 });
 
 export const SAMPLE_PRODUCTS = [
   P('p-runner', 'shop-kasi', 'Township Runner', ['shoes', 'Sneakers', 'unisex'], 899, 6, SHOE('#1f1f1f', '#c9a227'), 22, 'Black runner with a gold stripe. Sizes 4 to 11. Cushioned sole for tar and gravel.'),
-  P('p-white', 'shop-kasi', 'Vilakazi Low, white', ['shoes', 'Sneakers', 'unisex'], 1199, 3, SHOE('#f2f2f2', '#0d0d0d'), 19, 'Clean white leather low-top. Sizes 5 to 10.', { label: 'Size', values: ['UK 5', 'UK 6', 'UK 7', 'UK 8', 'UK 9', 'UK 10'] }),
+  P('p-white', 'shop-kasi', 'Vilakazi Low, white', ['shoes', 'Sneakers', 'unisex'], 1199, 3, [SHOE('#f2f2f2', '#0d0d0d'), SHOE('#e6e6e6', '#c9a227'), SHOE('#dcdcdc', '#555555')], 19, 'Clean white leather low-top. Sizes 5 to 10.', { label: 'Size', values: ['UK 5', 'UK 6', 'UK 7', 'UK 8', 'UK 9', 'UK 10'] }),
   P('p-slides', 'shop-kasi', 'Kasi slides', ['shoes', 'Sandals & slides', 'unisex'], 249, 12, SHOE('#c9a227', '#0d0d0d'), 12, 'Gold pool slides with a soft footbed. Sizes 4 to 12.'),
   P('p-tee', 'shop-runjozi', 'Quick-dry running tee', ['sport', 'Running gear', 'unisex'], 329, 20, TEE('#1f1f1f', '#c9a227'), 21, 'Light, quick-dry tee for hot Joburg runs. S to XXL.'),
   P('p-tee-pink', 'shop-runjozi', 'Night run tee, reflective', ['sport', 'Reflective & safety gear', 'women'], 389, 0, TEE('#c9a227', '#f2f2f2'), 15, 'Gold tee with reflective print for early-morning runs. Back in stock soon.'),
