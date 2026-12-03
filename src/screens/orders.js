@@ -94,7 +94,7 @@ export async function renderOrder({ session, route, navigate }) {
       ...(part.status === 'refunded' && part.refund_note ? [el('p', { class: 'line__meta', text: part.refund_note })] : []),
       ...part.lines.map((l) => el('div', { class: 'line' }, [
         el('a', { href: `#/product/${l.product_id}`, class: 'line__photo' }, [productPhoto(l.photo, l.title)]),
-        el('div', { class: 'line__body' }, [el('span', { class: 'line__title', text: l.title }), el('span', { class: 'line__meta', text: `${l.qty} × ${formatRand(l.price_cents)}` })]),
+        el('div', { class: 'line__body' }, [el('span', { class: 'line__title', text: l.title }), ...(l.choice ? [el('span', { class: 'bag-choice', text: l.choice })] : []), el('span', { class: 'line__meta', text: `${l.qty} × ${formatRand(l.price_cents)}` })]),
       ])),
       ...(part.delivery_cents ? [el('div', { class: 'sum-row sum-row--small' }, [el('span', { text: 'Delivery' }), el('span', { text: formatRand(part.delivery_cents) })])] : [el('p', { class: 'line__meta', text: 'Delivery: arranged with the seller in the messages below.' })]),
       ...actions,

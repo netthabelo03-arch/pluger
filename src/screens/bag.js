@@ -38,7 +38,7 @@ export async function renderBag({ session }) {
 
     const notes = bag.problems.map((p) => el('p', { class: 'message message--warning', role: 'status' }, [
       `${p.product?.title ?? 'An item'}: ${p.text}.`,
-      ...(p.reason === 'sold-out' ? [' ', removeLink(p.productId)] : []),
+      ...(['sold-out', 'choose'].includes(p.reason) ? [' ', removeLink(p.productId, p.reason === 'choose' ? (p.choice ?? null) : undefined)] : []),
     ]));
 
     const groups = bag.groups.map((group) => el('section', { class: 'bag-shop', 'aria-label': group.shop.name }, [
@@ -47,15 +47,16 @@ export async function renderBag({ session }) {
         el('a', { href: `#/product/${line.product.id}`, class: 'line__photo' }, [productPhoto(line.product.photos?.[0], line.product.title)]),
         el('div', { class: 'line__body' }, [
           el('a', { href: `#/product/${line.product.id}`, class: 'line__title', text: line.product.title }),
+          ...(line.choice ? [el('span', { class: 'bag-choice', text: `${line.product.options.label}: ${line.choice}` })] : []),
           el('span', { class: 'line__price', text: formatRand(line.lineTotal) }),
           el('div', { class: 'line__actions' }, [
             stepper({
               value: line.qty,
               max: Math.min(line.product.stock, MAX_PER_ITEM),
               label: line.product.title,
-              onChange: (n) => { writeBag(setQty(readBag(), line.product, n)); draw(); },
+              onChange: (n) => { writeBag(setQty(readBag(), line.product, n, line.choice ?? null)); draw(); },
             }),
-            removeLink(line.product.id),
+            removeLink(line.product.id, line.choice ?? null),
           ]),
         ]),
       ])),
@@ -74,9 +75,9 @@ export async function renderBag({ session }) {
     body.replaceChildren(...notes, ...groups, ...summary);
   }
 
-  function removeLink(productId) {
+  function removeLink(productId, choice) {
     const button = el('button', { type: 'button', class: 'text-button', text: 'Remove' });
-    button.addEventListener('click', () => { writeBag(removeFromBag(readBag(), productId)); draw(); });
+    button.addEventListener('click', () => { writeBag(removeFromBag(readBag(), productId, choice)); draw(); });
     return button;
   }
 

@@ -10,8 +10,8 @@ import { SAMPLE_SHOPS, SAMPLE_PRODUCTS } from './seed.js';
 import { problemOptions, checkProblem, openProblem } from './problems.js';
 import { checkMessage } from './messages.js';
 
-const ORDER_COLUMNS = 'id, buyer_id, buyer_email, status, method, total_cents, delivery, provider_ref, created_at, paid_at, parts:shop_orders(id, shop_id, status, items_cents, delivery_cents, commission_cents, seller_earns_cents, courier, tracking, delivery_method, delivery_note, shipped_at, delivered_at, auto_confirmed, refunded_at, refund_note, shop:shops(name, city), messages:order_messages(id, sender_role, body, created_at), lines:order_lines(id, product_id, title, photo, price_cents, qty), problems:order_problems(id, reason, details, status, seller_reply, decision_note, created_at, closed_at))';
-const PART_COLUMNS = 'id, order_id, shop_id, status, items_cents, delivery_cents, commission_cents, seller_earns_cents, courier, tracking, delivery_method, delivery_note, shipped_at, delivered_at, auto_confirmed, refunded_at, refund_note, messages:order_messages(id, sender_role, body, created_at), lines:order_lines(id, product_id, title, photo, price_cents, qty), order:orders(id, created_at, delivery, buyer_email, status), problems:order_problems(id, reason, details, status, seller_reply, decision_note, created_at, closed_at)';
+const ORDER_COLUMNS = 'id, buyer_id, buyer_email, status, method, total_cents, delivery, provider_ref, created_at, paid_at, parts:shop_orders(id, shop_id, status, items_cents, delivery_cents, commission_cents, seller_earns_cents, courier, tracking, delivery_method, delivery_note, shipped_at, delivered_at, auto_confirmed, refunded_at, refund_note, shop:shops(name, city), messages:order_messages(id, sender_role, body, created_at), lines:order_lines(id, product_id, title, photo, price_cents, qty, choice), problems:order_problems(id, reason, details, status, seller_reply, decision_note, created_at, closed_at))';
+const PART_COLUMNS = 'id, order_id, shop_id, status, items_cents, delivery_cents, commission_cents, seller_earns_cents, courier, tracking, delivery_method, delivery_note, shipped_at, delivered_at, auto_confirmed, refunded_at, refund_note, messages:order_messages(id, sender_role, body, created_at), lines:order_lines(id, product_id, title, photo, price_cents, qty, choice), order:orders(id, created_at, delivery, buyer_email, status), problems:order_problems(id, reason, details, status, seller_reply, decision_note, created_at, closed_at)';
 
 function fail(error) {
   if (error) throw error;
@@ -28,7 +28,7 @@ const supabaseOrders = {
   },
   async placeOrder(_userId, items, delivery, method) {
     const client = await getClient();
-    const { data, error } = await client.rpc('place_order', { items: items.map((i) => ({ product_id: i.productId, qty: i.qty })), delivery, pay_method: method });
+    const { data, error } = await client.rpc('place_order', { items: items.map((i) => ({ product_id: i.productId, qty: i.qty, ...(i.choice ? { choice: i.choice } : {}) })), delivery, pay_method: method });
     fail(error);
     return data;
   },
@@ -243,8 +243,9 @@ export function createDemoOrders(store = pickStore(), isAdminUser = () => false)
         const shop = product && m.shops.find((s) => s.id === product.shop_id);
         if (!product || !isLive({ ...product, shop })) throw { code: '22023', message: `${product?.title ?? 'An item'} is no longer available.` };
         if (product.stock < item.qty) throw { code: '22023', message: `Only ${product.stock} of ${product.title} left.` };
+        if (product.options?.values?.length && !product.options.values.includes(item.choice)) throw { code: '22023', message: `Choose a ${product.options.label.toLowerCase()} for ${product.title}.` };
         if (!byShop.has(shop.id)) byShop.set(shop.id, []);
-        byShop.get(shop.id).push({ id: `l-${crypto.randomUUID()}`, product_id: product.id, title: product.title, photo: product.photos?.[0] ?? null, price_cents: product.price_cents, qty: item.qty, design_id: product.design_id ?? null });
+        byShop.get(shop.id).push({ id: `l-${crypto.randomUUID()}`, product_id: product.id, title: product.title, photo: product.photos?.[0] ?? null, price_cents: product.price_cents, qty: item.qty, design_id: product.design_id ?? null, choice: product.options ? `${product.options.label}: ${item.choice}` : null });
       }
       for (const [shopId, lines] of byShop) {
         const parts = shopParts(d, shopId);

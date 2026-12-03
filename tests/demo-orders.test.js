@@ -73,7 +73,7 @@ test('after 2 successful orders the money is available and can be paid out once'
 test('refunds: unpaid-out earnings are cancelled and the stock comes back', async () => {
   const store = memory();
   const api = createDemoOrders(store);
-  const id = await api.placeOrder('buyer', [{ productId: 'p-shea', qty: 2 }], delivery, 'test');
+  const id = await api.placeOrder('buyer', [{ productId: 'p-shea', qty: 2, choice: '250 ml' }], delivery, 'test');
   await api.payTest(id);
   const [part] = (await api.getOrder(id, 'buyer')).parts;
   assert.equal(stockOf(store, 'p-shea'), 28);
@@ -96,4 +96,14 @@ test('new sellers cannot sell more than R5 000 before graduating', async () => {
   await big.payTest(first);
   await assert.rejects(big.placeOrder('buyer', [{ productId: 'p', qty: 1 }], delivery, 'test'), { message: /limit for new sellers/ });
   assert.ok(api);
+});
+
+test('sizes: the order keeps the size, and a size is required', async () => {
+  const store = memory();
+  const api = createDemoOrders(store);
+  await assert.rejects(api.placeOrder('buyer', [{ productId: 'p-white', qty: 1 }], delivery, 'test'), { message: /Choose a size/ });
+  await assert.rejects(api.placeOrder('buyer', [{ productId: 'p-white', qty: 1, choice: 'UK 13' }], delivery, 'test'), { message: /Choose a size/ });
+  const id = await api.placeOrder('buyer', [{ productId: 'p-white', qty: 1, choice: 'UK 8' }, { productId: 'p-white', qty: 1, choice: 'UK 9' }], delivery, 'test');
+  const order = (await api.myOrders('buyer')).find((o) => o.id === id);
+  assert.deepEqual(order.parts[0].lines.map((l) => l.choice), ['Size: UK 8', 'Size: UK 9']);
 });

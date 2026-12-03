@@ -4,6 +4,7 @@
 
 import { DELIVERY_FEE_CENTS } from './money.js';
 import { isLive } from './catalog.js';
+import { needsChoice } from './options.js';
 
 const KEY = 'hamba.bag.v1';
 export const MAX_PER_ITEM = 10;
@@ -16,11 +17,11 @@ function store() {
   }
 }
 
-/** @returns {{ productId: string, qty: number }[]} */
+/** @returns {{ productId: string, qty: number, choice?: string }[]} a size or option is kept per line */
 export function readBag(s = store()) {
   try {
     const items = JSON.parse(s?.getItem(KEY) ?? '[]');
-    return Array.isArray(items) ? items.filter((i) => typeof i?.productId === 'string' && Number.isInteger(i.qty) && i.qty > 0) : [];
+    return Array.isArray(items) ? items.filter((i) => typeof i?.productId === 'string' && Number.isInteger(i.qty) && i.qty > 0 && (i.choice == null || typeof i.choice === 'string')) : [];
   } catch {
     return [];
   }
@@ -35,30 +36,38 @@ export function bagCount(items = readBag()) {
   return items.reduce((sum, item) => sum + item.qty, 0);
 }
 
+const same = (item, productId, choice) => item.productId === productId && (item.choice ?? null) === (choice ?? null);
+const inBag = (items, productId) => items.filter((i) => i.productId === productId).reduce((n, i) => n + i.qty, 0);
+
 /**
- * Add a product, never beyond its stock (or 10 of one thing).
+ * Add a product (in one size or option), never beyond its stock (or 10 of one
+ * thing). Different sizes are separate lines but share the stock.
  * @returns {{ items: object[], added: number, limit: number }} limit is the most allowed
  */
-export function addToBag(items, product, qty = 1) {
+export function addToBag(items, product, qty = 1, choice = null) {
   const limit = Math.min(product.stock, MAX_PER_ITEM);
-  const current = items.find((i) => i.productId === product.id)?.qty ?? 0;
-  const next = Math.min(current + qty, limit);
-  const added = Math.max(0, next - current);
+  const room = Math.max(0, limit - inBag(items, product.id));
+  const added = Math.min(qty, room);
   if (added === 0) return { items, added, limit };
-  const others = items.filter((i) => i.productId !== product.id);
-  return { items: current ? items.map((i) => (i.productId === product.id ? { ...i, qty: next } : i)) : [...others, { productId: product.id, qty: next }], added, limit };
+  const line = items.find((i) => same(i, product.id, choice));
+  const next = line
+    ? items.map((i) => (i === line ? { ...i, qty: i.qty + added } : i))
+    : [...items, choice == null ? { productId: product.id, qty: added } : { productId: product.id, qty: added, choice }];
+  return { items: next, added, limit };
 }
 
-/** Change how many; 0 removes it. Never beyond stock. */
-export function setQty(items, product, qty) {
+/** Change how many of one line; 0 removes it. Never beyond stock. */
+export function setQty(items, product, qty, choice = null) {
   const limit = Math.min(product?.stock ?? 0, MAX_PER_ITEM);
-  const next = Math.max(0, Math.min(Math.floor(qty), limit));
-  if (next === 0) return items.filter((i) => i.productId !== product.id);
-  return items.map((i) => (i.productId === product.id ? { ...i, qty: next } : i));
+  const others = inBag(items, product.id) - (items.find((i) => same(i, product.id, choice))?.qty ?? 0);
+  const next = Math.max(0, Math.min(Math.floor(qty), limit - others));
+  if (next === 0) return items.filter((i) => !same(i, product.id, choice));
+  return items.map((i) => (same(i, product.id, choice) ? { ...i, qty: next } : i));
 }
 
-export function removeFromBag(items, productId) {
-  return items.filter((i) => i.productId !== productId);
+/** Remove one line (one size), or every line of a product when no size is given. */
+export function removeFromBag(items, productId, choice) {
+  return choice === undefined ? items.filter((i) => i.productId !== productId) : items.filter((i) => !same(i, productId, choice));
 }
 
 /**
@@ -79,13 +88,17 @@ export function priceBag(items, products) {
       problems.push({ productId: item.productId, reason: 'sold-out', text: 'Sold out', product });
       continue;
     }
+    if (needsChoice(product) && !product.options.values.includes(item.choice)) {
+      problems.push({ productId: item.productId, choice: item.choice ?? null, reason: 'choose', text: item.choice ? `${product.options.label} ${item.choice} is no longer available. Remove it and choose another.` : `Choose a ${product.options.label.toLowerCase()}: remove it and add it again from the product page.`, product });
+      continue;
+    }
     const qty = Math.min(item.qty, product.stock, MAX_PER_ITEM);
     if (qty < item.qty) problems.push({ productId: item.productId, reason: 'less-stock', text: `Only ${product.stock} left, so your bag has ${qty}`, product });
     const shopId = product.shop.id;
     if (!shops.has(shopId)) shops.set(shopId, { shop: product.shop, lines: [], subtotal: 0, delivery: DELIVERY_FEE_CENTS });
     const group = shops.get(shopId);
     const lineTotal = product.price_cents * qty;
-    group.lines.push({ product, qty, lineTotal });
+    group.lines.push({ product, qty, lineTotal, choice: needsChoice(product) ? item.choice : null });
     group.subtotal += lineTotal;
   }
   const groups = [...shops.values()];

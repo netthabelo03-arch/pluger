@@ -6,6 +6,7 @@
 import { myShop, getProduct, saveProduct, uploadPhoto, photoUrl, shopProducts } from '../market/api.js';
 import { checkProduct, checkPhotoFile, MAX_PHOTOS, PHOTO_TYPES } from '../market/validate.js';
 import { CATEGORIES, AUDIENCES, OTHER, typesFor } from '../market/catalog.js';
+import { optionKind, checkOptions, splitChoices, BEAUTY_LABELS, BEAUTY_PRESETS } from '../market/options.js';
 import { PRODUCT_STATUS, brandsMentioned, canAddProduct, NEW_SELLER } from '../market/review.js';
 import { formatRand, parseRand, sellerShare, centsToInput } from '../market/money.js';
 import { cropPhoto } from '../market/cropper.js';
@@ -110,6 +111,57 @@ export async function renderProductEdit({ session, route, navigate }) {
   fields.type.input.addEventListener('change', syncOwn);
   fillTypes(startType);
 
+  // ---- Sizes (clothing and shoes, required) or choices (beauty, optional).
+  let picked = new Set(product?.options?.values ?? []);
+  let beautyLabel = product?.category === 'beauty' ? (product?.options?.label ?? '') : '';
+  const optionsError = el('p', { class: 'field__error', role: 'alert' });
+  optionsError.hidden = true;
+  const optionsBox = el('div', { class: 'field options-field' });
+  function drawOptions() {
+    const kind = optionKind(fields.category.input.value);
+    optionsBox.hidden = !kind;
+    if (!kind) { optionsBox.replaceChildren(); return; }
+    if (kind.kind === 'sizes') {
+      const chips = kind.sizes.map((size) => {
+        const b = el('button', { type: 'button', class: 'size-chip', 'aria-pressed': String(picked.has(size)), text: size });
+        b.addEventListener('click', () => { picked.has(size) ? picked.delete(size) : picked.add(size); b.setAttribute('aria-pressed', String(picked.has(size))); optionsError.hidden = true; });
+        return b;
+      });
+      const all = el('button', { type: 'button', class: 'text-button', text: 'Select all' });
+      all.addEventListener('click', () => { kind.sizes.filter((x) => x !== 'One size').forEach((x) => picked.add(x)); drawOptions(); });
+      optionsBox.replaceChildren(
+        el('span', { class: 'field__label', id: 'sizes-label', text: 'Sizes you have' }),
+        el('p', { class: 'field__hint', text: fields.category.input.value === 'shoes' ? 'Tap every UK size you can send. Buyers must pick one.' : 'Tap every size you can send. Buyers must pick one.' }),
+        el('div', { class: 'size-chips', role: 'group', 'aria-labelledby': 'sizes-label' }, chips),
+        all, optionsError,
+      );
+      return;
+    }
+    // Beauty: what buyers choose (optional), then the choices.
+    const labelSelect = el('select', { class: 'input', id: 'p-choice-label', 'aria-label': 'What buyers choose' }, [
+      el('option', { value: '', text: 'No choices (one product)' }),
+      ...BEAUTY_LABELS.map((l) => el('option', { value: l, text: l === 'Size' ? 'Size (like 50 ml or 100 ml)' : l })),
+    ]);
+    labelSelect.value = beautyLabel;
+    labelSelect.addEventListener('change', () => { beautyLabel = labelSelect.value; picked = new Set(); drawOptions(); });
+    const parts = [el('label', { class: 'field__label', for: 'p-choice-label', text: 'What do buyers choose? (optional)' }), labelSelect];
+    if (beautyLabel) {
+      const typed = el('input', { class: 'input', id: 'p-choices', 'aria-label': `${beautyLabel}s`, placeholder: beautyLabel === 'Shade' ? 'Ivory, Sand, Caramel, Espresso' : beautyLabel === 'Scent' ? 'Vanilla, Rose, Unscented' : 'Separate with commas' });
+      typed.value = [...picked].join(', ');
+      typed.addEventListener('input', () => { picked = new Set(splitChoices(typed.value)); optionsError.hidden = true; });
+      const presets = (BEAUTY_PRESETS[beautyLabel] ?? []).map((v) => {
+        const b = el('button', { type: 'button', class: 'size-chip', 'aria-pressed': String(picked.has(v)), text: v });
+        b.addEventListener('click', () => { picked.has(v) ? picked.delete(v) : picked.add(v); typed.value = [...picked].join(', '); b.setAttribute('aria-pressed', String(picked.has(v))); });
+        return b;
+      });
+      parts.push(el('label', { class: 'field__label', for: 'p-choices', text: `${beautyLabel}s you have` }), typed, el('p', { class: 'field__hint', text: 'Separate them with commas. Buyers must pick one.' }), ...(presets.length ? [el('div', { class: 'size-chips' }, presets)] : []));
+    }
+    parts.push(optionsError);
+    optionsBox.replaceChildren(...parts);
+  }
+  fields.category.input.addEventListener('change', () => { picked = new Set(); beautyLabel = ''; drawOptions(); });
+  drawOptions();
+
   const youGet = el('p', { class: 'field__hint', 'aria-live': 'polite' });
   const updateYouGet = () => {
     const cents = parseRand(fields.price.input.value);
@@ -154,6 +206,7 @@ export async function renderProductEdit({ session, route, navigate }) {
     fields.type.node,
     fields.ownType.node,
     fields.audience.node,
+    optionsBox,
     fields.price.node,
     fields.stock.node,
     el('label', { class: 'check check--tall', for: 'p-hidden' }, [hidden, el('span', { class: 'check__text' }, [el('span', { class: 'check__label', text: 'Hide from shoppers' }), el('span', { class: 'check__hint', text: 'Keep it in your shop without showing it, for example while you restock.' })])]),
@@ -172,7 +225,10 @@ export async function renderProductEdit({ session, route, navigate }) {
       photoError.textContent = 'Add at least one photo, so buyers can see what they are getting.';
       photoError.hidden = false;
     }
-    if (!ok || photos.length === 0) return;
+    const choiceCheck = checkOptions(values.category, { label: values.category === 'beauty' ? beautyLabel : 'Size', values: [...picked] });
+    optionsError.textContent = choiceCheck.error ?? '';
+    optionsError.hidden = choiceCheck.ok;
+    if (!ok || photos.length === 0 || !choiceCheck.ok) { if (!choiceCheck.ok) optionsBox.scrollIntoView({ block: 'center' }); return; }
     await whileBusy(save, 'Saving…', async () => {
       try {
         const paths = [];
@@ -181,7 +237,7 @@ export async function renderProductEdit({ session, route, navigate }) {
           paths.push('blob' in photo ? await uploadPhoto(shop.id, photo.blob) : photo.path);
         }
         photos = paths.map((path) => ({ path }));
-        const saved = await saveProduct(shop.id, product?.id ?? null, { ...value, photos: paths, hidden: hidden.checked });
+        const saved = await saveProduct(shop.id, product?.id ?? null, { ...value, options: choiceCheck.value, photos: paths, hidden: hidden.checked });
         navigate(`#/product/${saved.id}`);
       } catch (error) {
         message.show(error?.message === 'Could not read that photo' ? 'One of the photos could not be read. Try another.' : friendlyAuthError(error));

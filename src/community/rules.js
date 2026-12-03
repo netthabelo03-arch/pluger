@@ -33,9 +33,12 @@ export function countdown(to, now = Date.now()) {
   return d ? `${d}d ${two(h)}h ${two(m)}m ${two(s)}s` : h ? `${h}h ${two(m)}m ${two(s)}s` : `${m}m ${two(s)}s`;
 }
 
-/** The winner's prize from Pluger's commission for the month, in cents. */
-export function prizeFor(commissionCents) {
-  return Math.round(Math.max(0, commissionCents) * PRIZE_SHARE);
+/** The smallest prize, until an admin changes it (Admin, Money). */
+export const PRIZE_MIN_CENTS = 25000;
+
+/** The winner's prize: 1.5% of Pluger's commission for the month, but never less than the minimum. */
+export function prizeFor(commissionCents, minCents = PRIZE_MIN_CENTS) {
+  return Math.max(minCents, Math.round(Math.max(0, commissionCents) * PRIZE_SHARE));
 }
 
 export const DESIGN_KINDS = [

@@ -2,7 +2,8 @@
 // of each month (72 hours, with a countdown). The most votes wins. Also the
 // submit form. What the winner earns is shown only to designers.
 
-import { listDesigns, myDesigns, vote, uploadDesignImage, submitDesign, studioWinners } from '../community/api.js';
+import { listDesigns, myDesigns, vote, uploadDesignImage, submitDesign, studioWinners, studioPrizeMin } from '../community/api.js';
+import { formatRand } from '../market/money.js';
 import { PRIZE_SHARE, DESIGN_KINDS, DESIGN_STATUS, checkDesign, voteBlocked, sortDesigns, studioRound, countdown } from '../community/rules.js';
 import { needLogin, reportControl, screenHead } from '../community/ui.js';
 import { cropPhoto } from '../market/cropper.js';
@@ -18,7 +19,8 @@ let sortBy = 'top';
 
 export async function renderStudio({ session, navigate }) {
   const userId = session?.user?.id ?? null;
-  const [designs, mine, winners] = await Promise.all([listDesigns(userId), userId ? myDesigns(userId) : [], studioWinners().catch(() => [])]);
+  const [designs, mine, winners, prizeMin] = await Promise.all([listDesigns(userId), userId ? myDesigns(userId) : [], studioWinners().catch(() => []), studioPrizeMin().catch(() => 25000)]);
+  const atLeast = ` (at least ${formatRand(prizeMin).replace(/\.00$/, '')})`;
   const round = studioRound();
   const list = el('div', { class: 'stack' });
 
@@ -99,11 +101,11 @@ export async function renderStudio({ session, navigate }) {
     if (d.status === 'made') {
       const won = winners.find((w) => w.design_id === d.id);
       const month = won ? new Date(won.month).toLocaleDateString('en-ZA', { month: 'long', year: 'numeric', timeZone: 'UTC' }) : null;
-      if (month) return `Your design won the ${month} vote, which closed ${closingDay(won.month)}. You earn ${PRIZE_SHARE * 100}% of Pluger's earnings for ${month}.`;
+      if (month) return `Your design won the ${month} vote, which closed ${closingDay(won.month)}. You earn ${PRIZE_SHARE * 100}% of Pluger's earnings for ${month}${atLeast}.`;
       if (d.won_at) {
         const at = new Date(d.won_at);
         const wonMonth = at.toLocaleDateString('en-ZA', { month: 'long', year: 'numeric', timeZone: 'Africa/Johannesburg' });
-        return `Picked as a winner on ${at.toLocaleDateString('en-ZA', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Africa/Johannesburg' })}. You earn ${PRIZE_SHARE * 100}% of Pluger's earnings for ${wonMonth}.`;
+        return `Picked as a winner on ${at.toLocaleDateString('en-ZA', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Africa/Johannesburg' })}. You earn ${PRIZE_SHARE * 100}% of Pluger's earnings for ${wonMonth}${atLeast}.`;
       }
       return DESIGN_STATUS.made.about;
     }
@@ -141,6 +143,7 @@ export async function renderStudio({ session, navigate }) {
 }
 
 export async function renderStudioNew({ session, navigate }) {
+  const prizeMin = await studioPrizeMin().catch(() => 25000);
   const { profile } = await loadViewer(session);
   let image = null;
   const preview = el('label', { for: 'd-image', class: 'design-pick' }, [el('span', { class: 'design-pick__plus', text: '+' }), el('span', { class: 'field__hint', text: 'Add a picture of your design' })]);
@@ -174,7 +177,7 @@ export async function renderStudioNew({ session, navigate }) {
     el('div', { class: 'field' }, [preview, picker, imageError]),
     ...Object.values(fields).map((f) => f.node),
     el('div', { class: 'field' }, [el('label', { class: 'check', for: 'd-own' }, [own, el('span', { class: 'check__label', text: 'This is my own design. It does not copy another brand’s logo or artwork.' })]), ownError]),
-    el('p', { class: 'field__hint', text: `Pluger checks each design within a day. Members vote in the last 3 days of each month; the design with the most votes wins, Pluger makes it, and you earn ${PRIZE_SHARE * 100}% of Pluger\u2019s earnings for that month.` }),
+    el('p', { class: 'field__hint', text: `Pluger checks each design within a day. Members vote in the last 3 days of each month; the design with the most votes wins, Pluger makes it, and you earn ${PRIZE_SHARE * 100}% of Pluger\u2019s earnings for that month, at least ${formatRand(prizeMin).replace(/\.00$/, '')}.` }),
     message.node,
     send,
   ]);

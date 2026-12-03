@@ -69,6 +69,22 @@ const supabaseCommunity = {
       : await client.from('design_votes').delete().eq('design_id', designId).eq('user_id', userId);
     if (error && error.code !== '23505') throw error;
   },
+  async studioPrizeMin() {
+    const client = await getClient();
+    const { data, error } = await client.rpc('studio_prize_min');
+    if (error) throw error;
+    return Number(data ?? 25000);
+  },
+  async setStudioPrizeMin(cents) {
+    const client = await getClient();
+    const { error } = await client.rpc('set_studio_prize_min', { cents });
+    if (error) throw error;
+  },
+  async setStudioPrize(month, cents) {
+    const client = await getClient();
+    const { error } = await client.rpc('set_studio_prize', { round_month: month, cents });
+    if (error) throw error;
+  },
   async studioWinners() {
     const client = await getClient();
     const { data, error } = await client.from('studio_rounds').select('month, design_id, title, designer_name, votes').not('design_id', 'is', null).order('month', { ascending: false }).limit(6);
@@ -425,6 +441,18 @@ export function createDemoCommunity(store = pickStore(), { clock = () => Date.no
       if (on) data.votes.push({ design_id: designId, user_id: userId });
       save(data);
     },
+    async studioPrizeMin() { return load().prizeMin ?? 25000; },
+    async setStudioPrizeMin(cents) {
+      if (!Number.isInteger(cents) || cents < 0 || cents > 10000000) throw { code: '22023', message: 'Enter an amount from R0 to R100 000' };
+      const data = load(); data.prizeMin = cents; save(data);
+    },
+    async setStudioPrize(month, cents) {
+      if (!Number.isInteger(cents) || cents < 0 || cents > 10000000) throw { code: '22023', message: 'Enter an amount from R0 to R100 000' };
+      const data = load();
+      const r = (data.rounds ?? []).find((x) => x.month === month);
+      if (!r || r.paid_at || !r.design_id) throw { code: '22023', message: 'That prize is already paid or has no winner' };
+      r.prize_cents = cents; save(data);
+    },
     async studioWinners() {
       return (load().rounds ?? []).filter((r) => r.design_id).sort((a, b) => b.month.localeCompare(a.month)).slice(0, 6);
     },
@@ -737,3 +765,6 @@ export const sendSosTexts = (token) => use().sendSosTexts(token);
 export const studioWinners = () => use().studioWinners();
 export const adminStudioRounds = () => use().adminStudioRounds();
 export const markStudioPrizePaid = (month) => use().markStudioPrizePaid(month);
+export const studioPrizeMin = () => use().studioPrizeMin();
+export const setStudioPrizeMin = (cents) => use().setStudioPrizeMin(cents);
+export const setStudioPrize = (month, cents) => use().setStudioPrize(month, cents);

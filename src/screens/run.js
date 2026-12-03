@@ -9,6 +9,7 @@ import { input, showErrors, sampleNote } from '../market/ui.js';
 import { isDemo } from '../auth/api.js';
 import { friendlyAuthError } from '../auth/errors.js';
 import { tabBar } from '../shell.js';
+import { sosButton } from '../community/sos-button.js';
 import { el, whileBusy, messageBox } from '../dom.js';
 
 let areaFilter = '';
@@ -69,7 +70,7 @@ export async function renderRun({ session, navigate }) {
   const [crews, routes] = await Promise.all([listCrews(userId), listRoutes(userId)]);
 
   const share = el('div', { class: 'share-card' }, [
-    el('b', { class: 'share-card__title', text: 'Share my run' }),
+    el('b', { class: 'share-card__title', text: 'Share my location' }),
     el('span', { text: 'Send a buddy a private live map. It stops when you finish.' }),
     el('a', { href: '#/run/live', class: 'button button--primary', text: 'Start sharing my location' }),
     el('a', { href: '#/run/contacts', class: 'text-link', text: 'Emergency contacts for SOS' }),
@@ -373,7 +374,7 @@ export async function renderRun({ session, navigate }) {
       el('div', { class: 'share-card act-card-top' }, [
         el('b', { class: 'share-card__title', text: 'My activity' }),
         el('span', { text: 'Record your run, see your past runs and share a score card.' }),
-        el('a', { href: '#/run/record', class: 'button button--primary', text: 'Start a run' }),
+        el('div', { class: 'start-row' }, [el('a', { href: '#/run/record', class: 'button button--primary start-run', text: 'Start a run' }), sosButton(navigate)]),
         el('a', { href: '#/run/activity', class: 'text-link', text: 'My past runs' }),
       ]),
     ]),

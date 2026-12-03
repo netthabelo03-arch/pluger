@@ -10,6 +10,7 @@ import {
 } from '../community/runs.js';
 import { screenHead, needLogin } from '../community/ui.js';
 import { routeMap } from '../community/runmap.js';
+import { sosButton } from '../community/sos-button.js';
 import { drawScoreCard, cardFile, shareText } from '../community/scorecard.js';
 import { friendlyAuthError } from '../auth/errors.js';
 import { tabBar } from '../shell.js';
@@ -60,7 +61,7 @@ export async function renderActivity({ session, navigate }) {
 
   return [
     screenHead('My activity', '#/run'),
-    el('a', { href: '#/run/record', class: 'button button--primary act-start', text: 'Start a run' }),
+    el('div', { class: 'start-row' }, [el('a', { href: '#/run/record', class: 'button button--primary act-start start-run', text: 'Start a run' }), sosButton(navigate)]),
     el('section', { class: 'act-card' }, [
       el('h2', { class: 'section-title', text: 'This week' }),
       el('div', { class: 'act-stats' }, [stat(kmText(week.metres), 'km', true), stat(String(week.runs), week.runs === 1 ? 'run' : 'runs'), stat(week.pace, 'avg pace /km'), stat(timeText(week.seconds), 'time')]),
@@ -209,7 +210,7 @@ export async function renderRecord({ session, navigate }) {
       message.node,
       discard,
     ]),
-    el('p', { class: 'field__hint', text: 'Keep this screen open while you run: phones stop GPS for closed screens. Your route stays private to you. Want a buddy to follow you live? Use Share my run on Run safe.' }),
+    el('p', { class: 'field__hint', text: 'Keep this screen open while you run: phones stop GPS for closed screens. Your route stays private to you. Want a buddy to follow you live? Use Share my location on Run safe.' }),
   ];
 }
 

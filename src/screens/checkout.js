@@ -81,7 +81,7 @@ export async function renderCheckout({ session }) {
     await whileBusy(pay, 'Placing your order…', async () => {
       try {
         await saveDelivery(userId, value).catch(() => {});
-        const lines = bag.groups.flatMap((g) => g.lines.map((l) => ({ productId: l.product.id, qty: l.qty })));
+        const lines = bag.groups.flatMap((g) => g.lines.map((l) => ({ productId: l.product.id, qty: l.qty, ...(l.choice ? { choice: l.choice } : {}) })));
         const orderId = await placeOrder(userId, lines, value, method, session.user.email);
         writeBag([]); // the stock is held for this order now
         if (method === 'test') {

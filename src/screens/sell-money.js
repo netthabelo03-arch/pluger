@@ -49,7 +49,7 @@ export async function renderSellOrders({ session, navigate }) {
       el('span', { class: 'line__meta', text: `${day(part.order?.created_at)} · you earn ${formatRand(part.seller_earns_cents)} (items less 14%)` }),
       ...part.lines.map((l) => el('div', { class: 'line' }, [
         el('div', { class: 'line__photo' }, [productPhoto(l.photo, l.title)]),
-        el('div', { class: 'line__body' }, [el('span', { class: 'line__title', text: l.title }), el('span', { class: 'line__meta', text: `Qty ${l.qty}` })]),
+        el('div', { class: 'line__body' }, [el('span', { class: 'line__title', text: l.title }), ...(l.choice ? [el('span', { class: 'bag-choice', text: l.choice })] : []), el('span', { class: 'line__meta', text: `Qty ${l.qty}` })]),
       ])),
       el('div', { class: 'summary' }, [
         el('b', { text: 'Send to' }),

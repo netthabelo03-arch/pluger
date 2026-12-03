@@ -187,7 +187,6 @@ export async function renderShop({ session, route, navigate }) {
     el('div', { class: 'shop-sortbar' }, [countLine, sortSelect]),
     grid,
     statsCard,
-    ...(reviews.length ? [el('h2', { class: 'section-title', text: `Reviews (${reviewCount})` }), ...reviews.map((r) => reviewCard(r, shop.name))] : []),
   ] : [el('p', { class: 'lead', text: own ? 'No products showing yet. Add them from Sell; each one shows here once Pluger approves it.' : 'Nothing for sale right now. Follow the shop to hear when something new is added.' }), statsCard]);
 
   // ---- Reviews tab

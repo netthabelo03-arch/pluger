@@ -2,6 +2,7 @@
 
 import { getProduct, countView } from '../market/api.js';
 import { addToBag, readBag, writeBag, MAX_PER_ITEM } from '../market/bag.js';
+import { needsChoice } from '../market/options.js';
 import { formatRand, DELIVERY_NOTE } from '../market/money.js';
 import { categoryLabel } from '../market/catalog.js';
 import { PRODUCT_STATUS } from '../market/review.js';
@@ -66,7 +67,27 @@ export async function renderProduct({ session, route, navigate }) {
   const gallery = el('div', { class: 'gallery', tabindex: '0', 'aria-label': 'Photos' }, photos);
 
   const message = messageBox();
-  const inBag = () => readBag().find((i) => i.productId === product.id)?.qty ?? 0;
+  const inBag = () => readBag().filter((i) => i.productId === product.id).reduce((n, i) => n + i.qty, 0);
+  // Size or option: the buyer picks one before adding to the bag.
+  const choices = needsChoice(product) ? product.options : null;
+  let choice = null;
+  const pickError = el('p', { class: 'field__error', role: 'alert' });
+  pickError.hidden = true;
+  const choiceButtons = (choices?.values ?? []).map((value) => {
+    const b = el('button', { type: 'button', class: 'size-chip', 'aria-pressed': 'false', text: value });
+    b.addEventListener('click', () => {
+      choice = value;
+      choiceButtons.forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+      pickError.hidden = true;
+      draw();
+    });
+    return b;
+  });
+  const picker = choices ? el('div', { class: 'size-picker' }, [
+    el('span', { class: 'field__label', id: 'pick-label', text: `${choices.label}${choice ? '' : ': choose one'}` }),
+    el('div', { class: 'size-chips', role: 'group', 'aria-labelledby': 'pick-label' }, choiceButtons),
+    pickError,
+  ]) : null;
   const limit = Math.min(product.stock, MAX_PER_ITEM);
   let qty = 1;
   const holder = el('div');
@@ -77,17 +98,19 @@ export async function renderProduct({ session, route, navigate }) {
   function draw() {
     const room = Math.max(0, limit - inBag());
     qty = Math.max(1, Math.min(qty, room || 1));
-    add.textContent = product.stock === 0 ? 'Sold out' : room === 0 ? 'All in your bag' : `Add ${qty} to bag · ${formatRand(product.price_cents * qty)}`;
+    add.textContent = product.stock === 0 ? 'Sold out' : room === 0 ? 'All in your bag' : `Add ${qty}${choice ? ` (${choices.label.toLowerCase()} ${choice})` : ''} to bag · ${formatRand(product.price_cents * qty)}`;
+    if (picker) picker.querySelector('#pick-label').textContent = choice ? `${choices.label}: ${choice}` : `${choices.label}: choose one`;
     add.disabled = product.stock === 0 || room === 0 || own;
     holder.replaceChildren(...(product.stock > 0 && room > 0 ? [stepper({ value: qty, max: room, label: product.title, onChange: (n) => { qty = Math.max(1, n); draw(); } })] : []));
   }
   add.addEventListener('click', () => {
-    const result = addToBag(readBag(), product, qty);
+    if (choices && !choice) { pickError.textContent = `Choose a ${choices.label.toLowerCase()} first.`; pickError.hidden = false; return; }
+    const result = addToBag(readBag(), product, qty, choice);
     if (result.added === 0) {
       message.show(`You already have the most you can add (${result.limit}).`);
     } else {
       writeBag(result.items);
-      message.show(`Added ${result.added} to your bag.`, 'success');
+      message.show(`Added ${result.added}${choice ? ` in ${choices.label.toLowerCase()} ${choice}` : ''} to your bag.`, 'success');
       view.hidden = false;
     }
     qty = 1;
@@ -122,7 +145,7 @@ export async function renderProduct({ session, route, navigate }) {
       productScore,
       el('p', { class: product.stock === 0 ? 'stock stock--out' : product.stock <= 3 ? 'stock stock--low' : 'stock', text: stockText }),
     ]),
-    el('div', { class: 'stack' }, [holder, add, message.node, view]),
+    el('div', { class: 'stack' }, [...(picker && product.stock > 0 && !own ? [picker] : []), ...(picker && own ? [el('p', { class: 'line__meta', text: `${choices.label}s: ${choices.values.join(', ')}` })] : []), holder, add, message.node, view]),
     ...(own ? [el('a', { href: `#/sell/edit/${product.id}`, class: 'button button--quiet', text: 'Edit this product' })] : []),
     el('p', { class: 'body-text', text: product.description }),
     el('a', { class: 'shop-box shop-box--link', href: `#/shop/${product.shop_id}` }, [

@@ -154,5 +154,7 @@ test('Studio monthly vote: the last 72 hours of the month, South African time', 
   assert.equal(countdown('2026-12-29T00:00:00+02:00', Date.parse('2026-12-27T21:56:48+02:00')), '1d 02h 03m 12s');
   assert.equal(countdown('2026-12-29T00:00:00+02:00', Date.parse('2026-12-28T23:58:30+02:00')), '1m 30s');
   assert.equal(countdown('2026-12-29T00:00:00+02:00', Date.parse('2027-01-01T00:00:00+02:00')), '0m 00s');
-  assert.equal(prizeFor(1234500), 18518, '1.5% of R12 345 commission');
+  assert.equal(prizeFor(1234500), 25000, '1.5% of R12 345 is R185.18, so the R250 minimum applies');
+  assert.equal(prizeFor(2000000), 30000, '1.5% of R20 000 is R300');
+  assert.equal(prizeFor(1234500, 10000), 18518, 'an admin can change the minimum');
 });

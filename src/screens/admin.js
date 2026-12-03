@@ -4,7 +4,7 @@
 import { allShops, setShopStatus, getChecks, saveCheckProgress, decideShop, productsToReview, reviewProduct, clearShopLook, photoUrl, videoUrl } from '../market/api.js';
 import { SHOP_CHECKLIST, CALL_GUIDE, checklistComplete, brandsMentioned } from '../market/review.js';
 import { categoryLabel, AUDIENCES } from '../market/catalog.js';
-import { formatRand } from '../market/money.js';
+import { parseRand, formatRand } from '../market/money.js';
 import { productPhoto } from '../market/ui.js';
 import { showPhone } from '../auth/validate.js';
 import { friendlyAuthError } from '../auth/errors.js';
@@ -14,7 +14,7 @@ import { topBar, tabBar } from '../shell.js';
 import { el, whileBusy, messageBox } from '../dom.js';
 import { designsToReview, reviewDesign, openReports, resolveReport } from '../community/api.js';
 import { DESIGN_KINDS, PRIZE_SHARE } from '../community/rules.js';
-import { adminStudioRounds, markStudioPrizePaid } from '../community/api.js';
+import { adminStudioRounds, markStudioPrizePaid, studioPrizeMin, setStudioPrizeMin, setStudioPrize } from '../community/api.js';
 import { adminOrders, refundShopOrder, adminPayouts, accountNumber, sendPayout, finishPayout, setIdName, adminProblems, decideProblem, launchStatus } from '../market/orders-api.js';
 import { reasonLabel } from '../market/problems.js';
 import { problemCard, messageThread } from './orders.js';
@@ -450,7 +450,7 @@ export async function renderAdminMoney({ session }) {
   const body = el('div', { class: 'stack stack--wide' });
 
   async function draw() {
-    const [orders, payouts, rounds] = await Promise.all([adminOrders(), adminPayouts(), adminStudioRounds().catch(() => [])]);
+    const [orders, payouts, rounds, prizeMin] = await Promise.all([adminOrders(), adminPayouts(), adminStudioRounds().catch(() => []), studioPrizeMin().catch(() => 25000)]);
     const waiting = payouts.filter((p) => ['requested', 'sending'].includes(p.status));
 
     const payoutCards = waiting.map((p) => {
@@ -514,7 +514,19 @@ export async function renderAdminMoney({ session }) {
       el('section', { class: 'stack' }, [el('h2', { class: 'section-title', text: `Payouts to send (${waiting.length})` }), ...(payoutCards.length ? payoutCards : [el('p', { class: 'lead', text: 'None.' })])]),
       el('section', { class: 'stack' }, [
         el('h2', { class: 'section-title', text: `Studio prizes to pay (${rounds.filter((r) => r.design_id && r.prize_cents > 0 && !r.paid_at).length})` }),
-        el('p', { class: 'field__hint', text: `Each month's winning designer earns ${PRIZE_SHARE * 100}% of Pluger's commission on orders delivered that month. Pay them, then mark it paid.` }),
+        el('p', { class: 'field__hint', text: `Each month's winning designer earns ${PRIZE_SHARE * 100}% of Pluger's commission on orders delivered that month, but never less than the minimum below. You can change an unpaid prize. Pay them, then mark it paid.` }),
+        (() => {
+          const amount = el('input', { class: 'input', inputmode: 'decimal', value: (prizeMin / 100).toFixed(2), 'aria-label': 'Minimum prize in rand' });
+          const saveMin = el('button', { type: 'submit', class: 'button button--quiet button--small', text: 'Save minimum' });
+          const form = el('form', { class: 'prize-row' }, [el('label', { class: 'field__label', text: 'Minimum prize (R)' }), amount, saveMin]);
+          form.addEventListener('submit', (event) => {
+            event.preventDefault();
+            const cents = parseRand(amount.value);
+            if (cents === null) { errorAfter(saveMin, { message: 'Enter an amount in rand, like 250.' }); return; }
+            whileBusy(saveMin, '…', async () => { try { await setStudioPrizeMin(cents); await draw(); } catch (error) { errorAfter(saveMin, error); } });
+          });
+          return form;
+        })(),
         ...(rounds.length ? rounds.map((r) => {
           const paid = el('button', { type: 'button', class: 'button button--primary button--small', text: 'Mark as paid' });
           paid.addEventListener('click', () => whileBusy(paid, '…', async () => { try { await markStudioPrizePaid(r.month); refreshTabCounts(); await draw(); } catch (error) { errorAfter(paid, error); } }));
@@ -522,7 +534,18 @@ export async function renderAdminMoney({ session }) {
           return el('div', { class: 'admin-shop' }, [
             el('b', { class: 'admin-shop__name', text: r.design_id ? `${month}: ${r.title} by ${r.designer_name}` : `${month}: no winner (no votes)` }),
             el('span', { class: 'line__meta', text: `${r.votes} votes · Pluger's commission ${formatRand(r.commission_cents)} · prize ${formatRand(r.prize_cents)}${r.paid_at ? ` · paid ${String(r.paid_at).slice(0, 10)}` : ''}` }),
-            ...(r.design_id && r.prize_cents > 0 && !r.paid_at ? [el('div', { class: 'line__actions' }, [paid])] : []),
+            ...(r.design_id && !r.paid_at ? [(() => {
+              const amount = el('input', { class: 'input', inputmode: 'decimal', value: (r.prize_cents / 100).toFixed(2), 'aria-label': `Prize for ${month} in rand` });
+              const change = el('button', { type: 'submit', class: 'button button--quiet button--small', text: 'Change prize' });
+              const form = el('form', { class: 'prize-row' }, [amount, change, ...(r.prize_cents > 0 ? [paid] : [])]);
+              form.addEventListener('submit', (event) => {
+                event.preventDefault();
+                const cents = parseRand(amount.value);
+                if (cents === null) { errorAfter(change, { message: 'Enter an amount in rand, like 250.' }); return; }
+                whileBusy(change, '…', async () => { try { await setStudioPrize(r.month, cents); refreshTabCounts(); await draw(); } catch (error) { errorAfter(change, error); } });
+              });
+              return form;
+            })()] : []),
           ]);
         }) : [el('p', { class: 'lead', text: 'No monthly votes closed yet. The first closes at midnight at the end of this month.' })]),
       ]),

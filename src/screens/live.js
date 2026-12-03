@@ -3,6 +3,7 @@
 
 import { startShare, myShare, sendLocation, setSos, endShare, myContacts, smsOn, sendSosTexts, myCircle, sendSosPush } from '../community/api.js';
 import { sosText, smsLink, sosPushNote } from '../community/safety.js';
+import { SOS_NOW_KEY } from '../community/sos-button.js';
 import { EMERGENCY, SEND_EVERY_MS, whatsappLink, shouldSend, ago, shareEnded } from '../community/rules.js';
 import { screenHead } from '../community/ui.js';
 import { friendlyAuthError } from '../auth/errors.js';
@@ -24,6 +25,12 @@ export async function renderLive({ session, navigate }) {
   const name = raw.charAt(0).toUpperCase() + raw.slice(1);
   let share = await myShare(session.user.id);
   if (shareEnded(share)) share = null;
+  // SOS from beside Start a run: start sharing if needed, then turn SOS on.
+  let sosNow = false;
+  try { sosNow = sessionStorage.getItem(SOS_NOW_KEY) === '1'; sessionStorage.removeItem(SOS_NOW_KEY); } catch { /* no storage */ }
+  if (sosNow && !share) {
+    try { await startShare(session.user.id, name); share = await myShare(session.user.id); } catch { /* falls back to the start screen */ }
+  }
 
   const message = messageBox();
   if (!share) {
@@ -32,7 +39,7 @@ export async function renderLive({ session, navigate }) {
       try { await startShare(session.user.id, name); navigate('#/run/live'); } catch (e) { message.show(friendlyAuthError(e)); }
     }));
     return [
-      screenHead('Share my run', '#/run'),
+      screenHead('Share my location', '#/run'),
       el('ul', { class: 'plain-list' }, [
         el('li', { text: 'You get a private link to send to a buddy on WhatsApp.' }),
         el('li', { text: 'Your buddy sees where you are, updated every 15 seconds while this screen is open.' }),
@@ -117,6 +124,10 @@ export async function renderLive({ session, navigate }) {
     });
   }
   drawSos();
+  if (sosNow && !sos) {
+    const button = sosBox.querySelector('.sos');
+    if (button) toggleSos(true, button);
+  }
 
   const end = el('button', { type: 'button', class: 'button button--quiet', text: 'End sharing and delete my location' });
   end.addEventListener('click', () => whileBusy(end, 'Ending…', async () => {
@@ -172,7 +183,7 @@ export async function renderLive({ session, navigate }) {
   window.addEventListener('hashchange', leave);
 
   return [
-    screenHead('Sharing my run', '#/run'),
+    screenHead('Sharing my location', '#/run'),
     el('div', { class: 'share-card' }, [
       el('span', { text: 'Send this private link to your buddy:' }),
       el('div', { class: 'copy-row' }, [link, copy]),
