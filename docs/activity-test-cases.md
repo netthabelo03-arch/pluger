@@ -25,3 +25,7 @@
 | MA-21 | Score card | Share | Press Share score card on a phone | The share sheet opens with the picture; sharing to WhatsApp, Instagram, Facebook or X posts it. | |
 | MA-22 | Score card | Save | Press Save picture on a laptop | A PNG named pluger-run-<date>.png downloads. | |
 | MA-23 | Score card | Privacy | Compare the card with "Hide the first and last 200 m" on and off | On (default): the route starts and ends about 200 m from the real start and finish. Off: the whole route. "Show the map" off: no map, bigger numbers. | |
+| MA-24 | Record | Share my location while running | Start a run, press "Share my location while I run" | A private link with Copy and Send on WhatsApp; "Sharing live · sent HH:MM"; distance and time keep recording. | |
+| MA-25 | Record | Buddy follows | Open the link on another phone (no account) | The buddy sees the runner's live position on the map, updated at least every 15 seconds while the run screen is open. | |
+| MA-26 | Record | Sharing stops | Press Stop sharing, or Finish, or Discard the run | Sharing ends and the location is deleted; the buddy's page says sharing ended. | |
+| MA-27 | Record | Already sharing | Start sharing on Share my location, then start a run | The run screen uses the same link, so the buddy keeps following without a new link. | |

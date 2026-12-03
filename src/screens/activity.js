@@ -11,6 +11,11 @@ import {
 import { screenHead, needLogin } from '../community/ui.js';
 import { routeMap } from '../community/runmap.js';
 import { sosButton } from '../community/sos-button.js';
+import { startShare, myShare, sendLocation, endShare } from '../community/api.js';
+import { SEND_EVERY_MS, whatsappLink, shouldSend, shareEnded } from '../community/rules.js';
+import { buddyUrl } from './live.js';
+import { loadViewer } from '../viewer.js';
+import { displayName } from '../shell.js';
 import { drawScoreCard, cardFile, shareText } from '../community/scorecard.js';
 import { friendlyAuthError } from '../auth/errors.js';
 import { tabBar } from '../shell.js';
@@ -120,9 +125,75 @@ export async function renderRecord({ session, navigate }) {
     pause.classList.toggle('rec__btn--go', !running());
   }
 
+  // ---- Share my location while I run: a buddy with the link sees me move.
+  const { profile } = await loadViewer(session).catch(() => ({ profile: null }));
+  const raw = displayName(profile, session);
+  const name = raw.charAt(0).toUpperCase() + raw.slice(1);
+  let share = await myShare(userId).catch(() => null);
+  if (shareEnded(share)) share = null;
+  let lastSent = null;
+  let latest = null;
+  const shareBox = el('div', { class: 'rec-share' });
+  const shareStatus = el('span', { class: 'rec-share__status', role: 'status' });
+  async function sendLive(coords, force = false) {
+    if (!share || !coords) return;
+    const next = { lat: coords.latitude, lng: coords.longitude, accuracy: coords.accuracy, sos: share.sos === true };
+    if (!force && !shouldSend(lastSent, next)) return;
+    try {
+      await sendLocation(share.token, next);
+      lastSent = { ...next, sentAt: Date.now() };
+      shareStatus.textContent = `Sharing live · sent ${new Date().toLocaleTimeString('en-ZA', { hour: '2-digit', minute: '2-digit' })}`;
+      shareStatus.classList.add('rec-share__status--on');
+    } catch (e) {
+      shareStatus.textContent = `Could not send your location: ${friendlyAuthError(e)} Pluger keeps trying.`;
+      shareStatus.classList.remove('rec-share__status--on');
+    }
+  }
+  async function stopSharing() {
+    if (!share) return;
+    const token = share.token;
+    share = null;
+    lastSent = null;
+    try { await endShare(token); } catch { /* it ends by itself after 4 hours */ }
+  }
+  function drawShare() {
+    if (!share) {
+      const go = el('button', { type: 'button', class: 'button button--quiet rec-share__go', text: 'Share my location while I run' });
+      go.addEventListener('click', () => whileBusy(go, 'Starting…', async () => {
+        try {
+          await startShare(userId, name);
+          share = await myShare(userId);
+          drawShare();
+          sendLive(latest, true);
+        } catch (e) { message.show(friendlyAuthError(e)); }
+      }));
+      shareBox.replaceChildren(go, el('span', { class: 'rec-share__hint', text: 'Send a buddy a private link: they see you move on a map while you run. It stops when you finish.' }));
+      return;
+    }
+    const url = buddyUrl(share.token);
+    const link = el('input', { class: 'input', value: url, readonly: '', 'aria-label': 'Share link' });
+    const copy = el('button', { type: 'button', class: 'button button--quiet button--small', text: 'Copy' });
+    copy.addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(url); copy.textContent = 'Copied'; } catch { link.select(); copy.textContent = 'Select and copy'; }
+    });
+    const stopBtn = el('button', { type: 'button', class: 'text-button rec-share__stop', text: 'Stop sharing' });
+    stopBtn.addEventListener('click', () => whileBusy(stopBtn, 'Stopping…', async () => { await stopSharing(); drawShare(); }));
+    if (!lastSent) shareStatus.textContent = 'Waiting for GPS to send your location…';
+    shareBox.replaceChildren(
+      el('b', { class: 'rec-share__title', text: 'Your buddy can follow you live' }),
+      el('div', { class: 'copy-row' }, [link, copy]),
+      el('a', { href: whatsappLink(url, name), class: 'button button--primary', target: '_blank', rel: 'noopener', text: 'Send on WhatsApp' }),
+      shareStatus,
+      stopBtn,
+    );
+  }
+  drawShare();
+
   let watchId = null;
   let wakeLock = null;
   function onPosition(p) {
+    latest = p.coords;
+    sendLive(p.coords);
     const point = { lat: p.coords.latitude, lng: p.coords.longitude, accuracy: p.coords.accuracy, t: p.timestamp || Date.now() };
     gps.textContent = `GPS ready · accurate to about ${Math.round(point.accuracy)} m`;
     gps.classList.toggle('rec__gps--weak', point.accuracy > 35);
@@ -149,6 +220,7 @@ export async function renderRecord({ session, navigate }) {
     if (watchId !== null) navigator.geolocation.clearWatch(watchId);
     watchId = null;
     clearInterval(tick);
+    clearInterval(shareTick);
     wakeLock?.release?.().catch(() => {});
     document.removeEventListener('visibilitychange', onVisible);
     window.removeEventListener('hashchange', leave);
@@ -168,7 +240,7 @@ export async function renderRecord({ session, navigate }) {
   let armedDiscard = false;
   discard.addEventListener('click', () => {
     if (!armedDiscard) { armedDiscard = true; discard.textContent = 'Tap again to throw this run away'; setTimeout(() => { armedDiscard = false; if (discard.isConnected) discard.textContent = 'Discard this run'; }, 4000); return; }
-    stop(); clearDraft(); navigate('#/run/activity');
+    stop(); stopSharing(); clearDraft(); navigate('#/run/activity');
   });
   finish.addEventListener('click', () => {
     const total = Math.round(seconds());
@@ -184,7 +256,7 @@ export async function renderRecord({ session, navigate }) {
           splits: kmSplits(state.marks),
           source: 'gps',
         }, userId);
-        stop(); clearDraft(); navigate(`#/run/activity/${id}`);
+        stop(); await stopSharing(); clearDraft(); navigate(`#/run/activity/${id}`);
       } catch (e) { message.show(`${friendlyAuthError(e)} Your run is kept on this phone; press Finish again when you are online.`); }
     });
   });
@@ -197,6 +269,8 @@ export async function renderRecord({ session, navigate }) {
   watch();
   if (state.startedAt) keepAwake();
   const tick = setInterval(() => { if (!distance.isConnected) { stop(); return; } paint(); }, 1000);
+  // Send at least every 15 seconds even when standing still, so the buddy knows the phone is on.
+  const shareTick = setInterval(() => { if (latest && share) sendLive(latest, Date.now() - (lastSent?.sentAt ?? 0) >= SEND_EVERY_MS); }, SEND_EVERY_MS);
   document.addEventListener('visibilitychange', onVisible);
   window.addEventListener('hashchange', leave);
   paint();
@@ -213,10 +287,11 @@ export async function renderRecord({ session, navigate }) {
       gps,
       el('div', { class: 'rec__buttons' }, [start, pause, finish]),
       sos,
+      shareBox,
       message.node,
       discard,
     ]),
-    el('p', { class: 'field__hint', text: 'Keep this screen open while you run: phones stop GPS for closed screens. Your route stays private to you. Want a buddy to follow you live? Use Share my location on Run safe.' }),
+    el('p', { class: 'field__hint', text: 'Keep this screen open while you run: phones stop GPS for closed screens. Your route stays private to you. When you share your location, your buddy sees you only until you finish or stop sharing.' }),
   ];
 }
 
