@@ -1,8 +1,8 @@
 // Run safe: share my run, crews to run with, and routes rated by runners.
 // Also the forms to start a crew (#/run/crew) and add a route (#/run/route).
 
-import { listCrews, requestCrew, leaveCrew, crewPeople, decideCrew, createCrew, listRoutes, rateRoute, addRoute } from '../community/api.js';
-import { crewSchedule, feltSafe, checkCrew, checkRoute, WEEKDAYS, mostJoinedFirst, crewJoinState, checkCrewNote, CREW_NOTE_MAX } from '../community/rules.js';
+import { listCrews, requestCrew, leaveCrew, crewPeople, decideCrew, createCrew, listRoutes, rateRoute, addRoute, crewMessages, sendCrewMessage, removeCrewMessage } from '../community/api.js';
+import { crewSchedule, feltSafe, checkCrew, checkRoute, WEEKDAYS, mostJoinedFirst, crewJoinState, checkCrewNote, CREW_NOTE_MAX, checkChatMessage, chatTime, CHAT_MAX } from '../community/rules.js';
 import { cleanPoint, nearestFirst, routeStart, crewMeet, awayText, directionsLink, crewCalendar, checkMeetPoint } from '../community/safety.js';
 import { needLogin, reportControl, screenHead } from '../community/ui.js';
 import { input, showErrors, sampleNote } from '../market/ui.js';
@@ -159,6 +159,57 @@ export async function renderRun({ session, navigate }) {
 
   const crewNote = el('p', { class: 'line__meta' });
 
+  // Group chat for the crew starter and approved runners. Refreshes every 8 seconds while open.
+  function chatPanel(crew) {
+    const list = el('div', { class: 'chat__list', role: 'log', 'aria-live': 'polite', 'aria-label': `${crew.name} chat` });
+    const box = el('textarea', { class: 'input chat__input', rows: '2', maxlength: String(CHAT_MAX), 'aria-label': 'Message to the crew', placeholder: 'Message the crew, like "Meeting at the gate at 5:30"' });
+    const send = el('button', { type: 'submit', class: 'button button--primary button--small', text: 'Send' });
+    const error = el('p', { class: 'field__error', role: 'alert' });
+    error.hidden = true;
+    let lastKey = '';
+    let timer = null;
+    async function draw(scroll = false) {
+      let messages;
+      try { messages = await crewMessages(crew.id, userId); } catch (e) { error.textContent = friendlyAuthError(e); error.hidden = false; return; }
+      const key = messages.map((m) => `${m.id}${m.removed ? 'x' : ''}`).join(',');
+      if (key === lastKey) return;
+      lastKey = key;
+      const nearBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 60;
+      list.replaceChildren(...(messages.length ? messages.map((m) => {
+        const mine = m.sender_id === userId;
+        const canRemove = !m.removed && (mine || crew.own);
+        const remove = canRemove ? el('button', { type: 'button', class: 'text-button chat__remove', text: 'Remove' }) : null;
+        remove?.addEventListener('click', () => whileBusy(remove, '…', async () => {
+          try { await removeCrewMessage(m.id, userId); await draw(); } catch (e) { error.textContent = friendlyAuthError(e); error.hidden = false; }
+        }));
+        return el('div', { class: `chat__msg${mine ? ' chat__msg--mine' : ''}` }, [
+          el('span', { class: 'chat__who', text: `${mine ? 'You' : m.sender_name} · ${chatTime(m.created_at)}` }),
+          m.removed ? el('i', { class: 'chat__gone', text: 'Message removed' }) : el('p', { class: 'chat__body', text: m.body }),
+          ...(remove ? [remove] : []),
+        ]);
+      }) : [el('p', { class: 'line__meta chat__empty', text: 'No messages yet. Say hi to your crew.' })]));
+      if (scroll || nearBottom) list.scrollTop = list.scrollHeight;
+    }
+    const form = el('form', { class: 'chat__form' }, [box, send]);
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const check = checkChatMessage(box.value);
+      if (!check.ok) { error.textContent = check.error; error.hidden = false; return; }
+      error.hidden = true;
+      whileBusy(send, '…', async () => {
+        try { await sendCrewMessage(crew.id, check.body, userId, myName); box.value = ''; await draw(true); } catch (e) { error.textContent = friendlyAuthError(e); error.hidden = false; }
+      });
+    });
+    box.addEventListener('keydown', (event) => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); form.requestSubmit(); } });
+    const panel = el('div', { class: 'chat' }, [
+      list, error, form,
+      el('p', { class: 'field__hint', text: 'Only this crew sees these messages. Never share your home address or ID here; messages are deleted after 90 days.' }),
+    ]);
+    draw(true);
+    timer = setInterval(() => { if (!panel.isConnected) { clearInterval(timer); return; } if (!document.hidden) draw(); }, 8000);
+    return panel;
+  }
+
   function crewRow(crew) {
     const state = crewJoinState(crew);
     const redraw = () => {
@@ -205,6 +256,15 @@ export async function renderRun({ session, navigate }) {
       });
     }
     const { button: reportButton, holder } = reportControl({ kind: 'crew', itemId: crew.id, session, navigate });
+    const inside = crew.own || crew.status === 'approved';
+    const chatBox = el('div', { class: 'crew__chat' });
+    const chatButton = inside ? el('button', { type: 'button', class: 'text-button chat__toggle', 'aria-expanded': 'false', text: 'Crew chat' }) : null;
+    chatButton?.addEventListener('click', () => {
+      const open = chatButton.getAttribute('aria-expanded') === 'true';
+      chatButton.setAttribute('aria-expanded', String(!open));
+      chatButton.textContent = open ? 'Crew chat' : 'Close chat';
+      chatBox.replaceChildren(...(open ? [] : [chatPanel(crew)]));
+    });
     const row = el('div', { class: 'crew' }, [
       el('div', { class: 'line__body' }, [
         el('b', { text: crew.name }),
@@ -213,6 +273,7 @@ export async function renderRun({ session, navigate }) {
         ...(crew.pace ? [el('span', { class: 'line__meta', text: crew.pace })] : []),
         el('div', { class: 'line__actions' }, [
           ...(crewMeet(crew) ? [el('a', { href: directionsLink(crewMeet(crew)), target: '_blank', rel: 'noopener', class: 'text-link', text: 'Directions' })] : []),
+          ...(chatButton ? [chatButton] : []),
           calendarLink(crew),
           reportButton,
         ]),
@@ -222,6 +283,7 @@ export async function renderRun({ session, navigate }) {
       ]),
       button,
       panel,
+      chatBox,
     ]);
     return row;
   }

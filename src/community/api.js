@@ -7,7 +7,7 @@ import { isConfigured } from '../config.js';
 import { shrinkPhoto, blobToDataUrl } from '../market/photos.js';
 import { upsertRating, HIDE_AFTER_REPORTS, newShareToken } from './rules.js';
 import { checkContact, MAX_CIRCLE } from './safety.js';
-import { MAX_CREW_REQUESTS, CREW_WAIT_DAYS } from './rules.js';
+import { MAX_CREW_REQUESTS, CREW_WAIT_DAYS, checkChatMessage } from './rules.js';
 import { SAMPLE_DESIGNS, SAMPLE_CREWS, SAMPLE_ROUTES } from './seed.js';
 
 const DESIGN_BUCKET = 'design-images';
@@ -127,6 +127,26 @@ const supabaseCommunity = {
     if (approve) client.functions.invoke('notify', { body: { event: 'crew_approved', crew_id: crewId, runner_id: runnerId } }).catch(() => {});
   },
 
+
+  async crewMessages(crewId) {
+    const client = await getClient();
+    const { data, error } = await client.from('crew_messages').select('id, crew_id, sender_id, sender_name, body, removed, created_at')
+      .eq('crew_id', crewId).order('created_at', { ascending: false }).limit(100);
+    if (error) throw error;
+    return data.reverse();
+  },
+  async sendCrewMessage(crewId, body) {
+    const check = checkChatMessage(body);
+    if (!check.ok) throw { code: '22023', message: check.error };
+    const client = await getClient();
+    const { error } = await client.rpc('send_crew_message', { crew: crewId, body: check.body });
+    if (error) throw error;
+  },
+  async removeCrewMessage(messageId) {
+    const client = await getClient();
+    const { error } = await client.rpc('remove_crew_message', { message: messageId });
+    if (error) throw error;
+  },
 
   async listRoutes(viewerId) {
     const client = await getClient();
@@ -341,6 +361,8 @@ export function createDemoCommunity(store = pickStore()) {
     viewerId,
     data.members.filter((m) => m.crew_id === c.id && m.status === 'pending').length,
   );
+  const inCrew = (data, crewId, userId) => data.crews.some((c) => c.id === crewId && c.owner_id === userId)
+    || data.members.some((m) => m.crew_id === crewId && m.user_id === userId && (m.status ?? 'approved') === 'approved');
   const ownCrew = (data, crewId, userId) => {
     const crew = data.crews.find((c) => c.id === crewId);
     if (!crew || crew.owner_id !== userId) throw { code: 42501 };
@@ -432,6 +454,31 @@ export function createDemoCommunity(store = pickStore()) {
       const m = data.members.find((x) => x.crew_id === crewId && x.user_id === runnerId && (approve ? x.status === 'pending' : x.status !== 'declined'));
       if (!m) throw { code: '22023', message: 'This runner is no longer waiting.' };
       Object.assign(m, { status: approve ? 'approved' : 'declined', decided_at: now() });
+      save(data);
+    },
+
+    async crewMessages(crewId, userId) {
+      const data = load();
+      if (!inCrew(data, crewId, userId)) throw { code: '42501', message: 'Only crew members can chat here' };
+      return (data.messages ?? []).filter((m) => m.crew_id === crewId).slice(-100);
+    },
+    async sendCrewMessage(crewId, body, userId, name = 'A runner') {
+      const data = load();
+      if (!inCrew(data, crewId, userId)) throw { code: '42501', message: 'Only crew members can chat here' };
+      const check = checkChatMessage(body);
+      if (!check.ok) throw { code: '22023', message: check.error };
+      data.messages = data.messages ?? [];
+      if (data.messages.filter((m) => m.sender_id === userId && Date.now() - Date.parse(m.created_at) < 60000).length >= 10) throw { code: '22023', message: 'Slow down: 10 messages a minute at most.' };
+      data.messages.push({ id: `m-${crypto.randomUUID()}`, crew_id: crewId, sender_id: userId, sender_name: name || 'A runner', body: check.body, removed: false, created_at: now() });
+      save(data);
+    },
+    async removeCrewMessage(messageId, userId) {
+      const data = load();
+      const m = (data.messages ?? []).find((x) => x.id === messageId);
+      if (!m) throw { code: '22023', message: 'Message not found' };
+      const crew = data.crews.find((c) => c.id === m.crew_id);
+      if (m.sender_id !== userId && crew?.owner_id !== userId) throw { code: '42501', message: 'Only the sender or the crew starter can remove this' };
+      Object.assign(m, { removed: true, body: '' });
       save(data);
     },
 
@@ -600,6 +647,9 @@ export const requestCrew = (crewId, userId, note, name) => use().requestCrew(cre
 export const leaveCrew = (crewId, userId) => use().leaveCrew(crewId, userId);
 export const crewPeople = (crewId, userId) => use().crewPeople(crewId, userId);
 export const decideCrew = (crewId, runnerId, approve, userId) => use().decideCrew(crewId, runnerId, approve, userId);
+export const crewMessages = (crewId, userId) => use().crewMessages(crewId, userId);
+export const sendCrewMessage = (crewId, body, userId, name) => use().sendCrewMessage(crewId, body, userId, name);
+export const removeCrewMessage = (messageId, userId) => use().removeCrewMessage(messageId, userId);
 export const listRoutes = (viewerId) => use().listRoutes(viewerId);
 export const addRoute = (userId, route) => use().addRoute(userId, route);
 export const rateRoute = (routeId, userId, safe) => use().rateRoute(routeId, userId, safe);

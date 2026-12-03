@@ -18,3 +18,9 @@ Live app, two accounts (A starts a crew, B asks to join). `supabase/013_crew_app
 | CA-12 | Privacy | Others | A third account looks at the crew | Only the member count; no names. | |
 | CA-13 | Existing | Already in | A runner who joined before this change | Still "Joined" and counted. | |
 | CA-14 | Order | Most joined on top | Run safe, choose an area with 2 or more crews | The crew with the most runners is first; "Most joined first" shows above the list. With "Near me", nearest first. | |
+| CA-15 | Chat | Open the chat | As the crew starter, and as an approved runner, open Run safe and tap "Crew chat" on the crew | The chat opens under the crew with "No messages yet. Say hi to your crew." or the latest 100 messages, oldest at the top. | |
+| CA-16 | Chat | Send | Type "Meeting at the gate 5:30" and press Send (or Enter) | It shows on the right as "You · 05:31" in a gold-tinted bubble; the other member sees it within about 8 seconds with your short name. | |
+| CA-17 | Chat | Not a member | A runner who is waiting, declined, or not in the crew looks at the crew | No "Crew chat" button; the database also refuses to show or accept their messages. | |
+| CA-18 | Chat | Checks | Send an empty message; paste 600 characters; send 11 messages in one minute | "Write a message first." / "Keep it under 500 characters." / "Slow down: 10 messages a minute at most."; nothing extra is saved. | |
+| CA-19 | Chat | Remove | A runner removes their own message; the starter removes someone else's | Both show "Message removed" for everyone; a runner cannot remove someone else's message. | |
+| CA-20 | Chat | Leaving | A runner leaves the crew | They no longer see "Crew chat" or the messages; their old messages stay with their name. | |

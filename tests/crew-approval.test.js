@@ -91,3 +91,30 @@ test('crews with the most runners show first', async () => {
   ]);
   assert.deepEqual(list.map((c) => c.name), ['Big', 'New small', 'Small']);
 });
+
+test('crew chat: only the starter and approved runners; checks, rate limit, remove', async () => {
+  const { checkChatMessage, chatTime } = await import('../src/community/rules.js');
+  assert.equal(checkChatMessage('   ').ok, false);
+  assert.equal(checkChatMessage('x'.repeat(501)).ok, false);
+  assert.deepEqual(checkChatMessage('  see   you at 5  '), { ok: true, body: 'see you at 5' });
+  assert.match(chatTime(new Date().toISOString()), /^\d\d:\d\d$/);
+
+  const data = new Map();
+  const store = { getItem: (k) => data.get(k) ?? null, setItem: (k, v) => data.set(k, String(v)), removeItem: (k) => data.delete(k) };
+  const c = createDemoCommunity(store);
+  await c.createCrew('starter', { name: 'Dawn Patrol', area: 'Soweto', days: ['Mon'], time: '05:30', pace: '' });
+  const crew = (await c.listCrews('starter')).find((x) => x.name === 'Dawn Patrol');
+  await assert.rejects(c.sendCrewMessage(crew.id, 'hi', 'stranger', 'S'), (e) => e.code === '42501', 'not a member');
+  await c.requestCrew(crew.id, 'runner', '', 'Lerato K.');
+  await assert.rejects(c.crewMessages(crew.id, 'runner'), (e) => e.code === '42501', 'waiting is not enough');
+  await c.decideCrew(crew.id, 'runner', true, 'starter');
+  await c.sendCrewMessage(crew.id, 'Meeting at the gate', 'starter', 'Thabo M.');
+  await c.sendCrewMessage(crew.id, 'See you there', 'runner', 'Lerato K.');
+  const msgs = await c.crewMessages(crew.id, 'runner');
+  assert.deepEqual(msgs.map((m) => [m.sender_name, m.body]), [['Thabo M.', 'Meeting at the gate'], ['Lerato K.', 'See you there']]);
+  await assert.rejects(c.removeCrewMessage(msgs[0].id, 'runner'), (e) => e.code === '42501', 'runners remove only their own');
+  await c.removeCrewMessage(msgs[1].id, 'starter');
+  assert.equal((await c.crewMessages(crew.id, 'starter'))[1].removed, true, 'the starter can remove any message');
+  for (let i = 0; i < 9; i++) await c.sendCrewMessage(crew.id, `m${i}`, 'starter', 'Thabo M.');
+  await assert.rejects(c.sendCrewMessage(crew.id, 'too many', 'starter', 'Thabo M.'), (e) => /Slow down/.test(e.message));
+});

@@ -227,3 +227,22 @@ export function checkCrewNote(raw) {
 export function mostJoinedFirst(crews) {
   return [...crews].sort((a, b) => (b.members ?? 0) - (a.members ?? 0) || String(b.created_at ?? '').localeCompare(String(a.created_at ?? '')));
 }
+
+/** A crew chat message: 1 to 500 characters. */
+export const CHAT_MAX = 500;
+export function checkChatMessage(raw) {
+  const body = String(raw ?? '').replace(/[ \t]+/g, ' ').trim();
+  if (!body) return { ok: false, error: 'Write a message first.' };
+  if (body.length > CHAT_MAX) return { ok: false, error: `Keep it under ${CHAT_MAX} characters.` };
+  return { ok: true, body };
+}
+
+/** "14:05" today, "Tue 14:05" this week, "3 Dec 14:05" before that. */
+export function chatTime(iso, now = Date.now()) {
+  const d = new Date(iso);
+  const time = d.toLocaleTimeString('en-ZA', { hour: '2-digit', minute: '2-digit', hour12: false });
+  const today = new Date(now); today.setHours(0, 0, 0, 0);
+  if (d >= today) return time;
+  if (now - d.getTime() < 6 * 86400000) return `${d.toLocaleDateString('en-ZA', { weekday: 'short' })} ${time}`;
+  return `${d.toLocaleDateString('en-ZA', { day: 'numeric', month: 'short' })} ${time}`;
+}
