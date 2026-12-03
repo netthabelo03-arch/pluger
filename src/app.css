@@ -1000,3 +1000,11 @@ button.avatar { border: 0; cursor: pointer; font-family: var(--font-heading); }
 .rec-share .button--quiet { background: #2a2a2a; color: #fff; border-color: #3a3a3a; }
 .rec-share__stop { align-self: flex-start; color: #ff8a8a; }
 .rec-share .copy-row { display: flex; gap: 8px; }
+div.plan-card { cursor: default; }
+.plan-card[aria-current="true"] { border: 3px solid var(--color-accent); box-shadow: var(--shadow); }
+.kind-choice { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.kind-choice__opt { display: flex; align-items: flex-start; gap: 10px; padding: 12px; border: 1px solid var(--color-line-strong); border-radius: 14px; cursor: pointer; }
+.kind-choice__opt:has(input:checked) { border: 2px solid var(--color-accent); background: var(--color-accent-soft); }
+.kind-choice__opt input { margin-top: 3px; width: 20px; height: 20px; accent-color: var(--color-accent); }
+.kind-choice__opt b { display: block; font-size: 15px; }
+.kind-choice__opt span span { font-size: 13px; color: var(--color-text-muted); }

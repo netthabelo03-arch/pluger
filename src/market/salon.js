@@ -371,18 +371,22 @@ export function createDemoSalon(store = globalThis.localStorage, { clock = () =>
       return market.updateShop(shopId, fields);
     },
     async planPrices() { return { ...load().prices }; },
-    async choosePlan(userId, plan) {
-      const shop = await ownShop(userId);
-      if (shop?.kind !== 'salon') fail('Turn on salon bookings first');
+    async adminSetPlan(shopId, plan) {
+      const shop = await market.getShop(shopId);
+      if (shop?.kind !== 'salon') fail('This shop is not a salon');
       if (!PLAN_RANK.hasOwnProperty(plan)) fail('Choose Basic, Featured or Premium');
       const d = load();
-      if (priceOf(d, plan) == null) fail('Pluger hasn\'t set a price for this plan yet');
+      if (priceOf(d, plan) == null) fail(`Set a price for ${planName(plan)} first`);
       if (plan !== 'basic') {
         const spots = d.prices[`${plan}_spots`];
         const taken = (await market.allShops()).filter((s) => s.id !== shop.id && s.kind === 'salon' && s.city.trim().toLowerCase() === shop.city.trim().toLowerCase() && (s.plan_requested === plan || (s.plan === plan && planStatus(s, clock()) === 'active'))).length;
-        if (taken >= spots) fail(`${planName(plan)} is full in ${shop.city} (${spots} salons). Choose another plan for now`);
+        if (taken >= spots) fail(`${planName(plan)} is full in ${shop.city} (${spots} salons)`);
       }
-      await market.updateShop(shop.id, { plan_requested: plan });
+      await market.updateShop(shop.id, { plan_requested: shop.plan === plan && planStatus(shop, clock()) === 'active' ? null : plan });
+    },
+    async adminSetKind(shopId, kind) {
+      const shop = await market.getShop(shopId);
+      await market.updateShop(shopId, { kind, hours: shop.hours ?? (kind === 'salon' ? DEFAULT_HOURS : null) });
     },
     async paid(shopId, how) {
       const d = load();
@@ -538,7 +542,8 @@ const supabaseSalon = {
     const p = await rpc('salon_plan_prices', {});
     return p ?? {};
   },
-  async choosePlan(_userId, plan) { await rpc('choose_salon_plan', { new_plan: plan }); },
+  async adminSetPlan(shopId, plan) { await rpc('admin_set_salon_plan', { shop: shopId, new_plan: plan }); },
+  async adminSetKind(shopId, kind) { await rpc('admin_set_shop_kind', { shop: shopId, new_kind: kind }); },
   async payPlanTest() { return rpc('pay_salon_plan_test', {}); },
   async planPayments(_userId, shopId) {
     const client = await getClient();
@@ -583,7 +588,8 @@ export const addStylist = (userId, shopId, name) => use().addStylist(userId, sho
 export const removeStylist = (userId, shopId, stylistId) => use().removeStylist(userId, shopId, stylistId);
 export const setSalon = (userId, shopId, fields) => use().setSalon(userId, shopId, fields);
 export const planPrices = () => use().planPrices();
-export const choosePlan = (userId, plan) => use().choosePlan(userId, plan);
+export const adminSetPlan = (shopId, plan) => use().adminSetPlan(shopId, plan);
+export const adminSetKind = (shopId, kind) => use().adminSetKind(shopId, kind);
 export const payPlanTest = (userId) => use().payPlanTest(userId);
 export const planPayments = (userId, shopId) => use().planPayments(userId, shopId);
 export const setOffer = (userId, text) => use().setOffer(userId, text);

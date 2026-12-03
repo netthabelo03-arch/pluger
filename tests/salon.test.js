@@ -79,11 +79,12 @@ test('demo: plans, prices and spots', async () => {
   const shops = JSON.parse(JSON.stringify((await import('../src/market/seed.js')).SAMPLE_SHOPS));
   shops.find((s) => s.id === 'shop-kasi').owner_id = owner;
   store.setItem('hamba.market.v1', JSON.stringify({ shops, products: [], delivery: {} }));
-  await assert.rejects(api.choosePlan(owner, 'basic'), { message: /Turn on salon bookings/ });
-  await api.setSalon(owner, 'shop-kasi', { kind: 'salon', hours: DEFAULT_HOURS });
+  await assert.rejects(api.adminSetPlan('shop-kasi', 'basic'), { message: /not a salon/ });
+  await api.adminSetKind('shop-kasi', 'salon');
   await api.setPlanPrices({ basic: 19900, featured: 39900, premium: 79900, featured_spots: 10, premium_spots: 1 });
-  await assert.rejects(api.choosePlan(owner, 'premium'), { message: /Premium is full in Soweto \(1 salons\)/, }, "Nandi's has the one Premium spot");
-  await api.choosePlan(owner, 'featured');
+  await assert.rejects(api.adminSetPlan('shop-kasi', 'premium'), { message: /Premium is full in Soweto \(1 salons\)/ }, "Nandi's has the one Premium spot");
+  await assert.rejects(api.payPlanTest(owner), { message: /hasn't chosen a plan/ }, 'Pluger chooses the plan first');
+  await api.adminSetPlan('shop-kasi', 'featured');
   assert.equal((await api.listSalons()).some((s) => s.id === 'shop-kasi'), false, 'not shown until paid');
   await api.payPlanTest(owner);
   let shop = (await api.listSalons()).find((s) => s.id === 'shop-kasi');
@@ -146,4 +147,25 @@ test('demo: booking, double booking, cancelling, no-shows and blocks', async () 
   assert.equal(day[0].status, 'blocked');
   await assert.rejects(api.salonBookings('c1', 'shop-nandi', at('2026-12-15', '00:00'), at('2026-12-15', '23:59')), { message: /Not your salon/ });
   assert.equal((await api.myBookings('c1')).length, 1);
+});
+
+test('a salon can apply, set up and preview, but goes live only once its fee is paid', async () => {
+  const store = memory();
+  const { createDemoMarket } = await import('../src/market/api.js');
+  const market = createDemoMarket(store);
+  const salon = createDemoSalon(store);
+  const shop = await market.openShop('s1', { name: 'Lerato Lashes', about: 'Lash extensions and brows in Tembisa.', city: 'Tembisa', phone: '+27821234567', kind: 'salon' });
+  assert.equal(shop.kind, 'salon');
+  assert.equal(shop.status, 'pending');
+  await salon.saveService('s1', shop.id, null, { name: 'Classic lashes', category: 'Lashes and brows', minutes: 90, price_cents: 30000, note: '' });
+  assert.equal((await salon.salonDetails(shop.id, 's1')).services.length, 1, 'set up while waiting');
+  await assert.rejects(market.decideShop(shop.id, 'approved', 'admin'), { message: /must pay its advert fee/ });
+  await salon.adminSetPlan(shop.id, 'basic');
+  await salon.markPlanPaid(shop.id);
+  await market.decideShop(shop.id, 'approved', 'admin');
+  assert.equal((await market.getShop(shop.id)).status, 'approved');
+  assert.ok((await salon.listSalons()).some((s) => s.id === shop.id), 'live and listed');
+  const plain = await market.openShop('s2', { name: 'Plain Shop', about: 'Just products, nothing to book.', city: 'Durban', phone: '+27821234568' });
+  await market.decideShop(plain.id, 'approved', 'admin');
+  assert.equal((await market.getShop(plain.id)).kind ?? 'shop', 'shop', 'shops need no fee');
 });

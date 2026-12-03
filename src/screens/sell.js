@@ -77,6 +77,23 @@ function shopForm({ shop, profile, session, onSaved, withPhotos }) {
     phone: input({ id: 's-phone', label: 'Shop cell number', type: 'tel', autocomplete: 'tel', value: showPhone(shop?.phone ?? profile?.phone ?? ''), hint: 'Pluger calls this number before approving your shop. Buyers do not see it.' }),
   };
   const photos = withPhotos ? photoSection() : null;
+  // Asked when applying: a salon takes bookings and pays a monthly advert fee to go live.
+  const kindError = el('p', { class: 'field__error', role: 'alert' });
+  kindError.hidden = true;
+  const salonNote = el('p', { class: 'message message--warning', text: 'Salons go live once they pay a monthly advert fee. Pluger checks your salon, chooses your plan and tells you the fee. Meanwhile you can add your services and preview your page. Clients book for free and pay you at the salon; Pluger takes no cut on services.' });
+  salonNote.hidden = true;
+  const kindOpt = (value, title, about) => {
+    const radio = el('input', { type: 'radio', name: 's-kind', value });
+    radio.addEventListener('change', () => { kindError.hidden = true; salonNote.hidden = value !== 'salon'; });
+    return el('label', { class: 'kind-choice__opt' }, [radio, el('span', {}, [el('b', { text: title }), el('span', { text: about })])]);
+  };
+  const kindRow = shop ? null : el('fieldset', { class: 'field' }, [
+    el('legend', { class: 'field__label', text: 'Is your shop a salon?' }),
+    el('p', { class: 'field__hint', text: 'Hair, nails, lashes, barbers and makeup: clients book a time with you.' }),
+    el('div', { class: 'kind-choice' }, [kindOpt('salon', 'Yes, a salon', 'Services clients book, and products if you like'), kindOpt('shop', 'No, a shop', 'Products only')]),
+    kindError,
+    salonNote,
+  ]);
   // Applying means agreeing to the Seller terms (recorded with their version).
   const agree = el('input', { type: 'checkbox', id: 's-agree', class: 'check__box' });
   const agreeError = el('p', { class: 'field__error' });
@@ -87,7 +104,7 @@ function shopForm({ shop, profile, session, onSaved, withPhotos }) {
   ]);
   const message = messageBox();
   const save = el('button', { type: 'submit', class: 'button button--primary', text: shop ? 'Save shop details' : 'Apply to sell' });
-  const form = el('form', { class: 'form', novalidate: '' }, [...Object.values(fields).map((f) => f.node), ...(photos ? [photos.node] : []), ...(agreeRow ? [agreeRow] : []), message.node, save]);
+  const form = el('form', { class: 'form', novalidate: '' }, [...(kindRow ? [kindRow] : []), ...Object.values(fields).map((f) => f.node), ...(photos ? [photos.node] : []), ...(agreeRow ? [agreeRow] : []), message.node, save]);
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     message.clear();
@@ -98,11 +115,13 @@ function shopForm({ shop, profile, session, onSaved, withPhotos }) {
     const agreed = shop || agree.checked;
     agreeError.textContent = agreed ? '' : 'Please agree to the Seller terms to sell on Pluger.';
     agreeError.hidden = Boolean(agreed);
-    if (!ok || !proof.ok || !agreed) return;
+    const kind = form.querySelector('input[name="s-kind"]:checked')?.value ?? null;
+    if (kindRow && !kind) { kindError.textContent = 'Choose whether your shop is a salon.'; kindError.hidden = false; }
+    if (!ok || !proof.ok || !agreed || (kindRow && !kind)) { if (kindRow && !kind) kindRow.scrollIntoView({ block: 'center' }); return; }
     await whileBusy(save, 'Saving…', async () => {
       try {
         if (!shop) await acceptTerms('seller');
-        const saved = shop ? await updateShop(shop.id, value) : await openShop(session.user.id, value);
+        const saved = shop ? await updateShop(shop.id, value) : await openShop(session.user.id, { ...value, ...(kind === 'salon' ? { kind: 'salon' } : {}) });
         if (photos) {
           save.textContent = 'Sending your photos…';
           await submitChecks(session.user.id, saved.id, proof.files);
@@ -219,6 +238,14 @@ export async function renderSell({ session, navigate }) {
         el('a', { href: `#/shop/${shop.id}`, class: 'text-link', text: 'See your shop page and reviews' }),
       ]),
     ]),
+    ...(shop.kind === 'salon' && shop.status === 'pending' ? [
+      el('p', { class: 'message message--warning', text: 'Your salon goes live once its advert fee is paid and Pluger approves it. Pluger will choose your plan and tell you the fee. Meanwhile, add your services and preview your page.' }),
+      el('div', { class: 'feature-cards' }, [
+        el('a', { href: '#/sell/salon', class: 'feature-card' }, [el('b', { class: 'feature-card__title', text: 'Salon set-up' }), el('span', { class: 'feature-card__about', text: 'Services, stylists and hours' })]),
+        el('a', { href: '#/sell/plan', class: 'feature-card' }, [el('b', { class: 'feature-card__title', text: 'Advert fee' }), el('span', { class: 'feature-card__about', text: 'Your plan and how to pay' })]),
+        el('a', { href: `#/shop/${shop.id}`, class: 'feature-card feature-card--wide' }, [el('b', { class: 'feature-card__title', text: 'Preview your salon page' }), el('span', { class: 'feature-card__about', text: 'Only you can see it until it goes live' })]),
+      ]),
+    ] : []),
     ...(shop.status === 'approved' ? [el('div', { class: 'feature-cards' }, [
       el('a', { href: '#/sell/orders', class: 'feature-card' }, [el('b', { class: 'feature-card__title', text: 'Orders to send' }), el('span', { class: 'feature-card__about', text: 'Add tracking numbers' })]),
       el('a', { href: '#/sell/wallet', class: 'feature-card' }, [el('b', { class: 'feature-card__title', text: 'Wallet' }), el('span', { class: 'feature-card__about', text: 'Earnings and payouts' })]),
@@ -227,7 +254,7 @@ export async function renderSell({ session, navigate }) {
         el('a', { href: '#/sell/bookings', class: 'feature-card' }, [el('b', { class: 'feature-card__title', text: 'Bookings' }), el('span', { class: 'feature-card__about', text: 'Today, the week, block a time' })]),
         el('a', { href: '#/sell/plan', class: 'feature-card' }, [el('b', { class: 'feature-card__title', text: 'Advert plan' }), el('span', { class: 'feature-card__about', text: 'Basic, Featured or Premium' })]),
         el('a', { href: '#/sell/salon', class: 'feature-card feature-card--wide' }, [el('b', { class: 'feature-card__title', text: 'Salon set-up' }), el('span', { class: 'feature-card__about', text: 'Services, stylists and opening hours' })]),
-      ] : [el('a', { href: '#/sell/salon', class: 'feature-card feature-card--wide' }, [el('b', { class: 'feature-card__title', text: 'Is your shop a salon?' }), el('span', { class: 'feature-card__about', text: 'Take bookings for hair, nails and lashes' })])]),
+      ] : []),
     ])] : [el('a', { href: '#/sell/shop', class: 'text-link', text: 'Add your logo, and a picture or video' })]),
     ...(shop.status === 'suspended' ? [] : room.ok
       ? [el('a', { href: '#/sell/new', class: 'button button--primary', text: 'Add a product' })]

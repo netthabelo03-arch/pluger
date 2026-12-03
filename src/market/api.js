@@ -268,6 +268,13 @@ function pickStore() {
   }
 }
 
+/** A salon goes live only once its advert fee is paid (as supabase/039_salon_signup.sql). */
+function salonMustPay(shop, status) {
+  if (status === 'approved' && shop?.status !== 'approved' && shop?.kind === 'salon' && !(shop.plan_until && new Date(shop.plan_until) > new Date())) {
+    throw { code: '22023', message: 'This salon must pay its advert fee before it goes live. Choose its plan and mark it paid in Admin, Money, Salon plans.' };
+  }
+}
+
 /** @param {Storage} [store] where to keep the demo shops (tests pass their own) */
 export function createDemoMarket(store = pickStore()) {
   function load() {
@@ -412,6 +419,7 @@ export function createDemoMarket(store = pickStore()) {
     },
     async decideShop(shopId, status, adminId) {
       const data = load();
+      salonMustPay(data.shops.find((s) => s.id === shopId), status);
       data.shops.find((s) => s.id === shopId).status = status;
       const checks = data.checks?.[shopId];
       if (checks) Object.assign(checks, { id_photo: null, selfie: null, stock_photo: null, decided_by: adminId, decided_at: now(), documents_deleted_at: now() });
@@ -422,6 +430,7 @@ export function createDemoMarket(store = pickStore()) {
     },
     async setShopStatus(shopId, status) {
       const data = load();
+      salonMustPay(data.shops.find((s) => s.id === shopId), status);
       data.shops.find((s) => s.id === shopId).status = status;
       save(data);
     },

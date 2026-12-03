@@ -9,7 +9,7 @@
 
 import {
   salonDetails, getFreeTimes, bookSalon, getBooking, myBookings, cancelBooking, markBooking, blockTime, salonBookings,
-  saveService, removeService, addStylist, removeStylist, setSalon, planPrices, choosePlan, payPlanTest, planPayments, setOffer,
+  saveService, removeService, addStylist, removeStylist, setSalon, planPrices, payPlanTest, planPayments, setOffer,
   PLANS, SERVICE_CATEGORIES, DAY_NAMES, DEFAULT_HOURS, bookingDays, durationText, whenText, hoursOf, todayHoursText, checkHours,
   checkService, checkClientName, canClientCancel, nextReminder, planStatus, planName, takesBookings, sast, sastMoment, startTimes,
 } from '../market/salon.js';
@@ -299,9 +299,9 @@ async function ownSalon(session) {
 }
 function notSalon(bar) {
   return [bar, el('div', { class: 'empty' }, [
-    el('h1', { class: 'empty__title', text: 'Turn on salon bookings first' }),
-    el('p', { class: 'empty__text', text: 'If your shop is a salon, turn on bookings in Salon set-up.' }),
-    el('a', { href: '#/sell/salon', class: 'button button--primary', text: 'Salon set-up' }),
+    el('h1', { class: 'empty__title', text: 'This shop isn’t a salon' }),
+    el('p', { class: 'empty__text', text: 'Bookings are for shops that signed up as salons. If your shop is a salon, ask Pluger to change it.' }),
+    el('a', { href: '#/sell', class: 'button button--primary', text: 'Back to My shop' }),
   ]), tabBar('sell')];
 }
 
@@ -417,15 +417,8 @@ export async function renderSalonSetup({ session, navigate }) {
   const refresh = () => navigate('#/sell/salon');
 
   if (shop.kind !== 'salon') {
-    const on = el('button', { type: 'button', class: 'button button--primary', text: 'Turn on salon bookings' });
-    on.addEventListener('click', () => whileBusy(on, 'Turning on…', async () => { try { await setSalon(userId, shop.id, { kind: 'salon', hours: DEFAULT_HOURS }); refresh(); } catch (e) { message.show(errorText(e)); } }));
-    return [bar, back('#/sell', 'My shop'), el('h1', { class: 'title', text: 'Is your shop a salon?' }),
-      el('p', { class: 'lead', text: 'Hair, nails, lashes, barbers: list your services with times and prices, and clients book a time for free and pay you at the salon. You can keep selling products too.' }),
-      el('ul', { class: 'plain-list' }, [
-        el('li', { text: 'Pluger takes no cut on your services.' }),
-        el('li', { text: 'You pay a monthly advert plan to show your salon and take bookings. Products keep Pluger’s usual 14%.' }),
-      ]),
-      message.node, on, tabBar('sell')];
+    return [bar, back('#/sell', 'My shop'), el('h1', { class: 'title', text: 'Salon set-up' }),
+      el('p', { class: 'lead', text: 'Salon bookings are for shops that signed up as salons. If your shop is a salon, ask Pluger to change it.' }), tabBar('sell')];
   }
 
   const { services, stylists } = await salonDetails(shop.id, userId);
@@ -503,8 +496,6 @@ export async function renderSalonSetup({ session, navigate }) {
     if (!checked.ok) return;
     whileBusy(saveHours, 'Saving…', async () => { try { await setSalon(userId, shop.id, { hours: checked.value }); refresh(); } catch (e) { message.show(errorText(e)); } });
   });
-  const off = el('button', { type: 'button', class: 'text-button text-button--danger', text: 'Turn off salon bookings' });
-  off.addEventListener('click', () => whileBusy(off, '…', async () => { try { await setSalon(userId, shop.id, { kind: 'shop' }); navigate('#/sell'); } catch (e) { message.show(errorText(e)); } }));
 
   return [
     bar,
@@ -521,8 +512,7 @@ export async function renderSalonSetup({ session, navigate }) {
     el('div', { class: 'stack' }, hourRows),
     hoursMsg,
     saveHours,
-    el('div', { class: 'link-row' }, [el('a', { href: '#/sell/bookings', class: 'button button--quiet', text: 'Bookings' }), el('a', { href: '#/sell/plan', class: 'button button--quiet', text: 'Advert plan' }), el('a', { href: `#/shop/${shop.id}`, class: 'button button--quiet', text: 'See your salon page' })]),
-    off,
+    el('div', { class: 'link-row' }, [el('a', { href: '#/sell/bookings', class: 'button button--quiet', text: 'Bookings' }), el('a', { href: '#/sell/plan', class: 'button button--quiet', text: 'Advert plan' }), el('a', { href: `#/shop/${shop.id}`, class: 'button button--quiet', text: shop.status === 'approved' ? 'See your salon page' : 'Preview your salon page' })]),
     tabBar('sell'),
   ];
 }
@@ -537,32 +527,20 @@ export async function renderSalonPlan({ session, navigate }) {
   const payments = await planPayments(userId, shop.id).catch(() => []);
   const status = planStatus(shop);
   const message = messageBox();
-  let picked = shop.plan_requested ?? shop.plan ?? 'featured';
+  const chosen = shop.plan_requested ?? shop.plan ?? null;
   const priceText = (id) => (prices[id] == null ? 'Price coming soon' : `${formatRand(prices[id])} / month`);
   const until = shop.plan_until ? new Date(shop.plan_until).toLocaleDateString('en-ZA', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Africa/Johannesburg' }) : '';
+  const live = shop.status === 'approved';
 
-  const cards = el('div', { class: 'plan-cards' });
-  const choose = el('button', { type: 'button', class: 'button button--primary' });
-  function draw() {
-    cards.replaceChildren(...PLANS.map((p) => {
-      const b = el('button', { type: 'button', class: `plan-card${p.id === 'premium' ? ' plan-card--dark' : ''}`, 'aria-pressed': String(picked === p.id) }, [
-        el('span', { class: 'plan-card__head' }, [el('b', { class: 'plan-card__name', text: p.name }), ...(p.tag ? [el('span', { class: 'plan-card__tag', text: p.id === 'featured' ? `${prices.featured_spots ?? 10} per city` : p.id === 'premium' ? `${prices.premium_spots ?? 3} per city` : p.tag })] : []), ...(shop.plan === p.id && status !== 'none' ? [el('span', { class: 'plan-card__tag plan-card__tag--now', text: 'Your plan' })] : [])]),
-        el('span', { class: 'plan-card__about', text: p.about }),
-        el('b', { class: 'plan-card__price', text: priceText(p.id) }),
-        el('span', { class: 'plan-card__perks' }, p.perks.map((k) => el('span', { class: 'plan-card__perk', text: k }))),
-      ]);
-      b.addEventListener('click', () => { picked = p.id; draw(); });
-      return b;
-    }));
-    const same = picked === shop.plan && status === 'active' && !shop.plan_requested;
-    choose.textContent = same ? `You’re on ${planName(picked)}` : prices[picked] == null ? `${planName(picked)}: price coming soon` : `Choose ${planName(picked)} · ${priceText(picked)}`;
-    choose.disabled = same || prices[picked] == null;
-  }
-  choose.addEventListener('click', () => whileBusy(choose, 'Choosing…', async () => {
-    message.clear();
-    try { await choosePlan(userId, picked); navigate('#/sell/plan'); } catch (e) { message.show(errorText(e)); }
-  }));
-  draw();
+  // The plans, for reference. Pluger chooses which one (and so the fee) each salon pays.
+  const cards = el('div', { class: 'plan-cards' }, PLANS.map((p) => el('div', { class: `plan-card${p.id === 'premium' ? ' plan-card--dark' : ''}`, 'aria-current': String(chosen === p.id) }, [
+    el('span', { class: 'plan-card__head' }, [el('b', { class: 'plan-card__name', text: p.name }),
+      ...(p.tag ? [el('span', { class: 'plan-card__tag', text: p.id === 'featured' ? `${prices.featured_spots ?? 10} per city` : p.id === 'premium' ? `${prices.premium_spots ?? 3} per city` : p.tag })] : []),
+      ...(chosen === p.id ? [el('span', { class: 'plan-card__tag plan-card__tag--now', text: shop.plan === p.id && status === 'active' && !shop.plan_requested ? 'Your plan' : 'Chosen for you' })] : [])]),
+    el('span', { class: 'plan-card__about', text: p.about }),
+    el('b', { class: 'plan-card__price', text: priceText(p.id) }),
+    el('span', { class: 'plan-card__perks' }, p.perks.map((k) => el('span', { class: 'plan-card__perk', text: k }))),
+  ])));
 
   const payTest = el('button', { type: 'button', class: 'button button--quiet', text: 'Pay (test)' });
   payTest.addEventListener('click', () => whileBusy(payTest, 'Paying…', async () => { try { await payPlanTest(userId); navigate('#/sell/plan'); } catch (e) { message.show(errorText(e)); } }));
@@ -571,12 +549,13 @@ export async function renderSalonPlan({ session, navigate }) {
     el('div', { class: 'booking-card__top' }, [el('span', { class: 'booking-card__ref', text: 'YOUR ADVERT PLAN' }),
       el('span', { class: `status status--${status === 'active' ? 'success' : status === 'none' ? 'muted' : 'danger'}`, text: { active: 'Active', grace: 'Unpaid', paused: 'Paused', none: 'Not started' }[status] })]),
     el('b', { class: 'booking-card__when', text: shop.plan ? `${planName(shop.plan)}${shop.plan_price_cents != null ? ` · ${formatRand(shop.plan_price_cents)} / month` : ''}` : 'No plan yet' }),
-    el('span', { class: 'booking-card__where', text: status === 'active' ? `Paid until ${until}. Plans don’t renew by themselves: pay each month to keep showing.` : status === 'grace' ? `It ran out on ${until}. Clients can still book for a few days: pay to keep showing.` : status === 'paused' ? 'Your advert and Book buttons are paused. Your page, reviews and bookings already made stay.' : 'Choose a plan below. Once it’s paid, clients can find and book you.' }),
+    el('span', { class: 'booking-card__where', text: status === 'active' ? `Paid until ${until}. Plans don’t renew by themselves: pay each month to keep showing.` : status === 'grace' ? `It ran out on ${until}. Clients can still book for a few days: pay to keep showing.` : status === 'paused' ? 'Your advert and Book buttons are paused. Your page, reviews and bookings already made stay.' : chosen ? `Pluger chose ${planName(chosen)} for your salon. Pay it to go live.` : 'Pluger checks your salon first, then chooses your plan. You’ll see it here.' }),
   ]);
 
-  const waiting = shop.plan_requested ? el('div', { class: 'card-box stack' }, [
-    el('b', { text: `Next: pay for ${planName(shop.plan_requested)} (${priceText(shop.plan_requested)})` }),
-    el('p', { class: 'line__meta', text: 'Pluger will send you how to pay (EFT for now). Once your payment arrives, Pluger marks it paid and your plan starts straight away, for a month.' }),
+  const due = shop.plan_requested || (shop.plan && status !== 'active') ? chosen : null;
+  const waiting = due ? el('div', { class: 'card-box stack' }, [
+    el('b', { text: `Next: pay for ${planName(due)} (${priceText(due)})` }),
+    el('p', { class: 'line__meta', text: `Pluger will send you how to pay (EFT for now). Once your payment arrives, Pluger marks it paid for a month${live ? ' and your advert shows straight away' : ', then approves your salon and it goes live'}.` }),
     ...(prices.test_payments ? [payTest, el('p', { class: 'field__hint', text: 'Test payments are on: this pays without real money.' })] : []),
   ]) : null;
 
@@ -594,13 +573,13 @@ export async function renderSalonPlan({ session, navigate }) {
     bar,
     back('#/sell/bookings', 'Bookings'),
     el('h1', { class: 'title', text: 'Advert plans' }),
-    el('p', { class: 'lead', text: 'Pay monthly to show your salon on Pluger. Clients book free and pay you at the salon: Pluger takes no cut on your services.' }),
+    el('p', { class: 'lead', text: live ? 'Your salon shows on Pluger while your monthly advert fee is paid. Clients book free and pay you at the salon: Pluger takes no cut on your services.' : 'Your salon goes live once its advert fee is paid and Pluger approves it. Meanwhile, add your services and preview your page.' }),
     statusCard,
     ...[waiting].filter(Boolean),
     message.node,
+    el('h2', { class: 'section-title', text: 'The plans' }),
     cards,
-    el('p', { class: 'field__hint', text: 'Prices are set by Pluger and can change; if you’re already paying, you keep your price for 30 days after a change. Featured and Premium have limited spots in each city.' }),
-    choose,
+    el('p', { class: 'field__hint', text: 'Pluger chooses your plan and sets the prices. If you’re already paying, you keep your price for 30 days after a change. Featured and Premium have limited spots in each city. To change plan, ask Pluger.' }),
     ...offerParts,
     ...(payments.length ? [el('h2', { class: 'section-title', text: 'Payments' }), el('div', { class: 'stack' }, payments.map((p) => el('div', { class: 'sum-row' }, [
       el('span', { text: `${new Date(p.created_at).toLocaleDateString('en-ZA', { day: 'numeric', month: 'short', year: 'numeric' })} · ${planName(p.plan)}${p.method === 'test' ? ' (test)' : ''}` }),
@@ -655,7 +634,7 @@ export function salonRow(salons, title = 'Salons near you') {
 
 /** Admin, Money: prices for the three plans, spots per city, and salons to mark paid. */
 export async function adminSalonPlans() {
-  const { adminSalons, setPlanPrices, markPlanPaid } = await import('../market/salon.js');
+  const { adminSalons, setPlanPrices, markPlanPaid, adminSetPlan } = await import('../market/salon.js');
   const { parseRand } = await import('../market/money.js');
   const box = el('section', { class: 'stack', 'aria-label': 'Salon plans' });
   async function draw() {
@@ -677,7 +656,11 @@ export async function adminSalonPlans() {
     const count = (id) => salons.filter((s) => s.plan === id && planStatus(s) !== 'paused').length;
     const rows = salons.map((s) => {
       const st = planStatus(s);
-      const paid = el('button', { type: 'button', class: 'button button--quiet button--small', text: `Mark paid · ${planName(s.plan_requested ?? s.plan) || 'no plan'}` });
+      const pick = el('select', { class: 'input input--small', 'aria-label': `Plan for ${s.name}` }, [el('option', { value: '', text: 'Choose plan' }), ...PLANS.map((p) => el('option', { value: p.id, text: `${p.name}${prices[p.id] == null ? ' (no price)' : ` · ${formatRand(prices[p.id])}`}` }))]);
+      pick.value = s.plan_requested ?? s.plan ?? '';
+      const setPlan = el('button', { type: 'button', class: 'button button--quiet button--small', text: 'Set plan' });
+      setPlan.addEventListener('click', () => { if (!pick.value) return; whileBusy(setPlan, '…', async () => { try { await adminSetPlan(s.id, pick.value); await draw(); } catch (e) { message.show(errorText(e)); } }); });
+      const paid = el('button', { type: 'button', class: 'button button--primary button--small', text: `Mark paid · ${planName(s.plan_requested ?? s.plan) || 'no plan'}` });
       paid.disabled = !(s.plan_requested ?? s.plan);
       paid.addEventListener('click', () => whileBusy(paid, '…', async () => { try { await markPlanPaid(s.id); await draw(); } catch (e) { message.show(errorText(e)); } }));
       const until = s.plan_until ? new Date(s.plan_until).toLocaleDateString('en-ZA', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Africa/Johannesburg' }) : '';
@@ -685,16 +668,17 @@ export async function adminSalonPlans() {
         el('b', { class: 'admin-shop__name', text: `${s.name} · ${s.city}` }),
         el('span', { class: 'line__meta', text: [
           s.plan ? `${planName(s.plan)} · ${{ active: `paid until ${until}`, grace: `unpaid since ${until}`, paused: `paused since ${until}`, none: '' }[st]}` : 'No plan yet',
-          s.plan_requested ? `wants ${planName(s.plan_requested)}: waiting for payment` : '',
+          s.plan_requested ? `${planName(s.plan_requested)} chosen: waiting for payment` : '',
+          s.status !== 'approved' ? (st === 'active' ? 'paid: approve it in Shops to go live' : 'not live yet: set its plan, then mark paid when it pays') : '',
           s.last_payment ? `last paid ${formatRand(s.last_payment.amount_cents)}${s.last_payment.method === 'test' ? ' (test)' : ''}` : '',
         ].filter(Boolean).join(' · ') }),
-        paid,
+        el('div', { class: 'prize-row' }, [pick, setPlan, paid]),
       ]);
     });
     box.replaceChildren(
       el('h2', { class: 'section-title', text: 'Salon plans' }),
       el('div', { class: 'mini-stats' }, PLANS.map((p) => el('div', {}, [el('b', { text: String(count(p.id)) }), el('span', { text: p.name })]))),
-      el('p', { class: 'field__hint', text: 'Salons pay monthly to advertise; Pluger takes no cut on services. New prices apply to new payments; salons already paying keep their price for 30 days. When a salon’s payment arrives, mark it paid: that adds a month.' }),
+      el('p', { class: 'field__hint', text: 'Salons pay monthly to advertise; Pluger takes no cut on services. Choose each salon’s plan (its fee); when its payment arrives, mark it paid (that adds a month). A new salon can only be approved once it has paid. Salons already paying keep their price for 30 days after a price change.' }),
       el('div', { class: 'card-box stack' }, [f.basic.node, f.featured.node, f.premium.node, el('div', { class: 'form-row' }, [fSpots.node, pSpots.node]), save]),
       message.node,
       ...(rows.length ? rows : [el('p', { class: 'lead', text: 'No salons yet. A shop becomes a salon in Sell, Salon set-up.' })]),

@@ -84,7 +84,9 @@ async function pendingShopCard(shop, session, redraw) {
   idName.addEventListener('input', () => updateApprove());
   const approve = el('button', { type: 'button', class: 'button button--primary button--small', text: 'Approve shop' });
   const decline = el('button', { type: 'button', class: 'button button--quiet button--small', text: 'Decline' });
-  function updateApprove() { approve.disabled = !checks || !checklistComplete(ticks) || idName.value.trim().split(/\s+/).length < 2; }
+  // A salon goes live only once its advert fee is paid (supabase/039_salon_signup.sql).
+  const salonPaid = shop.kind !== 'salon' || (shop.plan_until && new Date(shop.plan_until) > new Date());
+  function updateApprove() { approve.disabled = !checks || !checklistComplete(ticks) || idName.value.trim().split(/\s+/).length < 2 || !salonPaid; }
 
   const list = el('div', { class: 'stack' }, SHOP_CHECKLIST.map((item) => {
     const box = el('input', { type: 'checkbox', id: `${shop.id}-${item.id}`, class: 'check__box' });
@@ -152,7 +154,11 @@ async function pendingShopCard(shop, session, redraw) {
   return el('div', { class: 'admin-shop' }, [
     el('b', { class: 'admin-shop__name', text: shop.name }),
     ...(shop.invited ? [el('span', { class: 'status status--approved', text: 'Invited by you' })] : []),
+    ...(shop.kind === 'salon' ? [el('span', { class: 'status status--pending', text: 'Salon' })] : []),
     el('span', { class: 'line__meta', text: `${shop.city} · ${showPhone(shop.phone)} · applied ${shop.created_at.slice(0, 10)}` }),
+    ...(shop.kind === 'salon' ? [el('p', { class: salonPaid ? 'message message--success' : 'message message--warning' }, salonPaid
+      ? ['Advert fee paid: you can approve it once the checks are done.']
+      : ['Salon: it can only go live once its advert fee is paid. Choose its plan and mark it paid in ', el('a', { href: '#/admin/money', class: 'text-link', text: 'Money, Salon plans' }), '.'])] : []),
     el('p', { class: 'body-text', text: shop.about }),
     proof,
     call,
