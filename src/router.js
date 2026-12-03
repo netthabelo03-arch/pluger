@@ -33,6 +33,9 @@
 //   #/run/live             sharing my run (location and SOS)
 //   #/run/crew             start a crew
 //   #/run/route            add a route
+//   #/run/activity         my past runs, this week, personal bests
+//   #/run/record           record a run with GPS
+//   #/run/activity/<id>    one past run: route, pace, splits
 //   #/live/<code>          a buddy's view of a shared run (no account needed)
 //   #/circle/<code>        accept an invite into someone's safety circle
 //   #/invite/<code>        a trusted seller's personal invite link
@@ -49,7 +52,7 @@ const SINGLE_SCREENS = ['signup', 'signin', 'forgot', 'new-password', 'profile',
 const ID = /^[\w-]{1,64}$/;
 
 /** Screens that only a signed-in person may open. */
-export const PROTECTED_SCREENS = ['profile', 'new-password', 'checkout', 'sell', 'sell-shop', 'sell-new', 'sell-edit', 'admin', 'admin-products', 'admin-designs', 'admin-reports', 'admin-money', 'admin-launch', 'admin-people', 'orders', 'order', 'sell-orders', 'sell-wallet', 'studio-new', 'run-live', 'run-crew', 'run-route', 'run-contacts', 'circle', 'invite', 'saved'];
+export const PROTECTED_SCREENS = ['profile', 'new-password', 'checkout', 'sell', 'sell-shop', 'sell-new', 'sell-edit', 'admin', 'admin-products', 'admin-designs', 'admin-reports', 'admin-money', 'admin-launch', 'admin-people', 'orders', 'order', 'sell-orders', 'sell-wallet', 'studio-new', 'run-live', 'run-crew', 'run-route', 'run-contacts', 'run-activity', 'run-record', 'run-activity-one', 'circle', 'invite', 'saved'];
 
 /** Screens that make no sense once signed in. */
 export const GUEST_SCREENS = ['signup', 'signin', 'forgot'];
@@ -68,7 +71,8 @@ export function parseRoute(hash) {
   if (parts.length === 2 && first === 'orders' && ID.test(second)) return { screen: 'order', id: second };
   if (parts.length === 2 && first === 'admin' && ['products', 'designs', 'reports', 'money', 'launch', 'people'].includes(second)) return { screen: `admin-${second}` };
   if (parts.length === 2 && first === 'studio' && second === 'new') return { screen: 'studio-new' };
-  if (parts.length === 2 && first === 'run' && ['live', 'crew', 'route', 'contacts'].includes(second)) return { screen: `run-${second}` };
+  if (parts.length === 2 && first === 'run' && ['live', 'crew', 'route', 'contacts', 'activity', 'record'].includes(second)) return { screen: `run-${second}` };
+  if (parts.length === 3 && first === 'run' && second === 'activity' && ID.test(third)) return { screen: 'run-activity-one', id: third };
   if (parts.length === 2 && first === 'live' && ID.test(second)) return { screen: 'live', id: second };
   if (parts.length === 2 && first === 'circle' && ID.test(second)) return { screen: 'circle', id: second };
   if (parts.length === 2 && first === 'invite' && ID.test(second)) return { screen: 'invite', id: second };
@@ -110,6 +114,9 @@ export function hashFor(route) {
     case 'run-crew': return '#/run/crew';
     case 'run-route': return '#/run/route';
     case 'run-contacts': return '#/run/contacts';
+    case 'run-activity': return '#/run/activity';
+    case 'run-record': return '#/run/record';
+    case 'run-activity-one': return `#/run/activity/${route.id}`;
     case 'live': return `#/live/${route.id}`;
     case 'circle': return `#/circle/${route.id}`;
     case 'invite': return `#/invite/${route.id}`;

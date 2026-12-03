@@ -31,6 +31,7 @@ import { renderStudio, renderStudioNew } from './screens/studio.js';
 import { renderRun, renderRunCrew, renderRunRoute } from './screens/run.js';
 import { renderRunContacts, renderCircleInvite } from './screens/contacts.js';
 import { renderLive } from './screens/live.js';
+import { renderActivity, renderRecord, renderRunDetail } from './screens/activity.js';
 import { watchForUpdates } from './update.js';
 import { renderBuddy } from './screens/buddy.js';
 
@@ -74,6 +75,9 @@ const SCREENS = {
   'run-crew': renderRunCrew,
   'run-route': renderRunRoute,
   'run-contacts': renderRunContacts,
+  'run-activity': renderActivity,
+  'run-record': renderRecord,
+  'run-activity-one': renderRunDetail,
   live: renderBuddy,
   circle: renderCircleInvite,
 };
@@ -106,7 +110,7 @@ async function show() {
     return;
   }
   document.body.dataset.screen = route.screen;
-  document.body.classList.toggle('guest-screen', GUEST_SCREENS.includes(route.screen) || ['live', 'run-live'].includes(route.screen));
+  document.body.classList.toggle('guest-screen', GUEST_SCREENS.includes(route.screen) || ['live', 'run-live', 'run-record'].includes(route.screen));
 
   // A slow screen may finish after the person has moved on: only draw the newest.
   const thisRender = ++latestRender;
@@ -127,7 +131,7 @@ async function show() {
   }
   if (thisRender !== latestRender) return;
   // Laptops: the account menu on the left of every signed-in screen (not on full-screen run pages).
-  const fullScreen = GUEST_SCREENS.includes(route.screen) || ['live', 'run-live'].includes(route.screen);
+  const fullScreen = GUEST_SCREENS.includes(route.screen) || ['live', 'run-live', 'run-record'].includes(route.screen);
   if (signedIn && !fullScreen) {
     const viewer = await loadViewer(session).catch(() => ({ profile: null, admin: false }));
     if (thisRender !== latestRender) return;

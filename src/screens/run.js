@@ -368,6 +368,10 @@ export async function renderRun({ session, navigate }) {
 
   return [
     screenHead('Run safe'),
+    el('a', { href: '#/run/activity', class: 'act-link' }, [
+      el('span', { class: 'act-link__text' }, [el('b', { text: 'My activity' }), el('span', { text: 'Record a run and see your past runs, pace and splits' })]),
+      el('span', { class: 'act-link__go', 'aria-hidden': 'true', text: '›' }),
+    ]),
     share,
     el('div', { class: 'filters' }, [area, near]),
     nearNote,
