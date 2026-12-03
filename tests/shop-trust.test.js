@@ -115,3 +115,12 @@ test('the database script: reviews locked down, payout window, no names', () => 
     assert.match(sql, new RegExp(`revoke all on function public\\.${fn}\\([^)]*\\) from public, anon;`));
   }
 });
+
+test('reviewer names show as first name and last initial', async () => {
+  const { shortName } = await import('../src/market/reviews.js');
+  assert.equal(shortName('thabo  mokoena'), 'Thabo M.');
+  assert.equal(shortName('Lerato'), 'Lerato');
+  assert.equal(shortName('  '), 'A Pluger buyer');
+  assert.equal(shortName(null), 'A Pluger buyer');
+  assert.equal(shortName('Ayanda van der Merwe'), 'Ayanda M.');
+});

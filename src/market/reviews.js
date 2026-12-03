@@ -10,7 +10,7 @@ export const REVIEW_KEY = 'pluger.reviews.v1';
 export const EDIT_DAYS = 7;
 export const REVIEW_WITHIN_DAYS = 60;
 const DAY = 86400000;
-const REVIEW_COLUMNS = 'id, shop_order_id, shop_id, stars, comment, seller_reply, replied_at, flagged, hidden, created_at, updated_at';
+const REVIEW_COLUMNS = 'id, shop_order_id, shop_id, reviewer_name, stars, comment, seller_reply, replied_at, flagged, hidden, created_at, updated_at';
 
 export const STAR_WORDS = ['', 'Bad', 'Poor', 'OK', 'Good', 'Great'];
 
@@ -68,6 +68,15 @@ export function shopFacts(stats) {
 
 // ---------------------------------------------------------------- Demo (this browser)
 
+/** "thabo  mokoena" -> "Thabo M." (matches public.short_name in 021). */
+export function shortName(fullName) {
+  const words = String(fullName ?? '').trim().split(/\s+/).filter(Boolean);
+  if (!words.length) return 'A Pluger buyer';
+  const first = words[0].charAt(0).toUpperCase() + words[0].slice(1).toLowerCase();
+  const last = words.length > 1 ? ` ${words[words.length - 1].charAt(0).toUpperCase()}.` : '';
+  return `${first}${last}`.slice(0, 40);
+}
+
 export function createDemoReviews(storage = globalThis.localStorage) {
   const read = (key, fallback) => { try { return JSON.parse(storage.getItem(key)) ?? fallback; } catch { return fallback; } };
   const load = () => read(REVIEW_KEY, []);
@@ -80,7 +89,8 @@ export function createDemoReviews(storage = globalThis.localStorage) {
     return {};
   };
   const shopOwner = (shopId) => read('hamba.market.v1', { shops: [] }).shops.find((s) => s.id === shopId)?.owner_id;
-  const publicView = ({ buyer_id, flag_reason, ...r }) => r;
+  const nameOf = (userId) => shortName(Object.values(read('hamba.demo.v1', { users: {} }).users ?? {}).find((u) => u.id === userId)?.profile?.full_name);
+  const publicView = ({ buyer_id, flag_reason, ...r }) => ({ ...r, reviewer_name: r.reviewer_name ?? nameOf(buyer_id) });
   return {
     async leave(partId, stars, comment, userId) {
       const { order, part } = findPart(partId);
@@ -93,7 +103,7 @@ export function createDemoReviews(storage = globalThis.localStorage) {
       if (!win.open) throw { code: '22023', message: win.why };
       const now = new Date().toISOString();
       if (existing) Object.assign(existing, { stars: check.value.stars, comment: check.value.comment, updated_at: now });
-      else list.unshift({ id: crypto.randomUUID(), shop_order_id: partId, shop_id: part.shop_id, buyer_id: userId, stars: check.value.stars, comment: check.value.comment, seller_reply: '', replied_at: null, flagged: false, flag_reason: '', hidden: false, created_at: now, updated_at: now });
+      else list.unshift({ id: crypto.randomUUID(), shop_order_id: partId, shop_id: part.shop_id, buyer_id: userId, reviewer_name: nameOf(userId), stars: check.value.stars, comment: check.value.comment, seller_reply: '', replied_at: null, flagged: false, flag_reason: '', hidden: false, created_at: now, updated_at: now });
       save(list);
     },
     async forParts(partIds) {

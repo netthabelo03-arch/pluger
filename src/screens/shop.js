@@ -21,6 +21,7 @@ const monthYear = (iso) => new Date(iso).toLocaleDateString('en-ZA', { month: 's
 export function reviewCard(review, shopName) {
   return el('article', { class: 'review' }, [
     el('div', { class: 'review__head' }, [
+      el('b', { class: 'review__who', text: review.reviewer_name || 'A Pluger buyer' }),
       el('span', { class: 'review__stars', 'aria-label': `${review.stars} out of 5 stars`, text: starsText(review.stars) }),
       el('span', { class: 'line__meta', text: `Verified buyer · ${new Date(review.created_at).toLocaleDateString('en-ZA', { day: 'numeric', month: 'short', year: 'numeric' })}` }),
     ]),
@@ -172,6 +173,7 @@ export async function renderShop({ session, route, navigate }) {
     el('div', { class: 'shop-sortbar' }, [countLine, sortSelect]),
     grid,
     statsCard,
+    ...(reviews.length ? [el('h2', { class: 'section-title', text: `Reviews (${reviewCount})` }), ...reviews.map((r) => reviewCard(r, shop.name))] : []),
   ] : [el('p', { class: 'lead', text: own ? 'No products showing yet. Add them from Sell; each one shows here once Pluger approves it.' : 'Nothing for sale right now. Follow the shop to hear when something new is added.' }), statsCard]);
 
   // ---- Reviews tab

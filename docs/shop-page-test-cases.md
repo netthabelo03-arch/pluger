@@ -18,3 +18,5 @@ Live app, a buyer and a seller with an approved shop. `supabase/020_shop_look.sq
 | SP-12 | About | Trust and review | About tab | Checked / rating / delivered strip, the about text, and "What buyers say" with the best review that has words. | |
 | SP-13 | Look | Phone, laptop, dark | Open on a phone, a laptop and in Dark | Everything readable; the cover fills the width; the logo circle stands out in Dark. | |
 | SP-14 | Look | Live grid | Open a shop without a cover photo | Its product photos fill the cover in a mixed grid, shown sharp on a soft pink blurred background, that drifts slowly sideways and loops; with "reduce motion" on in the phone settings it stays still. | |
+| SP-15 | Reviews | Who wrote it | A buyer named "Thabo Mokoena" reviews a delivered order; open the shop | Under the products, below the stats card, "Reviews (n)" lists every review with "Thabo M.", the stars, "Verified buyer", the date, the words and any seller answer; the same name shows in the Reviews tab. | |
+| SP-16 | Reviews | No name | A buyer with no name on their profile reviews | The review shows "A Pluger buyer"; their email is never shown. | |
