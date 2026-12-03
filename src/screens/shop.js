@@ -186,8 +186,7 @@ export async function renderShop({ session, route, navigate }) {
     ...(types.length > 1 ? [chips] : []),
     el('div', { class: 'shop-sortbar' }, [countLine, sortSelect]),
     grid,
-    statsCard,
-  ] : [el('p', { class: 'lead', text: own ? 'No products showing yet. Add them from Sell; each one shows here once Pluger approves it.' : 'Nothing for sale right now. Follow the shop to hear when something new is added.' }), statsCard]);
+  ] : [el('p', { class: 'lead', text: own ? 'No products showing yet. Add them from Sell; each one shows here once Pluger approves it.' : 'Nothing for sale right now. Follow the shop to hear when something new is added.' })]);
 
   // ---- Reviews tab
   const reviewsPanel = el('div', { class: 'stack' }, reviews.length ? [

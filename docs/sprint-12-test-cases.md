@@ -14,3 +14,4 @@
 | S12-10 | Run safe | Name | Open Run safe and start sharing | "Share my location" card and screen title; while sharing: "Sharing my location". | |
 | S12-11 | Run safe | SOS beside Start a run | On a phone tap SOS beside Start a run, then again within 4 seconds | First tap: "Tap again"; second: sharing starts (if not already) and SOS turns on; the SOS on the sharing screen still works. | |
 | S12-12 | Run safe | Desktop | Open Run safe and My activity on a laptop | Start a run and its SOS are hidden; "My past runs" shows. | |
+| S12-13 | Shop page | No stats card | Open a shop page and scroll under the products | No rating / delivered / followers box under the products. | |
