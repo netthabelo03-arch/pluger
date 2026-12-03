@@ -8,6 +8,7 @@ import { shopStats, shopReviews, starsText } from '../market/reviews.js';
 import { followedIds, setFollow, savedIds, setSaved } from '../market/saved.js';
 import { shopInitials, shopCategories, sortShopProducts, bestSellerId, starBreakdown, highlightReview, SHOP_SORTS } from '../market/shop-page.js';
 import { productCard, productPhoto } from '../market/ui.js';
+import { formatRand } from '../market/money.js';
 import { loadViewer } from '../viewer.js';
 import { topBar, tabBar } from '../shell.js';
 import { el } from '../dom.js';
@@ -30,30 +31,34 @@ export function reviewCard(review, shopName) {
   ]);
 }
 
-/** Photos for the live cover: the shop's products, repeated to fill the grid. */
-export function coverTiles(products, count = 48) {
-  const photos = products.map((p) => p.photos?.[0]).filter(Boolean);
-  if (!photos.length) return [];
-  // A fixed shuffle, so neighbours differ whether the grid has 2 rows (phone) or 3 (laptop).
-  let seed = 7;
-  let last = -1;
+/** Cover photo; without one, a live grid of the shop's products drifting across the pink. */
+/** Products for the live cover: each one with a photo, mixed, repeated to fill the strip. */
+export function coverProducts(products, count = 10) {
+  const list = products.filter((p) => p.photos?.[0]);
+  if (!list.length) return [];
+  let seed = 7; let last = -1;
   return Array.from({ length: count }, () => {
     seed = (seed * 1103515245 + 12345) % 2147483648;
-    let pick = seed % photos.length;
-    if (photos.length > 1 && pick === last) pick = (pick + 1) % photos.length;
-    last = pick;
-    return photos[pick];
+    let pick = seed % list.length;
+    if (list.length > 1 && pick === last) pick = (pick + 1) % list.length;
+    last = pick; return list[pick];
   });
 }
 
-/** Cover photo; without one, a live grid of the shop's products drifting across the pink. */
 function cover(shop, products) {
   if (shop.cover_path) return el('div', { class: 'shop-cover' }, [el('img', { src: photoUrl(shop.cover_path), alt: '', loading: 'lazy' })]);
-  const tiles = coverTiles(products);
-  if (!tiles.length) return el('div', { class: 'shop-cover shop-cover--plain', 'aria-hidden': 'true' });
-  // Two identical halves, so the drift can loop without a jump.
-  const half = () => el('div', { class: 'live-grid__half' }, tiles.map((photo) => el('div', { class: 'live-grid__tile' }, [productPhoto(photo, '')])));
-  return el('div', { class: 'shop-cover shop-cover--live', 'aria-hidden': 'true' }, [el('div', { class: 'live-grid' }, [half(), half()])]);
+  const items = coverProducts(products);
+  if (!items.length) return el('div', { class: 'shop-cover shop-cover--plain', 'aria-hidden': 'true' });
+  // A picture, then a short write-up about it, then the next product, and so on.
+  const half = () => el('div', { class: 'live-strip__half' }, items.flatMap((p) => [
+    el('div', { class: 'live-strip__photo' }, [productPhoto(p.photos[0], '')]),
+    el('div', { class: 'live-strip__text' }, [
+      el('b', { text: p.title }),
+      el('span', { class: 'live-strip__price', text: formatRand(p.price_cents) }),
+      ...(p.description ? [el('span', { class: 'live-strip__about', text: p.description })] : []),
+    ]),
+  ]));
+  return el('div', { class: 'shop-cover shop-cover--live', 'aria-hidden': 'true' }, [el('div', { class: 'live-strip' }, [half(), half()])]);
 }
 
 function logo(shop) {

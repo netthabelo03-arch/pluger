@@ -59,16 +59,18 @@ test('inline widths are set from script, which the live site’s security policy
   assert.match(dom, /if \(name === 'style'\) node\.style\.cssText = value;/);
 });
 
-test('live cover: product photos repeated to fill the grid; none without photos', async () => {
+test('live cover: a picture then a write-up for each product, mixed; none without photos', async () => {
   globalThis.document ??= undefined;
   const src = readFileSync(new URL('../src/screens/shop.js', import.meta.url), 'utf8');
-  const fn = new Function(`${src.match(/export function coverTiles[\s\S]*?\n}\n/)[0].replace('export ', '')}; return coverTiles;`)();
-  const mixed = fn([{ photos: ['a'] }, { photos: ['b'] }, { photos: ['c'] }, { photos: [] }], 30);
-  assert.deepEqual([...new Set(mixed)].sort(), ['a', 'b', 'c'], 'every photo is used');
-  assert.ok(mixed.every((x, i) => i === 0 || x !== mixed[i - 1]), 'no photo twice in a row');
-  assert.deepEqual(fn([{ photos: ['a'] }, { photos: ['b'] }], 6), fn([{ photos: ['a'] }, { photos: ['b'] }], 6), 'the same every time');
+  const fn = new Function(`${src.match(/export function coverProducts[\s\S]*?\n}\n/)[0].replace('export ', '')}; return coverProducts;`)();
+  const a = { id: 'a', photos: ['a'] }; const b = { id: 'b', photos: ['b'] }; const c = { id: 'c', photos: ['c'] };
+  const mixed = fn([a, b, c, { id: 'd', photos: [] }], 30);
+  assert.deepEqual([...new Set(mixed.map((p) => p.id))].sort(), ['a', 'b', 'c'], 'every product with a photo is used');
+  assert.ok(mixed.every((x, i) => i === 0 || x !== mixed[i - 1]), 'no product twice in a row');
+  assert.deepEqual(fn([a, b], 6), fn([a, b], 6), 'the same every time');
   assert.deepEqual(fn([{ photos: [] }]), []);
-  assert.equal(fn([{ photos: ['a'] }]).length, 48, 'enough to cover a laptop-wide banner twice');
+  assert.equal(fn([a]).length, 10, 'one product repeats to fill the strip');
+  assert.match(src, /live-strip__photo[\s\S]*live-strip__text/, 'picture first, then its write-up');
   const css = readFileSync(new URL('../src/app.css', import.meta.url), 'utf8');
-  assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{ \.live-grid \{ animation: none; \} \}/);
+  assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{ \.live-strip \{ animation: none; \} \}/);
 });
