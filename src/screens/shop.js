@@ -171,7 +171,8 @@ export async function renderShop({ session, route, navigate }) {
     ...(types.length > 1 ? [chips] : []),
     el('div', { class: 'shop-sortbar' }, [countLine, sortSelect]),
     grid,
-  ] : [el('p', { class: 'lead', text: own ? 'No products showing yet. Add them from Sell; each one shows here once Pluger approves it.' : 'Nothing for sale right now. Follow the shop to hear when something new is added.' })]);
+    statsCard,
+  ] : [el('p', { class: 'lead', text: own ? 'No products showing yet. Add them from Sell; each one shows here once Pluger approves it.' : 'Nothing for sale right now. Follow the shop to hear when something new is added.' }), statsCard]);
 
   // ---- Reviews tab
   const reviewsPanel = el('div', { class: 'stack' }, reviews.length ? [
@@ -234,7 +235,6 @@ export async function renderShop({ session, route, navigate }) {
         el('p', { class: 'line__meta', text: `${shop.city}${stats?.since ? ` · On Pluger since ${monthYear(stats.since)}` : ''}` }),
         ...(shop.demo ? [el('p', { class: 'notice', text: 'Demo shop for trying Pluger, not a real seller.' })] : []),
         ...(shop.status !== 'approved' ? [el('p', { class: 'notice', text: 'Only you can see this page until Pluger approves your shop.' })] : []),
-        statsCard,
         el('div', { class: 'shop-actions' }, [
           ...(own ? [el('a', { href: '#/sell/shop', class: 'button button--quiet shop-actions__main', text: 'Edit your shop' })] : [follow]),
           share,

@@ -246,6 +246,7 @@ select.input--small { width: auto; flex: 1; min-width: 150px; }
 .shop-hero__name .title { margin: 0; }
 .badge-checked { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 999px; background: var(--color-success-bg); color: var(--color-success-text); font-size: 12px; font-weight: 700; }
 .shop-hero__body > .line__meta { margin: 0; }
+.shop-panel .shop-stats { margin-top: 8px; }
 .shop-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); max-width: 340px; border: 1px solid var(--color-line); border-radius: 12px; padding: 6px 0; text-align: center; background: var(--color-panel); }
 .shop-stats__item { display: flex; flex-direction: column; gap: 0; line-height: 1.25; }
 .shop-stats__item + .shop-stats__item { border-left: 1px solid var(--color-line); }
