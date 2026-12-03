@@ -97,3 +97,17 @@ test('cover adverts: beauty lines for beauty products, manly lines for men', asy
   }
   assert.equal(new Set(Array.from({ length: 10 }, (_, i) => adFor(i, { category: 'beauty' }).text)).size, 10, 'no beauty line repeats in one strip');
 });
+
+test('shop feature video: type, size and length are checked before upload', async () => {
+  const { checkShopVideo, videoUrl, VIDEO_MAX_BYTES } = await import('../src/market/api.js');
+  assert.equal(checkShopVideo({ type: 'video/mp4', size: 5e6, seconds: 30 }).ok, true);
+  assert.equal(checkShopVideo({ type: 'video/quicktime', size: 5e6 }).ok, true, 'length unknown is allowed');
+  assert.match(checkShopVideo({ type: 'video/avi', size: 5e6 }).error, /MP4, WebM or MOV/);
+  assert.match(checkShopVideo({ type: 'video/mp4', size: VIDEO_MAX_BYTES + 1 }).error, /25 MB/);
+  assert.match(checkShopVideo({ type: 'video/mp4', size: 5e6, seconds: 75 }).error, /1 minute/);
+  assert.equal(videoUrl(''), '');
+  assert.equal(videoUrl('blob:x'), 'blob:x');
+  const sql = readFileSync(new URL('../supabase/025_shop_feature.sql', import.meta.url), 'utf8');
+  assert.match(sql, /'shop-videos', 'shop-videos', true, 26214400/);
+  assert.match(sql, /feature_path.*own shop/s);
+});

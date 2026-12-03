@@ -14,8 +14,28 @@ import { shrinkPhoto, blobToDataUrl } from './photos.js';
 const BUCKET = 'product-photos';
 const CHECKS_BUCKET = 'seller-checks';
 const CHECK_COLUMNS = 'shop_id, owner_id, id_photo, selfie, stock_photo, checklist, call_notes, decided_by, decided_at, documents_deleted_at, created_at';
-const SHOP_COLUMNS = 'id, owner_id, name, about, city, phone, status, invited, demo, logo_path, cover_path, created_at';
+const SHOP_COLUMNS = 'id, owner_id, name, about, city, phone, status, invited, demo, logo_path, cover_path, feature_path, feature_kind, created_at';
 const PRODUCT_COLUMNS = `id, shop_id, title, description, category, subcategory, audience, status, review_note, price_cents, stock, sold_out_at, sold_count, view_count, photos, hidden, created_at, shop:shops!inner(${SHOP_COLUMNS})`;
+
+const VIDEO_BUCKET = 'shop-videos';
+export const VIDEO_TYPES = ['video/mp4', 'video/webm', 'video/quicktime'];
+export const VIDEO_MAX_BYTES = 25 * 1024 * 1024;
+export const VIDEO_MAX_SECONDS = 60;
+
+/** Checks a shop video before upload: type, size and (when known) length. */
+export function checkShopVideo({ type, size, seconds = null }) {
+  if (!VIDEO_TYPES.includes(type)) return { ok: false, error: 'Choose an MP4, WebM or MOV video.' };
+  if (size > VIDEO_MAX_BYTES) return { ok: false, error: 'That video is too big. Choose one under 25 MB.' };
+  if (seconds !== null && seconds > VIDEO_MAX_SECONDS + 0.5) return { ok: false, error: 'Keep the video to 1 minute or less.' };
+  return { ok: true };
+}
+
+/** A saved shop video path as an address the browser can play. */
+export function videoUrl(path) {
+  if (typeof path !== 'string' || path === '') return '';
+  if (path.startsWith('data:') || path.startsWith('blob:') || path.startsWith('https://')) return path;
+  return `${SUPABASE_URL}/storage/v1/object/public/${VIDEO_BUCKET}/${path.split('/').map(encodeURIComponent).join('/')}`;
+}
 
 /** A saved photo path as an address the browser can show. */
 export function photoUrl(path) {
@@ -117,6 +137,16 @@ const supabaseMarket = {
     const blob = await shrinkPhoto(file); // also accepts an already cropped photo
     const path = `${shopId}/${crypto.randomUUID()}.jpg`;
     const { error } = await client.storage.from(BUCKET).upload(path, blob, { contentType: 'image/jpeg', cacheControl: '31536000' });
+    if (error) throw error;
+    return path;
+  },
+  async uploadVideo(shopId, file) {
+    const check = checkShopVideo(file);
+    if (!check.ok) throw { code: '22023', message: check.error };
+    const client = await getClient();
+    const ext = file.type === 'video/webm' ? 'webm' : file.type === 'video/quicktime' ? 'mov' : 'mp4';
+    const path = `${shopId}/${crypto.randomUUID()}.${ext}`;
+    const { error } = await client.storage.from(VIDEO_BUCKET).upload(path, file, { contentType: file.type, cacheControl: '31536000' });
     if (error) throw error;
     return path;
   },
@@ -297,7 +327,7 @@ export function createDemoMarket(store = pickStore()) {
     async clearShopLook(shopId) {
       const data = load();
       const shop = data.shops.find((s) => s.id === shopId);
-      if (shop) Object.assign(shop, { logo_path: null, cover_path: null });
+      if (shop) Object.assign(shop, { logo_path: null, cover_path: null, feature_path: null, feature_kind: null });
       save(data);
     },
     async shopListing(shopId) {
@@ -322,6 +352,12 @@ export function createDemoMarket(store = pickStore()) {
     async uploadPhoto(_shopId, file) {
       // Smaller than real uploads, so a few fit in the browser's storage.
       return blobToDataUrl(await shrinkPhoto(file, 640, 0.72));
+    },
+    async uploadVideo(_shopId, file) {
+      const check = checkShopVideo(file);
+      if (!check.ok) throw { code: '22023', message: check.error };
+      // Demo mode: videos are too big for the browser's storage, so it plays only until the page is closed.
+      return URL.createObjectURL(file);
     },
     async saveProduct(shopId, productId, product) {
       const data = load();
@@ -434,6 +470,7 @@ export const openShop = (userId, shop) => use().openShop(userId, shop);
 export const updateShop = (shopId, shop) => use().updateShop(shopId, shop);
 export const shopProducts = (shopId) => use().shopProducts(shopId);
 export const uploadPhoto = (shopId, file) => use().uploadPhoto(shopId, file);
+export const uploadVideo = (shopId, file) => use().uploadVideo(shopId, file);
 export const saveProduct = (shopId, productId, product) => use().saveProduct(shopId, productId, product);
 export const setHidden = (productId, hidden) => use().setHidden(productId, hidden);
 export const allShops = () => use().allShops();

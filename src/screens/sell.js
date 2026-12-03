@@ -1,7 +1,7 @@
 // Sell: apply to open a shop (with the trust checks), wait for approval, then
 // manage products. Also the shop details form (#/sell/shop).
 
-import { myShop, openShop, updateShop, shopProducts, setHidden, submitChecks, getChecks, uploadPhoto, photoUrl } from '../market/api.js';
+import { myShop, openShop, updateShop, shopProducts, setHidden, submitChecks, getChecks, uploadPhoto, uploadVideo, photoUrl, videoUrl, checkShopVideo, VIDEO_TYPES } from '../market/api.js';
 import { shopInitials } from '../market/shop-page.js';
 import { checkShop, checkApplicationPhotos, PHOTO_TYPES } from '../market/validate.js';
 import { formatRand, sellerShare, COMMISSION_RATE } from '../market/money.js';
@@ -290,9 +290,70 @@ function shopLook(shop) {
       picker,
     ]);
   };
+  // Feature: one picture or one short video, shown next to the shop name.
+  const feature = (() => {
+    const id = 'look-feature';
+    const picker = el('input', { type: 'file', id, accept: [...PHOTO_TYPES, ...VIDEO_TYPES].join(','), class: 'visually-hidden' });
+    const label = () => (shop.feature_path ? 'Change picture or video' : 'Add picture or video');
+    const choose = el('label', { for: id, class: 'button button--quiet button--small', text: label() });
+    const remove = el('button', { type: 'button', class: 'text-button', text: 'Remove' });
+    const box = el('div', { class: 'look-preview look-preview--feature' });
+    const draw = () => {
+      remove.hidden = !shop.feature_path;
+      choose.textContent = label();
+      box.replaceChildren(!shop.feature_path ? el('span', { class: 'look-empty', text: 'Nothing yet' })
+        : shop.feature_kind === 'video' ? el('video', { src: videoUrl(shop.feature_path), muted: '', loop: '', playsinline: '', autoplay: '', 'aria-label': 'Your shop video' })
+          : el('img', { src: photoUrl(shop.feature_path), alt: 'Your feature picture' }));
+      const v = box.querySelector('video'); if (v) { v.muted = true; v.play?.().catch(() => {}); }
+    };
+    draw();
+    const save = async (path, kind) => {
+      const saved = await updateShop(shop.id, { feature_path: path, feature_kind: kind });
+      Object.assign(shop, { feature_path: saved?.feature_path ?? path, feature_kind: saved?.feature_kind ?? kind });
+      draw();
+    };
+    const videoSeconds = (file) => new Promise((resolve) => {
+      const v = document.createElement('video');
+      const url = URL.createObjectURL(file);
+      v.preload = 'metadata';
+      v.onloadedmetadata = () => { URL.revokeObjectURL(url); resolve(Number.isFinite(v.duration) ? v.duration : null); };
+      v.onerror = () => { URL.revokeObjectURL(url); resolve(null); };
+      v.src = url;
+    });
+    picker.addEventListener('change', async () => {
+      const file = picker.files?.[0];
+      picker.value = '';
+      if (!file) return;
+      const isVideo = file.type.startsWith('video/');
+      if (isVideo) {
+        const check = checkShopVideo({ type: file.type, size: file.size, seconds: await videoSeconds(file) });
+        if (!check.ok) { message.show(check.error); return; }
+      } else {
+        if (!PHOTO_TYPES.includes(file.type)) { message.show('Choose a JPG, PNG or WebP photo, or an MP4, WebM or MOV video.'); return; }
+        if (file.size > 8 * 1024 * 1024) { message.show('That photo is too big. Choose one under 8 MB.'); return; }
+      }
+      whileBusy(choose, 'Uploading…', async () => {
+        try {
+          await save(isVideo ? await uploadVideo(shop.id, file) : await uploadPhoto(shop.id, file), isVideo ? 'video' : 'photo');
+          message.show(`${isVideo ? 'Video' : 'Picture'} saved. It shows next to your shop name now.`, 'success');
+        } catch (e) { message.show(friendlyAuthError(e)); }
+      }).then(draw);
+    });
+    remove.addEventListener('click', () => whileBusy(remove, '…', async () => {
+      try { await save(null, null); message.show('Picture or video removed.', 'success'); } catch (e) { message.show(friendlyAuthError(e)); }
+    }).then(draw));
+    return el('div', { class: 'look-piece look-piece--wide' }, [
+      el('b', { text: 'Feature picture or video' }),
+      box,
+      el('p', { class: 'field__hint', text: 'Shows next to your shop name (under it on a phone). A photo, or a video up to 1 minute and 25 MB (MP4, WebM or MOV). Videos play on mute and loop.' }),
+      el('div', { class: 'line__actions' }, [choose, remove]),
+      picker,
+    ]);
+  })();
+
   return el('section', { class: 'stack look' }, [
     el('h2', { class: 'section-title', text: 'How your shop page looks' }),
-    el('p', { class: 'field__hint', text: 'A logo and a cover photo make your shop page feel like your own brand. Only use photos you own; Pluger removes ones that break the rules.' }),
+    el('p', { class: 'field__hint', text: 'A logo, a cover photo and a feature picture or video make your shop page feel like your own brand. Only use photos and videos you own; Pluger removes ones that break the rules.' }),
     el('div', { class: 'look-grid' }, [
       piece('logo', 'Logo', 'Square works best. Without one, your initials show.', () => (shop.logo_path
         ? el('img', { src: photoUrl(shop.logo_path), alt: 'Your logo' })
@@ -300,6 +361,7 @@ function shopLook(shop) {
       piece('cover', 'Cover photo', 'Wide, like 1200 by 400. Without one, your top products move across the top with short advert lines.', () => (shop.cover_path
         ? el('img', { src: photoUrl(shop.cover_path), alt: 'Your cover photo' })
         : el('span', { class: 'look-empty', text: 'Your top products, moving' }))),
+      feature,
     ]),
     message.node,
   ]);

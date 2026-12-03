@@ -3,7 +3,7 @@
 // Products (types and sorting), Reviews (with the star breakdown) and About
 // (the trust strip and a highlighted review).
 
-import { getShop, shopListing, photoUrl } from '../market/api.js';
+import { getShop, shopListing, photoUrl, videoUrl } from '../market/api.js';
 import { shopStats, shopReviews, starsText } from '../market/reviews.js';
 import { followedIds, setFollow, savedIds, setSaved } from '../market/saved.js';
 import { shopInitials, shopCategories, sortShopProducts, bestSellerId, starBreakdown, highlightReview, adFor, SHOP_SORTS } from '../market/shop-page.js';
@@ -57,6 +57,18 @@ function cover(shop, products) {
     ];
   }));
   return el('div', { class: 'shop-cover shop-cover--live', 'aria-hidden': 'true' }, [el('div', { class: 'live-strip' }, [half(), half()])]);
+}
+
+/** The seller's feature picture or video, next to the shop name. */
+function feature(shop) {
+  if (!shop.feature_path) return null;
+  if (shop.feature_kind === 'video') {
+    const v = el('video', { class: 'shop-feature__media', src: videoUrl(shop.feature_path), muted: '', loop: '', playsinline: '', autoplay: '', preload: 'metadata', controls: '', 'aria-label': `${shop.name} video` });
+    v.muted = true;
+    if (globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches) v.removeAttribute('autoplay');
+    return el('div', { class: 'shop-feature' }, [v]);
+  }
+  return el('div', { class: 'shop-feature' }, [el('img', { class: 'shop-feature__media', src: photoUrl(shop.feature_path), alt: `${shop.name}`, loading: 'lazy' })]);
 }
 
 function logo(shop) {
@@ -229,7 +241,7 @@ export async function renderShop({ session, route, navigate }) {
 
   return [
     bar,
-    el('section', { class: 'shop-hero' }, [
+    el('section', { class: `shop-hero${shop.feature_path ? ' shop-hero--feature' : ''}` }, [
       cover(shop, products),
       el('div', { class: 'shop-hero__body' }, [
         logo(shop),
@@ -247,6 +259,7 @@ export async function renderShop({ session, route, navigate }) {
         shared,
         el('p', { class: 'body-text shop-hero__about', text: shop.about }),
       ]),
+      ...[feature(shop)].filter(Boolean),
     ]),
     el('div', { class: 'shop-tabs', role: 'tablist', 'aria-label': shop.name }, tabs),
     panelBox,

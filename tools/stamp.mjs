@@ -70,6 +70,7 @@ export function cspContent(html) {
     "style-src 'self' https://fonts.googleapis.com",
     "font-src 'self' https://fonts.gstatic.com",
     "img-src 'self' data: blob: https://*.supabase.co",
+    "media-src 'self' blob: https://*.supabase.co",
     "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://cdn.jsdelivr.net",
     'frame-src https://www.openstreetmap.org',
     "form-action 'self' https://www.payfast.co.za https://sandbox.payfast.co.za",
