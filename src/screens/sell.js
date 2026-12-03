@@ -177,6 +177,7 @@ export async function renderSell({ session, navigate }) {
         el('span', { class: 'line__meta', text: `${formatRand(product.price_cents)} · you get ${formatRand(sellerShare(product.price_cents))}` }),
         el('span', { class: 'line__meta', text: popularityText(product) }),
         el('span', { class: product.stock === 0 ? 'line__meta stock--out' : 'line__meta', text: `${product.stock === 0 ? 'Sold out' : `${product.stock} in stock`}${product.hidden ? ' · Hidden' : ''}` }),
+        ...(product.options?.stock && product.stock > 0 ? [el('span', { class: 'line__meta', text: product.options.values.map((v) => `${v}: ${product.options.stock[v] ?? 0}`).join(' · ') })] : []),
         el('div', { class: 'line__actions' }, [el('a', { href: `#/sell/edit/${product.id}`, class: 'text-link', text: 'Edit' }), toggle]),
       ]),
     ]);

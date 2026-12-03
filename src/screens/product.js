@@ -2,7 +2,7 @@
 
 import { getProduct, countView } from '../market/api.js';
 import { addToBag, readBag, writeBag, MAX_PER_ITEM } from '../market/bag.js';
-import { needsChoice } from '../market/options.js';
+import { needsChoice, choiceStock, hasChoiceStock } from '../market/options.js';
 import { formatRand, DELIVERY_NOTE } from '../market/money.js';
 import { categoryLabel } from '../market/catalog.js';
 import { PRODUCT_STATUS } from '../market/review.js';
@@ -111,7 +111,8 @@ export async function renderProduct({ session, route, navigate }) {
   const pickError = el('p', { class: 'field__error', role: 'alert' });
   pickError.hidden = true;
   const choiceButtons = (choices?.values ?? []).map((value) => {
-    const b = el('button', { type: 'button', class: 'size-chip', 'aria-pressed': 'false', text: value });
+    const gone = choiceStock(product, value) === 0;
+    const b = el('button', { type: 'button', class: gone ? 'size-chip size-chip--gone' : 'size-chip', 'aria-pressed': 'false', text: value, ...(gone ? { 'aria-label': `${value}, sold out`, title: 'Sold out', disabled: '' } : {}) });
     b.addEventListener('click', () => {
       choice = value;
       choiceButtons.forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
@@ -125,18 +126,19 @@ export async function renderProduct({ session, route, navigate }) {
     el('div', { class: 'size-chips', role: 'group', 'aria-labelledby': 'pick-label' }, choiceButtons),
     pickError,
   ]) : null;
-  const limit = Math.min(product.stock, MAX_PER_ITEM);
   let qty = 1;
   const holder = el('div');
   const add = el('button', { type: 'button', class: 'button button--primary' });
   const view = el('a', { href: '#/bag', class: 'button button--quiet', text: 'View bag' });
   view.hidden = inBag() === 0;
 
+  const inBagChoice = () => readBag().filter((i) => i.productId === product.id && (i.choice ?? null) === choice).reduce((n, i) => n + i.qty, 0);
   function draw() {
-    const room = Math.max(0, limit - inBag());
+    const room = Math.max(0, Math.min(Math.min(product.stock, MAX_PER_ITEM) - inBag(), choiceStock(product, choice) - inBagChoice()));
     qty = Math.max(1, Math.min(qty, room || 1));
     add.textContent = product.stock === 0 ? 'Sold out' : room === 0 ? 'All in your bag' : `Add ${qty}${choice ? ` (${choices.label.toLowerCase()} ${choice})` : ''} to bag · ${formatRand(product.price_cents * qty)}`;
-    if (picker) picker.querySelector('#pick-label').textContent = choice ? `${choices.label}: ${choice}` : `${choices.label}: choose one`;
+    const left = choice ? choiceStock(product, choice) : 0;
+    if (picker) picker.querySelector('#pick-label').textContent = choice ? `${choices.label}: ${choice}${hasChoiceStock(product) && left <= 3 ? ` (only ${left} left)` : ''}` : `${choices.label}: choose one`;
     add.disabled = product.stock === 0 || room === 0 || own;
     holder.replaceChildren(...(product.stock > 0 && room > 0 ? [stepper({ value: qty, max: room, label: product.title, onChange: (n) => { qty = Math.max(1, n); draw(); } })] : []));
   }

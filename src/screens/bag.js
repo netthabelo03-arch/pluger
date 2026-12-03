@@ -4,6 +4,7 @@ import { getProductsById } from '../market/api.js';
 import { readBag, writeBag, priceBag, setQty, removeFromBag, MAX_PER_ITEM } from '../market/bag.js';
 import { formatRand } from '../market/money.js';
 import { productPhoto, stepper } from '../market/ui.js';
+import { choiceStock } from '../market/options.js';
 import { loadViewer } from '../viewer.js';
 import { topBar, tabBar } from '../shell.js';
 import { el } from '../dom.js';
@@ -33,12 +34,12 @@ export async function renderBag({ session }) {
     const bag = priceBag(items, products);
     // Quietly take out things that are gone for good, and cap quantities to stock.
     const fixed = items.filter((i) => !bag.problems.some((p) => p.productId === i.productId && p.reason === 'gone'))
-      .map((i) => { const p = products.get(i.productId); return p && i.qty > Math.min(p.stock, MAX_PER_ITEM) && p.stock > 0 ? { ...i, qty: Math.min(p.stock, MAX_PER_ITEM) } : i; });
+      .map((i) => { const p = products.get(i.productId); const left = Math.min(choiceStock(p, i.choice ?? null), MAX_PER_ITEM); return p && i.qty > left && left > 0 ? { ...i, qty: left } : i; });
     if (JSON.stringify(fixed) !== JSON.stringify(items)) { writeBag(fixed); items = fixed; }
 
     const notes = bag.problems.map((p) => el('p', { class: 'message message--warning', role: 'status' }, [
       `${p.product?.title ?? 'An item'}: ${p.text}.`,
-      ...(['sold-out', 'choose'].includes(p.reason) ? [' ', removeLink(p.productId, p.reason === 'choose' ? (p.choice ?? null) : undefined)] : []),
+      ...(['sold-out', 'choose'].includes(p.reason) ? [' ', removeLink(p.productId, p.reason === 'choose' || p.choice ? (p.choice ?? null) : undefined)] : []),
     ]));
 
     const groups = bag.groups.map((group) => el('section', { class: 'bag-shop', 'aria-label': group.shop.name }, [
@@ -52,7 +53,7 @@ export async function renderBag({ session }) {
           el('div', { class: 'line__actions' }, [
             stepper({
               value: line.qty,
-              max: Math.min(line.product.stock, MAX_PER_ITEM),
+              max: Math.min(choiceStock(line.product, line.choice ?? null), MAX_PER_ITEM),
               label: line.product.title,
               onChange: (n) => { writeBag(setQty(readBag(), line.product, n, line.choice ?? null)); draw(); },
             }),

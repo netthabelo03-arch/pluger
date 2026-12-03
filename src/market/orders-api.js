@@ -6,6 +6,7 @@ import { isConfigured, SUPABASE_URL } from '../config.js';
 import { splitShopOrder, isEstablished, withinSalesLimit, maskAccount } from './orders.js';
 import { DELIVERY_FEE_CENTS } from './money.js';
 import { isLive, stampSoldOut } from './catalog.js';
+import { choiceStock, hasChoiceStock } from './options.js';
 import { SAMPLE_SHOPS, SAMPLE_PRODUCTS } from './seed.js';
 import { problemOptions, checkProblem, openProblem } from './problems.js';
 import { checkMessage } from './messages.js';
@@ -222,9 +223,15 @@ export function createDemoOrders(store = pickStore(), isAdminUser = () => false)
     for (const l of lines) { const p = m.products.find((x) => x.id === l.product_id); if (p) p.sold_count = Math.max(0, (p.sold_count ?? 0) + sign * l.qty); }
     saveMarket(m);
   };
+  // "Size: M" on an order line → put back (or take) that many in size M.
+  const giveBackChoice = (p, lineChoice, qty) => {
+    if (!hasChoiceStock(p) || !lineChoice) return;
+    const value = lineChoice.slice(lineChoice.indexOf(': ') + 2);
+    if (value in p.options.stock) p.options.stock[value] = Math.max(0, p.options.stock[value] + qty);
+  };
   const restock = (lines) => {
     const m = market();
-    for (const l of lines) { const p = m.products.find((x) => x.id === l.product_id); if (p) { p.stock += l.qty; stampSoldOut(p); } }
+    for (const l of lines) { const p = m.products.find((x) => x.id === l.product_id); if (p) { p.stock += l.qty; giveBackChoice(p, l.choice, l.qty); stampSoldOut(p); } }
     saveMarket(m);
   };
   const shopParts = (d, shopId) => d.orders.flatMap((o) => o.parts.filter((p) => p.shop_id === shopId));
@@ -244,6 +251,8 @@ export function createDemoOrders(store = pickStore(), isAdminUser = () => false)
         if (!product || !isLive({ ...product, shop })) throw { code: '22023', message: `${product?.title ?? 'An item'} is no longer available.` };
         if (product.stock < item.qty) throw { code: '22023', message: `Only ${product.stock} of ${product.title} left.` };
         if (product.options?.values?.length && !product.options.values.includes(item.choice)) throw { code: '22023', message: `Choose a ${product.options.label.toLowerCase()} for ${product.title}.` };
+        const wanted = items.filter((i) => i.productId === product.id && (i.choice ?? null) === (item.choice ?? null)).reduce((n, i) => n + i.qty, 0);
+        if (hasChoiceStock(product) && choiceStock(product, item.choice) < wanted) throw { code: '22023', message: `Only ${choiceStock(product, item.choice)} of ${product.title} left in ${product.options.label.toLowerCase()} ${item.choice}.` };
         if (!byShop.has(shop.id)) byShop.set(shop.id, []);
         byShop.get(shop.id).push({ id: `l-${crypto.randomUUID()}`, product_id: product.id, title: product.title, photo: product.photos?.[0] ?? null, price_cents: product.price_cents, qty: item.qty, design_id: product.design_id ?? null, choice: product.options ? `${product.options.label}: ${item.choice}` : null });
       }
@@ -253,7 +262,7 @@ export function createDemoOrders(store = pickStore(), isAdminUser = () => false)
         const sold = parts.filter((p) => ['paid', 'shipped', 'delivered'].includes(p.status)).reduce((s, p) => s + p.items_cents, 0);
         if (!withinSalesLimit({ established, soldCents: sold }, splitShopOrder(lines).items)) throw { code: '22023', message: 'One of the shops in your bag has reached its limit for new sellers. Remove its items to continue.' };
       }
-      for (const lines of byShop.values()) for (const l of lines) { const p = m.products.find((x) => x.id === l.product_id); p.stock -= l.qty; stampSoldOut(p); }
+      for (const lines of byShop.values()) for (const l of lines) { const p = m.products.find((x) => x.id === l.product_id); p.stock -= l.qty; giveBackChoice(p, l.choice, -l.qty); stampSoldOut(p); }
       saveMarket(m);
       const id = crypto.randomUUID();
       const parts = [...byShop].map(([shopId, lines]) => {

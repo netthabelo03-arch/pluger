@@ -18,3 +18,10 @@
 | S12-14 | Photos | Four sides | Sell, Add a product | Four slots: Front (Required), Back, Left side, Right side (Optional). Saving without a front shows "Add a photo of the front of the product."; each slot crops on its own and has Change and ×. | |
 | S12-15 | Photos | Only the front | Add only a front photo and save | Saved; the product page shows one photo with no arrows or dots. | |
 | S12-16 | Photos | Buyer scrolls | Open a product with 3 photos on a phone, then a laptop | Phone: swipe left and right between photos; the dots and "Back · 2 of 3" follow. Laptop: ‹ and › arrows, the dots, and the arrow keys move between photos. | |
+| S12-17 | Stock per size | Seller enters counts | Sell, Add a product, Shoes, tap UK 6, UK 7, UK 8 | "How many you have in each size" shows a box for each; the single stock box hides; "Total: N in stock" adds them up. | |
+| S12-18 | Stock per size | Missing count | Leave the UK 7 box empty and save | "Enter how many you have in size UK 7, as a whole number (0 if none)."; that box turns red; nothing saved. | |
+| S12-19 | Stock per size | Sold-out size | Save UK 6 = 0, open the product as a buyer | UK 6 is crossed out and cannot be tapped; other sizes can. | |
+| S12-20 | Stock per size | Limit per size | Pick a size with 2 left, try to add 3 | The quantity stops at 2; the label says "(only 2 left)". | |
+| S12-21 | Stock per size | Order and refund | Order 2 of UK 8, then an admin refunds it | After the order UK 8 goes down by 2 (Sell list shows each size's count); after the refund it goes back up by 2. | |
+| S12-22 | Stock per size | Database | Order more of a size than is left (database call) | Refused: "Only 1 of … left in size S". | |
+| S12-23 | Stock per size | Older product | Edit a shoe saved before this change | The old count is in the first size's box; the seller splits it across the sizes and saves. | |

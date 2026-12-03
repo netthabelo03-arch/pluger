@@ -107,3 +107,20 @@ test('sizes: the order keeps the size, and a size is required', async () => {
   const order = (await api.myOrders('buyer')).find((o) => o.id === id);
   assert.deepEqual(order.parts[0].lines.map((l) => l.choice), ['Size: UK 8', 'Size: UK 9']);
 });
+
+test('sizes: each size has its own stock, and a refund puts it back in that size', async () => {
+  const store = memory();
+  const api = createDemoOrders(store);
+  const sizes = () => JSON.parse(store.getItem('hamba.market.v1')).products.find((p) => p.id === 'p-white').options.stock;
+  await assert.rejects(api.placeOrder('buyer', [{ productId: 'p-white', qty: 2, choice: 'UK 9' }], delivery, 'test'), { message: /Only 1 of .* left in size UK 9/ });
+  await assert.rejects(api.placeOrder('buyer', [{ productId: 'p-white', qty: 1, choice: 'UK 5' }], delivery, 'test'), { message: /Only 0 of .* left in size UK 5/ });
+  const id = await api.placeOrder('buyer', [{ productId: 'p-white', qty: 2, choice: 'UK 8' }], delivery, 'test');
+  assert.equal(sizes()['UK 8'], 0);
+  assert.equal(sizes()['UK 9'], 1);
+  assert.equal(stockOf(store, 'p-white'), 1);
+  await api.payTest(id);
+  const part = (await api.getOrder(id, 'buyer')).parts[0];
+  await api.refund(part.id, 'Wrong size sent');
+  assert.equal(sizes()['UK 8'], 2);
+  assert.equal(stockOf(store, 'p-white'), 3);
+});

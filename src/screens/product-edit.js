@@ -6,7 +6,7 @@
 import { myShop, getProduct, saveProduct, uploadPhoto, photoUrl, shopProducts } from '../market/api.js';
 import { checkProduct, checkPhotoFile, PHOTO_TYPES } from '../market/validate.js';
 import { CATEGORIES, AUDIENCES, OTHER, typesFor } from '../market/catalog.js';
-import { optionKind, checkOptions, splitChoices, BEAUTY_LABELS, BEAUTY_PRESETS } from '../market/options.js';
+import { optionKind, checkOptions, splitChoices, readCount, BEAUTY_LABELS, BEAUTY_PRESETS } from '../market/options.js';
 import { PRODUCT_STATUS, brandsMentioned, canAddProduct, NEW_SELLER } from '../market/review.js';
 import { formatRand, parseRand, sellerShare, centsToInput } from '../market/money.js';
 import { cropPhoto } from '../market/cropper.js';
@@ -119,8 +119,41 @@ export async function renderProductEdit({ session, route, navigate }) {
   fillTypes(startType);
 
   // ---- Sizes (clothing and shoes, required) or choices (beauty, optional).
+  const counts = {};
   let picked = new Set(product?.options?.values ?? []);
+  if (product?.options?.values?.length && !product.options.stock) product.options.values.forEach((v, i) => { counts[v] = i === 0 ? String(product.stock ?? 0) : ''; });
   let beautyLabel = product?.category === 'beauty' ? (product?.options?.label ?? '') : '';
+  // How many of each size or option. Older products kept one count for all
+  // sizes, so their first size starts with that count to adjust.
+  for (const [v, n] of Object.entries(product?.options?.stock ?? {})) counts[v] = String(n);
+  const countsBox = el('div', { class: 'size-counts-wrap' });
+  const totalLine = el('p', { class: 'size-total', 'aria-live': 'polite' });
+  function syncTotal() {
+    const list = [...picked];
+    fields.stock.node.hidden = list.length > 0;
+    if (!list.length) { totalLine.textContent = ''; return; }
+    const nums = list.map((v) => readCount(counts[v]));
+    const total = nums.reduce((a, n) => a + (n ?? 0), 0);
+    totalLine.textContent = `Total: ${total} in stock`;
+    if (nums.every((n) => n !== null)) fields.stock.input.value = String(total);
+  }
+  function drawCounts() {
+    const list = [...picked];
+    if (!list.length) { countsBox.replaceChildren(); syncTotal(); return; }
+    const label = optionKind(fields.category.input.value)?.kind === 'sizes' ? 'size' : (beautyLabel || 'choice').toLowerCase();
+    countsBox.replaceChildren(
+      el('span', { class: 'field__label', id: 'counts-label', text: `How many you have in each ${label}` }),
+      el('p', { class: 'field__hint', text: 'Enter 0 for one you have run out of. Buyers cannot order more than you have.' }),
+      el('div', { class: 'size-counts', role: 'group', 'aria-labelledby': 'counts-label' }, list.map((v) => {
+        const box = el('input', { class: 'input', id: `count-${list.indexOf(v)}`, inputmode: 'numeric', 'aria-label': `How many in ${v}`, placeholder: '0' });
+        box.value = counts[v] ?? '';
+        box.addEventListener('input', () => { counts[v] = box.value; box.closest('.size-count').classList.remove('size-count--bad'); optionsError.hidden = true; syncTotal(); });
+        return el('div', { class: 'size-count', 'data-choice': v }, [el('span', { class: 'size-count__name', text: v }), box]);
+      })),
+      totalLine,
+    );
+    syncTotal();
+  }
   const optionsError = el('p', { class: 'field__error', role: 'alert' });
   optionsError.hidden = true;
   const optionsBox = el('div', { class: 'field options-field' });
@@ -131,7 +164,7 @@ export async function renderProductEdit({ session, route, navigate }) {
     if (kind.kind === 'sizes') {
       const chips = kind.sizes.map((size) => {
         const b = el('button', { type: 'button', class: 'size-chip', 'aria-pressed': String(picked.has(size)), text: size });
-        b.addEventListener('click', () => { picked.has(size) ? picked.delete(size) : picked.add(size); b.setAttribute('aria-pressed', String(picked.has(size))); optionsError.hidden = true; });
+        b.addEventListener('click', () => { picked.has(size) ? picked.delete(size) : picked.add(size); b.setAttribute('aria-pressed', String(picked.has(size))); optionsError.hidden = true; drawCounts(); });
         return b;
       });
       const all = el('button', { type: 'button', class: 'text-button', text: 'Select all' });
@@ -140,8 +173,9 @@ export async function renderProductEdit({ session, route, navigate }) {
         el('span', { class: 'field__label', id: 'sizes-label', text: 'Sizes you have' }),
         el('p', { class: 'field__hint', text: fields.category.input.value === 'shoes' ? 'Tap every UK size you can send. Buyers must pick one.' : 'Tap every size you can send. Buyers must pick one.' }),
         el('div', { class: 'size-chips', role: 'group', 'aria-labelledby': 'sizes-label' }, chips),
-        all, optionsError,
+        all, countsBox, optionsError,
       );
+      drawCounts();
       return;
     }
     // Beauty: what buyers choose (optional), then the choices.
@@ -155,18 +189,20 @@ export async function renderProductEdit({ session, route, navigate }) {
     if (beautyLabel) {
       const typed = el('input', { class: 'input', id: 'p-choices', 'aria-label': `${beautyLabel}s`, placeholder: beautyLabel === 'Shade' ? 'Ivory, Sand, Caramel, Espresso' : beautyLabel === 'Scent' ? 'Vanilla, Rose, Unscented' : 'Separate with commas' });
       typed.value = [...picked].join(', ');
-      typed.addEventListener('input', () => { picked = new Set(splitChoices(typed.value)); optionsError.hidden = true; });
+      typed.addEventListener('input', () => { picked = new Set(splitChoices(typed.value)); optionsError.hidden = true; drawCounts(); });
       const presets = (BEAUTY_PRESETS[beautyLabel] ?? []).map((v) => {
         const b = el('button', { type: 'button', class: 'size-chip', 'aria-pressed': String(picked.has(v)), text: v });
-        b.addEventListener('click', () => { picked.has(v) ? picked.delete(v) : picked.add(v); typed.value = [...picked].join(', '); b.setAttribute('aria-pressed', String(picked.has(v))); });
+        b.addEventListener('click', () => { picked.has(v) ? picked.delete(v) : picked.add(v); typed.value = [...picked].join(', '); b.setAttribute('aria-pressed', String(picked.has(v))); drawCounts(); });
         return b;
       });
       parts.push(el('label', { class: 'field__label', for: 'p-choices', text: `${beautyLabel}s you have` }), typed, el('p', { class: 'field__hint', text: 'Separate them with commas. Buyers must pick one.' }), ...(presets.length ? [el('div', { class: 'size-chips' }, presets)] : []));
     }
+    if (beautyLabel) parts.push(countsBox);
     parts.push(optionsError);
     optionsBox.replaceChildren(...parts);
+    drawCounts();
   }
-  fields.category.input.addEventListener('change', () => { picked = new Set(); beautyLabel = ''; drawOptions(); });
+  fields.category.input.addEventListener('change', () => { picked = new Set(); beautyLabel = ''; drawOptions(); syncTotal(); });
   drawOptions();
 
   const youGet = el('p', { class: 'field__hint', 'aria-live': 'polite' });
@@ -230,13 +266,16 @@ export async function renderProductEdit({ session, route, navigate }) {
     event.preventDefault();
     message.clear();
     const values = Object.fromEntries(Object.entries(fields).map(([k, f]) => [k, f.input.value]));
+    const choiceCheck = checkOptions(values.category, { label: values.category === 'beauty' ? beautyLabel : 'Size', values: [...picked], counts });
+    if (choiceCheck.ok && choiceCheck.value) values.stock = String(choiceCheck.total);
+    if (!choiceCheck.ok && picked.size) values.stock = '0'; // the error shows on the sizes instead
     const { ok, errors, value } = checkProduct(values);
     showErrors(fields, errors);
     if (!slots.front) {
       photoError.textContent = 'Add a photo of the front of the product.';
       photoError.hidden = false;
     }
-    const choiceCheck = checkOptions(values.category, { label: values.category === 'beauty' ? beautyLabel : 'Size', values: [...picked] });
+    countsBox.querySelectorAll('.size-count').forEach((row) => row.classList.toggle('size-count--bad', row.dataset.choice === choiceCheck.missing));
     optionsError.textContent = choiceCheck.error ?? '';
     optionsError.hidden = choiceCheck.ok;
     if (!ok || !slots.front || !choiceCheck.ok) { if (!choiceCheck.ok) optionsBox.scrollIntoView({ block: 'center' }); return; }

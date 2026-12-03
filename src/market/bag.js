@@ -4,7 +4,7 @@
 
 import { DELIVERY_FEE_CENTS } from './money.js';
 import { isLive } from './catalog.js';
-import { needsChoice } from './options.js';
+import { needsChoice, choiceStock, hasChoiceStock } from './options.js';
 
 const KEY = 'hamba.bag.v1';
 export const MAX_PER_ITEM = 10;
@@ -41,12 +41,15 @@ const inBag = (items, productId) => items.filter((i) => i.productId === productI
 
 /**
  * Add a product (in one size or option), never beyond its stock (or 10 of one
- * thing). Different sizes are separate lines but share the stock.
+ * thing). Each size has its own count when the seller keeps one; never more
+ * than 10 of one product across its sizes.
  * @returns {{ items: object[], added: number, limit: number }} limit is the most allowed
  */
 export function addToBag(items, product, qty = 1, choice = null) {
-  const limit = Math.min(product.stock, MAX_PER_ITEM);
-  const room = Math.max(0, limit - inBag(items, product.id));
+  const sizeLeft = choiceStock(product, choice);
+  const limit = Math.min(product.stock, MAX_PER_ITEM, sizeLeft);
+  const inThis = items.find((i) => same(i, product.id, choice))?.qty ?? 0;
+  const room = Math.max(0, Math.min(Math.min(product.stock, MAX_PER_ITEM) - inBag(items, product.id), sizeLeft - inThis));
   const added = Math.min(qty, room);
   if (added === 0) return { items, added, limit };
   const line = items.find((i) => same(i, product.id, choice));
@@ -60,7 +63,7 @@ export function addToBag(items, product, qty = 1, choice = null) {
 export function setQty(items, product, qty, choice = null) {
   const limit = Math.min(product?.stock ?? 0, MAX_PER_ITEM);
   const others = inBag(items, product.id) - (items.find((i) => same(i, product.id, choice))?.qty ?? 0);
-  const next = Math.max(0, Math.min(Math.floor(qty), limit - others));
+  const next = Math.max(0, Math.min(Math.floor(qty), limit - others, choiceStock(product, choice)));
   if (next === 0) return items.filter((i) => !same(i, product.id, choice));
   return items.map((i) => (same(i, product.id, choice) ? { ...i, qty: next } : i));
 }
@@ -92,8 +95,13 @@ export function priceBag(items, products) {
       problems.push({ productId: item.productId, choice: item.choice ?? null, reason: 'choose', text: item.choice ? `${product.options.label} ${item.choice} is no longer available. Remove it and choose another.` : `Choose a ${product.options.label.toLowerCase()}: remove it and add it again from the product page.`, product });
       continue;
     }
-    const qty = Math.min(item.qty, product.stock, MAX_PER_ITEM);
-    if (qty < item.qty) problems.push({ productId: item.productId, reason: 'less-stock', text: `Only ${product.stock} left, so your bag has ${qty}`, product });
+    const left = choiceStock(product, item.choice);
+    if (left === 0) {
+      problems.push({ productId: item.productId, choice: item.choice ?? null, reason: 'sold-out', text: `${product.options.label} ${item.choice} is sold out`, product });
+      continue;
+    }
+    const qty = Math.min(item.qty, left, MAX_PER_ITEM);
+    if (qty < item.qty) problems.push({ productId: item.productId, choice: item.choice ?? null, reason: 'less-stock', text: `Only ${left} left${hasChoiceStock(product) ? ` in ${product.options.label.toLowerCase()} ${item.choice}` : ''}, so your bag has ${qty}`, product });
     const shopId = product.shop.id;
     if (!shops.has(shopId)) shops.set(shopId, { shop: product.shop, lines: [], subtotal: 0, delivery: DELIVERY_FEE_CENTS });
     const group = shops.get(shopId);
