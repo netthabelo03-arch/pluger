@@ -29,3 +29,4 @@
 | S12-25 | Add to bag | Button clears | Right after adding | The size is no longer selected ("Size: choose one"), the quantity is back to 1 and the button reads "Add 1 to bag · R…", ready for another size. | |
 | S12-26 | Add to bag | Laptop | Same on a laptop | The pop-up sits bottom right, above the bottom bar, without covering it. | |
 | S12-27 | Sizes | Unselect a size | On a product, tap S, then tap S again | First tap selects S ("Size: S"); second tap unselects it ("Size: choose one", button "Add 1 to bag"). | |
+| S12-28 | Photos | All photos on a phone | Open a product with 4 photos on a phone | Small pictures of every photo show under the big one; tapping one shows it big (gold border on the one showing); the ‹ › arrows also show on phones; swiping still works. | |

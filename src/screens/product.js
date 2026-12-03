@@ -78,9 +78,16 @@ export async function renderProduct({ session, route, navigate }) {
   });
   const prev = el('button', { type: 'button', class: 'gallery__arrow gallery__arrow--prev', 'aria-label': 'Previous photo', text: '‹' });
   const next = el('button', { type: 'button', class: 'gallery__arrow gallery__arrow--next', 'aria-label': 'Next photo', text: '›' });
+  // Every photo as a small picture under the big one, so buyers see them all at a glance.
+  const thumbs = paths.map((path, i) => {
+    const t = el('button', { type: 'button', class: 'gallery__thumb', 'aria-label': `Show ${sideOf(i).toLowerCase()}` }, [productPhoto(path, '')]);
+    t.addEventListener('click', () => go(i));
+    return t;
+  });
   function show(i) {
     current = i;
     dots.forEach((d, j) => d.setAttribute('aria-current', String(j === i)));
+    thumbs.forEach((t, j) => t.setAttribute('aria-current', String(j === i)));
     caption.textContent = paths.length > 1 ? `${sideOf(i)} · ${i + 1} of ${paths.length}` : '';
     prev.hidden = i === 0;
     next.hidden = i === paths.length - 1;
@@ -100,7 +107,7 @@ export async function renderProduct({ session, route, navigate }) {
   show(0);
   const gallery = el('div', { class: 'gallery-wrap' }, [
     track,
-    ...(paths.length > 1 ? [prev, next, el('div', { class: 'gallery__bar' }, [el('div', { class: 'gallery__dots' }, dots), caption])] : []),
+    ...(paths.length > 1 ? [prev, next, el('div', { class: 'gallery__bar' }, [el('div', { class: 'gallery__thumbs' }, thumbs), caption])] : []),
   ]);
 
   const message = messageBox();
