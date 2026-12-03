@@ -16,7 +16,7 @@
 | MA-12 | Detail | Splits | Open a 5 km run | 5 split rows; the fastest kilometre's bar is gold. | |
 | MA-13 | Detail | Rename and note | Change the name to "Park run", add "Felt strong", Save | "Saved."; the list shows "Park run". | |
 | MA-14 | Detail | Delete | Delete this run, tap again | Gone from the list and totals. | |
-| MA-15 | Manual | Add by hand | Add a run by hand: 5.2 km, 30:00, yesterday 06:00 | Saved as "added by hand", no route; counts in the week and totals. | |
-| MA-16 | Manual | Typos | 10 km in 10 minutes; empty distance; a date next year | "That is faster than 2:30 per km. Check the time." / "Type the distance in km…" / "Choose when you ran (not in the future)." | |
+| MA-15 | GPS only | No typing in runs | Open My activity | There is no way to add a run by hand; runs come only from Start a run. | |
+| MA-16 | GPS only | Database | Try to save a run without a route, or marked as typed in (database call) | Refused. | |
 | MA-17 | Privacy | Other runners | A second account opens My activity | They see none of the first runner's runs (checked in the database too). | |
 | MA-18 | Privacy | Leaving | Delete the account (Profile) | All of that person's runs are deleted. | |

@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   metresBetween, acceptPoint, paceText, kmText, timeText, thinPath, kmSplits, totals, weeklyKm,
-  personalBests, runName, checkManualRun, createDemoRuns, weekStart,
+  personalBests, runName, createDemoRuns, weekStart,
 } from '../src/community/runs.js';
 
 test('distance between two points', () => {
@@ -56,13 +56,6 @@ test('totals, weekly km, bests and names', () => {
   assert.equal(best.bestWeekKm, 15);
   assert.equal(runName('2026-12-03T05:30:00'), 'Thursday Morning Run');
   assert.equal(runName('2026-12-03T18:30:00'), 'Thursday Evening Run');
-});
-
-test('runs typed in by hand are checked', () => {
-  assert.equal(checkManualRun({ km: '5,2', minutes: 30, startedAt: '2026-12-01T06:00' }).ok, true);
-  assert.match(checkManualRun({ km: '', minutes: 30, startedAt: '2026-12-01T06:00' }).errors.km, /distance/);
-  assert.match(checkManualRun({ km: 10, minutes: 10, startedAt: '2026-12-01T06:00' }).errors.minutes, /faster than 2:30/);
-  assert.match(checkManualRun({ km: 5, minutes: 30, startedAt: '2999-01-01T06:00' }).errors.startedAt, /future/);
 });
 
 test('demo store: each runner sees only their own runs', async () => {

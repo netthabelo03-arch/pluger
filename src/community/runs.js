@@ -1,4 +1,4 @@
-// My activity: runs recorded with the phone's GPS (or added by hand), and the
+// My activity: runs recorded with the phone's GPS (only; no runs typed in by hand), and the
 // maths behind them: distance, pace, kilometre splits and weekly totals.
 // Runs are private to the runner.
 
@@ -132,19 +132,6 @@ export function runName(startedAt) {
   const h = d.getHours();
   const part = h < 5 ? 'Night' : h < 12 ? 'Morning' : h < 17 ? 'Afternoon' : h < 21 ? 'Evening' : 'Night';
   return `${d.toLocaleDateString('en-ZA', { weekday: 'long' })} ${part} Run`;
-}
-
-/** Checks a run typed in by hand (treadmill or forgot the phone). */
-export function checkManualRun({ km, minutes, seconds = 0, startedAt }) {
-  const errors = {};
-  const metres = Math.round(Number(String(km).replace(',', '.')) * 1000);
-  const total = Math.round(Number(minutes) * 60 + Number(seconds || 0));
-  if (!Number.isFinite(metres) || metres < 100 || metres > 300000) errors.km = 'Type the distance in km, like 5 or 5.2.';
-  if (!Number.isFinite(total) || total < 60 || total > 86400) errors.minutes = 'Type how long it took, at least 1 minute.';
-  else if (metres >= 100 && total / (metres / 1000) < 150) errors.minutes = 'That is faster than 2:30 per km. Check the time.';
-  const when = new Date(startedAt);
-  if (Number.isNaN(when.getTime()) || when.getTime() > Date.now() + 60000) errors.startedAt = 'Choose when you ran (not in the future).';
-  return { ok: Object.keys(errors).length === 0, errors, value: { distance_m: metres, duration_s: total, started_at: when.toISOString?.() } };
 }
 
 // ---------------------------------------------------------------- storage

@@ -6,7 +6,7 @@
 
 import {
   acceptPoint, paceText, kmText, timeText, thinPath, kmSplits, totals, weeklyKm, personalBests, runName,
-  checkManualRun, weekStart, listRuns, getRun, saveRun, renameRun, deleteRun,
+  weekStart, listRuns, getRun, saveRun, renameRun, deleteRun,
 } from '../community/runs.js';
 import { screenHead, needLogin } from '../community/ui.js';
 import { friendlyAuthError } from '../auth/errors.js';
@@ -41,29 +41,6 @@ export async function renderActivity({ session, navigate }) {
       el('span', { class: 'act-bar__day', text: b.from.toLocaleDateString('en-ZA', { day: 'numeric', month: 'short' }) }),
     ])));
 
-  // Add a run by hand (treadmill, or the phone stayed home).
-  const km = el('input', { class: 'input', inputmode: 'decimal', 'aria-label': 'Distance in km', placeholder: '5.0' });
-  const mins = el('input', { class: 'input', inputmode: 'numeric', 'aria-label': 'Minutes', placeholder: '30' });
-  const secs = el('input', { class: 'input', inputmode: 'numeric', 'aria-label': 'Seconds', placeholder: '00' });
-  const local = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16);
-  const when = el('input', { class: 'input', type: 'datetime-local', value: local, max: local, 'aria-label': 'When you ran' });
-  const manualMessage = messageBox();
-  const add = el('button', { type: 'submit', class: 'button button--primary button--small', text: 'Save run' });
-  const manual = el('form', { class: 'act-manual' }, [
-    el('label', { class: 'field__label', text: 'Distance (km)' }), km,
-    el('label', { class: 'field__label', text: 'Time (minutes and seconds)' }), el('div', { class: 'act-time' }, [mins, el('span', { text: ':' }), secs]),
-    el('label', { class: 'field__label', text: 'When' }), when,
-    manualMessage.node, add,
-  ]);
-  manual.addEventListener('submit', (event) => {
-    event.preventDefault();
-    const check = checkManualRun({ km: km.value, minutes: mins.value, seconds: secs.value, startedAt: when.value });
-    if (!check.ok) { manualMessage.show(Object.values(check.errors)[0]); return; }
-    whileBusy(add, 'Saving…', async () => {
-      try { const id = await saveRun({ ...check.value, source: 'manual', path: [], splits: [] }, userId); navigate(`#/run/activity/${id}`); } catch (e) { manualMessage.show(friendlyAuthError(e)); }
-    });
-  });
-
   // Every run, newest first, grouped by month.
   const groups = [];
   for (const r of runs) {
@@ -74,7 +51,7 @@ export async function renderActivity({ session, navigate }) {
   const list = groups.length ? groups.flatMap((g) => [
     el('h3', { class: 'act-month', text: `${g.month} · ${kmText(totals(g.runs).metres)} km` }),
     ...g.runs.map((r) => el('a', { href: `#/run/activity/${r.id}`, class: 'act-run' }, [
-      el('div', { class: 'act-run__head' }, [el('b', { text: r.title || runName(r.started_at) }), el('span', { class: 'line__meta', text: `${day(r.started_at)}${r.source === 'manual' ? ' · added by hand' : ''}` })]),
+      el('div', { class: 'act-run__head' }, [el('b', { text: r.title || runName(r.started_at) }), el('span', { class: 'line__meta', text: `${day(r.started_at)}` })]),
       el('div', { class: 'act-run__stats' }, [stat(kmText(r.distance_m), 'km'), stat(paceText(r.duration_s, r.distance_m), 'pace /km'), stat(timeText(r.duration_s), 'time')]),
     ])),
   ]) : [el('p', { class: 'lead', text: 'No runs yet. Press Start a run before you head out, and your runs will show here.' })];
@@ -96,7 +73,6 @@ export async function renderActivity({ session, navigate }) {
         stat(`${kmText(all.metres)} km`, `all time · ${all.runs} run${all.runs === 1 ? '' : 's'}`),
       ]),
     ])] : []),
-    el('details', { class: 'act-card act-add' }, [el('summary', { text: 'Add a run by hand (treadmill, or ran without your phone)' }), manual]),
     el('h2', { class: 'section-title', text: 'Past runs' }),
     ...list,
     tabBar('home'),
@@ -268,7 +244,7 @@ export async function renderRunDetail({ session, navigate, route }) {
     const last = pts.split(' ').at(-1).split(',');
     wrap.innerHTML = `<svg viewBox="0 0 320 220" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><polyline points="${pts}" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="${first[0]}" cy="${first[1]}" r="6" class="act-route__start"/><circle cx="${last[0]}" cy="${last[1]}" r="6" class="act-route__end"/></svg>`;
     return wrap;
-  })() : el('div', { class: 'act-route act-route--none' }, [el('span', { text: run.source === 'manual' ? 'Added by hand: no route.' : 'Not enough GPS points to draw the route.' })]);
+  })() : el('div', { class: 'act-route act-route--none' }, [el('span', { text: 'Not enough GPS points to draw the route.' })]);
 
   const splits = run.splits ?? [];
   const slowest = Math.max(1, ...splits.map((s) => s.seconds));
@@ -302,7 +278,7 @@ export async function renderRunDetail({ session, navigate, route }) {
 
   return [
     screenHead(name, '#/run/activity'),
-    el('p', { class: 'line__meta', text: `${new Date(run.started_at).toLocaleString('en-ZA', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' })}${run.source === 'manual' ? ' · added by hand' : ''}` }),
+    el('p', { class: 'line__meta', text: `${new Date(run.started_at).toLocaleString('en-ZA', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' })}` }),
     el('div', { class: 'act-hero' }, [el('b', { text: kmText(run.distance_m) }), el('span', { text: 'kilometres' })]),
     el('div', { class: 'act-stats act-stats--three' }, [stat(paceText(run.duration_s, run.distance_m), 'avg pace /km'), stat(timeText(run.duration_s), 'time'), stat(String(splits.length || '–'), 'full km')]),
     map,

@@ -754,9 +754,6 @@ button.avatar { border: 0; cursor: pointer; font-family: var(--font-heading); }
 .act-run__head { display: flex; flex-direction: column; gap: 2px; }
 .act-run__stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .act-run__stats .act-stat b { font-size: 18px; }
-.act-manual { display: grid; gap: 8px; margin-top: 8px; max-width: 420px; }
-.act-time { display: flex; align-items: center; gap: 6px; }
-.act-time .input { width: 90px; }
 .act-hero { display: flex; flex-direction: column; }
 .act-hero b { font-family: var(--font-heading); font-weight: 900; font-size: 64px; line-height: 1; font-variant-numeric: tabular-nums; }
 .act-hero span { color: var(--color-text-muted); }
