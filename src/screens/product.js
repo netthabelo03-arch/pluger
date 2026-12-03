@@ -9,7 +9,8 @@ import { productPhoto, stepper } from '../market/ui.js';
 import { loadViewer } from '../viewer.js';
 import { topBar, tabBar } from '../shell.js';
 import { el, messageBox } from '../dom.js';
-import { shopStats, ratingText } from '../market/reviews.js';
+import { shopStats, ratingText, productReviews, averageStars, starsText } from '../market/reviews.js';
+import { reviewCard } from './shop.js';
 import { savedIds, setSaved } from '../market/saved.js';
 import { saveNext } from '../next.js';
 
@@ -27,6 +28,28 @@ export async function renderProduct({ session, route, navigate }) {
   const own = product.shop?.owner_id && product.shop.owner_id === session?.user?.id;
   const rating = el('span', { class: 'shop-box__rating', text: '' });
   shopStats(product.shop_id).then((stats) => { rating.textContent = ratingText(stats); }).catch(() => {});
+
+  // Product reviews: a short score under the price, and every review under the product.
+  const productScore = el('a', { class: 'product-score', href: '#product-reviews' });
+  productScore.hidden = true;
+  productScore.addEventListener('click', (event) => { event.preventDefault(); reviewsBox.scrollIntoView({ behavior: 'smooth' }); });
+  const reviewsBox = el('section', { class: 'stack product-reviews', id: 'product-reviews', 'aria-label': 'Product reviews' }, [
+    el('h2', { class: 'section-title', text: 'Product reviews' }),
+    el('p', { class: 'line__meta', text: 'Loading reviews…' }),
+  ]);
+  productReviews(product.id).then((list) => {
+    const avg = averageStars(list);
+    if (avg !== null) {
+      productScore.textContent = `${starsText(Math.round(avg))} ${avg.toFixed(1)} · ${list.length} review${list.length === 1 ? '' : 's'}`;
+      productScore.hidden = false;
+    }
+    reviewsBox.replaceChildren(
+      el('h2', { class: 'section-title', text: list.length ? `Product reviews (${list.length})` : 'Product reviews' }),
+      ...(list.length
+        ? [el('p', { class: 'review-summary__line' }, [el('b', { text: avg.toFixed(1) }), ` ${starsText(Math.round(avg))} from ${list.length} buyer${list.length === 1 ? '' : 's'}`]), ...list.map((r) => reviewCard(r, product.shop?.name ?? 'The shop'))]
+        : [el('p', { class: 'lead', text: 'No reviews for this product yet. Buyers can review it once their order is delivered.' })]),
+    );
+  }).catch(() => { reviewsBox.hidden = true; });
   // Counts towards "Most popular" (once a day per person, never the shop's owner).
   if (!own && product.status === 'approved') countView(product.id, session?.user?.id ?? null);
   const photos = (product.photos?.length ? product.photos : ['']).map((path, i) => el('div', { class: 'gallery__item' }, [productPhoto(path, `${product.title}, photo ${i + 1}`, { large: true })]));
@@ -86,11 +109,13 @@ export async function renderProduct({ session, route, navigate }) {
       el('p', { class: 'eyebrow', text: categoryLabel(product) }),
       el('div', { class: 'title-row' }, [el('h1', { class: 'title', text: product.title }), ...(own ? [] : [heart])]),
       el('p', { class: 'price', text: formatRand(product.price_cents) }),
+      productScore,
       el('p', { class: product.stock === 0 ? 'stock stock--out' : product.stock <= 3 ? 'stock stock--low' : 'stock', text: stockText }),
     ]),
     el('div', { class: 'stack' }, [holder, add, message.node, view]),
     ...(own ? [el('a', { href: `#/sell/edit/${product.id}`, class: 'button button--quiet', text: 'Edit this product' })] : []),
     el('p', { class: 'body-text', text: product.description }),
+    reviewsBox,
     el('a', { class: 'shop-box shop-box--link', href: `#/shop/${product.shop_id}` }, [
       el('span', { class: 'shop-box__name', text: product.shop?.name ?? '' }),
       rating,

@@ -133,3 +133,28 @@ test('a review needs the buyer name', async () => {
   assert.deepEqual(checkReviewName('  Thabo   Mokoena '), { ok: true, value: 'Thabo Mokoena' });
   assert.equal(checkReviewName('x'.repeat(81)).ok, false);
 });
+
+test('product reviews: choose the shop or a product bought in that order', async () => {
+  const { reviewTargets, averageStars } = await import('../src/market/reviews.js');
+  const part = { id: 'part-1', shop_id: 'shop-1', shop: { name: 'Kasi Kicks' }, lines: [{ product_id: 'p1', title: 'Runner' }, { product_id: 'p1', title: 'Runner' }, { product_id: 'p2', title: 'Slides' }] };
+  assert.deepEqual(reviewTargets(part).map((t) => [t.kind, t.label]), [['shop', 'Kasi Kicks'], ['product', 'Runner'], ['product', 'Slides']], 'the shop first, then each product once');
+  assert.equal(averageStars([]), null);
+  assert.equal(averageStars([{ stars: 5 }, { stars: 4 }]), 4.5);
+
+  const store = memory();
+  store.setItem('hamba.market.v1', JSON.stringify({ shops: [{ id: 'shop-1', owner_id: 'seller', name: 'Kasi Kicks', status: 'approved' }], products: [] }));
+  store.setItem('hamba.orders.v1', JSON.stringify({ orders: [{ id: 'o1', buyer_id: 'buyer', parts: [{ ...part, status: 'delivered', delivered_at: new Date(Date.now() - DAY).toISOString() }] }] }));
+  const r = createDemoReviews(store);
+  await assert.rejects(r.leaveProduct('part-1', 'p9', 5, 'Nice', 'buyer', 'Thabo'), (e) => e.code === '42501', 'only products in the order');
+  await assert.rejects(r.leaveProduct('part-1', 'p1', 5, 'Nice', 'stranger', 'Thabo'), (e) => e.code === '42501');
+  await assert.rejects(r.leaveProduct('part-1', 'p1', 5, 'Nice', 'buyer', ''), (e) => /name/.test(e.message));
+  await r.leaveProduct('part-1', 'p1', 4, 'Fits well', 'buyer', 'thabo mokoena');
+  await r.leaveProduct('part-1', 'p1', 5, 'Fits really well', 'buyer', 'thabo mokoena');
+  await r.leaveProduct('part-1', 'p2', 3, 'OK', 'buyer', 'thabo mokoena');
+  const runner = await r.forProduct('p1');
+  assert.equal(runner.length, 1, 'one review per product per order, changed within 7 days');
+  assert.deepEqual([runner[0].stars, runner[0].comment, runner[0].reviewer_name], [5, 'Fits really well', 'Thabo M.']);
+  assert.equal('buyer_id' in runner[0], false);
+  assert.equal((await r.productForParts(['part-1'])).length, 2);
+  assert.equal((await r.forParts(['part-1'])).length, 0, 'product reviews are not shop reviews');
+});

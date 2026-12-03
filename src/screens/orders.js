@@ -11,7 +11,7 @@ import { friendlyAuthError } from '../auth/errors.js';
 import { loadViewer } from '../viewer.js';
 import { topBar, tabBar } from '../shell.js';
 import { el, whileBusy, messageBox } from '../dom.js';
-import { reviewsForParts, leaveReview, reviewWindow, checkReview, checkReviewName, starsText, STAR_WORDS } from '../market/reviews.js';
+import { reviewTargets, reviewsForParts, productReviewsForParts, leaveReview, leaveProductReview, reviewWindow, checkReview, checkReviewName, starsText, STAR_WORDS } from '../market/reviews.js';
 
 const day = (iso) => new Date(iso).toLocaleDateString('en-ZA', { day: 'numeric', month: 'short', year: 'numeric' });
 
@@ -54,7 +54,8 @@ export async function renderOrder({ session, route, navigate }) {
   if (!order) return [bar, el('p', { class: 'message message--error', role: 'alert', text: 'This order was not found.' }), el('a', { href: '#/orders', class: 'text-link', text: 'Your orders' }), tabBar('orders')];
 
   const message = messageBox();
-  const reviews = await reviewsForParts(order.parts.map((p) => p.id)).catch(() => []);
+  const partIds = order.parts.map((p) => p.id);
+  const [reviews, itemReviews] = await Promise.all([reviewsForParts(partIds).catch(() => []), productReviewsForParts(partIds).catch(() => [])]);
   const head = [
     el('h1', { class: 'title', text: orderNumber(order.id) }),
     el('p', { class: 'lead', text: `${day(order.created_at)} · ${formatRand(order.total_cents)}${order.method === 'test' ? ' · test payment' : ''}` }),
@@ -98,7 +99,7 @@ export async function renderOrder({ session, route, navigate }) {
       ...(part.delivery_cents ? [el('div', { class: 'sum-row sum-row--small' }, [el('span', { text: 'Delivery' }), el('span', { text: formatRand(part.delivery_cents) })])] : [el('p', { class: 'line__meta', text: 'Delivery: arranged with the seller in the messages below.' })]),
       ...actions,
       ...(canMessage(part) ? [messageThread(part, 'buyer', session.user.id, () => navigate(`#/orders/${order.id}`), part.shop?.name)] : []),
-      ...(part.status === 'delivered' ? [reviewBox(part, reviews.find((r) => r.shop_order_id === part.id), session, () => navigate(`#/orders/${order.id}`))] : []),
+      ...(part.status === 'delivered' ? [reviewBox(part, reviews.find((r) => r.shop_order_id === part.id), session, () => navigate(`#/orders/${order.id}`), itemReviews.filter((r) => r.shop_order_id === part.id))] : []),
       ...problems,
       ...(reportBox ? [reportBox] : []),
     ]);
@@ -214,19 +215,22 @@ export function messageThread(part, reader, userId, refresh, shopName = 'The sho
 }
 
 /** Rate the shop once the order is delivered (or change it for 7 days). */
-export function reviewBox(part, review, session, refresh) {
-  const win = reviewWindow(part, review);
+export function reviewBox(part, review, session, refresh, productReviewsList = []) {
   const shopName = part.shop?.name ?? 'the shop';
-  const shown = review ? el('div', { class: 'review review--mine' }, [
-    el('div', { class: 'review__head' }, [el('b', { class: 'review__who', text: review.reviewer_name || 'A Pluger buyer' }), el('span', { class: 'review__stars', 'aria-label': `${review.stars} out of 5 stars`, text: starsText(review.stars) })]),
-    ...(review.comment ? [el('p', { class: 'body-text', text: review.comment })] : []),
-    ...(review.hidden ? [el('p', { class: 'field__hint', text: 'Pluger hid this review from the shop page.' })] : []),
-    ...(review.seller_reply ? [el('p', { class: 'review__reply' }, [el('b', { text: `${shopName} answered: ` }), review.seller_reply])] : []),
-  ]) : null;
-  if (!win.open) {
-    return el('div', { class: 'review-box' }, [el('b', { text: review ? 'Your review' : `Rate ${shopName}` }), ...(shown ? [shown] : []), ...(review ? [] : [el('p', { class: 'field__hint', text: win.why })])]);
-  }
-  let stars = review?.stars ?? 0;
+  const targets = reviewTargets(part);
+  const existingFor = (t) => (t.kind === 'shop' ? review : productReviewsList.find((r) => r.product_id === t.id));
+  const mine = targets.map((t) => ({ t, r: existingFor(t) })).filter((x) => x.r);
+
+  const shown = mine.map(({ t, r }) => el('div', { class: 'review review--mine' }, [
+    el('span', { class: 'line__meta', text: t.kind === 'shop' ? `Shop review: ${t.label}` : `Product review: ${t.label}` }),
+    el('div', { class: 'review__head' }, [el('b', { class: 'review__who', text: r.reviewer_name || 'A Pluger buyer' }), el('span', { class: 'review__stars', 'aria-label': `${r.stars} out of 5 stars`, text: starsText(r.stars) })]),
+    ...(r.comment ? [el('p', { class: 'body-text', text: r.comment })] : []),
+    ...(r.hidden ? [el('p', { class: 'field__hint', text: 'Pluger hid this review.' })] : []),
+    ...(r.seller_reply ? [el('p', { class: 'review__reply' }, [el('b', { text: `${shopName} answered: ` }), r.seller_reply])] : []),
+  ]));
+
+  let target = null;
+  let stars = 0;
   const buttons = [1, 2, 3, 4, 5].map((n) => {
     const b = el('button', { type: 'button', class: 'star', 'aria-label': `${n} star${n === 1 ? '' : 's'}: ${STAR_WORDS[n]}`, 'aria-pressed': 'false', text: '★' });
     b.addEventListener('click', () => { stars = n; paint(); });
@@ -237,32 +241,66 @@ export function reviewBox(part, review, session, refresh) {
     buttons.forEach((b, i) => { b.classList.toggle('star--on', i < stars); b.setAttribute('aria-pressed', String(i < stars)); });
     word.textContent = stars ? STAR_WORDS[stars] : 'Tap the stars';
   }
-  paint();
   const nameInput = el('input', { class: 'input', type: 'text', maxlength: '80', autocomplete: 'name', 'aria-label': 'Your name', placeholder: 'Your name, e.g. Thabo Mokoena' });
-  nameInput.value = review?.reviewer_name && review.reviewer_name !== 'A Pluger buyer' ? review.reviewer_name : '';
-  const comment = el('textarea', { class: 'input', rows: '3', maxlength: '500', 'aria-label': `Your review of ${shopName}`, placeholder: 'Optional: how was the item, the packing and the seller?' });
-  comment.value = review?.comment ?? '';
+  const named = mine.find((x) => x.r.reviewer_name && x.r.reviewer_name !== 'A Pluger buyer');
+  nameInput.value = named ? named.r.reviewer_name : '';
+  const comment = el('textarea', { class: 'input', rows: '3', maxlength: '500', 'aria-label': 'Your review', placeholder: 'Optional: what did you like or not like?' });
   const error = el('p', { class: 'field__error', role: 'alert' });
   error.hidden = true;
-  const send = el('button', { type: 'submit', class: 'button button--primary button--small', text: review ? 'Update review' : 'Send review' });
-  const form = el('form', { class: 'review-form', novalidate: '' }, [
+  const closed = el('p', { class: 'field__hint' });
+  closed.hidden = true;
+  const send = el('button', { type: 'submit', class: 'button button--primary button--small', text: 'Send review' });
+  const fields = el('div', { class: 'review-form__fields' }, [
     el('div', { class: 'stars', role: 'group', 'aria-label': 'Stars' }, [...buttons, word]),
     el('label', { class: 'field__label', text: 'Your name' }), nameInput,
     comment, error, send,
-    el('p', { class: 'field__hint', text: 'Shown on the shop page as your first name and last initial (like "Thabo M.") with "Verified buyer". You can change it for 7 days.' }),
+    el('p', { class: 'field__hint', text: 'Shown as your first name and last initial (like "Thabo M.") with "Verified buyer". You can change it for 7 days.' }),
+  ]);
+  fields.hidden = true;
+
+  const choices = targets.map((t, i) => {
+    const input = el('input', { type: 'radio', name: `review-target-${part.id}`, value: String(i) });
+    input.addEventListener('change', () => pick(t));
+    return el('label', { class: 'review-choice' }, [input, el('span', {}, [el('b', { text: t.kind === 'shop' ? 'The shop' : 'Product' }), el('span', { class: 'line__meta', text: t.label })])]);
+  });
+  function pick(t) {
+    target = t;
+    const r = existingFor(t);
+    const win = reviewWindow(part, r);
+    stars = r?.stars ?? 0;
+    comment.value = r?.comment ?? '';
+    comment.placeholder = t.kind === 'shop' ? 'Optional: how were the packing, the messages and the seller?' : 'Optional: how is the product? Size, quality, does it look like the photos?';
+    send.textContent = r ? 'Update review' : 'Send review';
+    error.hidden = true;
+    paint();
+    fields.hidden = !win.open;
+    closed.hidden = win.open;
+    closed.textContent = win.why ?? '';
+  }
+
+  const form = el('form', { class: 'review-form', novalidate: '' }, [
+    el('fieldset', { class: 'review-choices' }, [el('legend', { class: 'field__label', text: 'What are you reviewing?' }), ...choices]),
+    closed, fields,
   ]);
   form.addEventListener('submit', (event) => {
     event.preventDefault();
+    if (!target) { error.textContent = 'Choose the shop or a product to review.'; error.hidden = false; return; }
     const check = checkReview({ stars, comment: comment.value });
     if (!check.ok) { error.textContent = Object.values(check.errors)[0]; error.hidden = false; return; }
     const nameCheck = checkReviewName(nameInput.value);
     if (!nameCheck.ok) { error.textContent = nameCheck.error; error.hidden = false; nameInput.focus(); return; }
     whileBusy(send, 'Sending…', async () => {
-      try { await leaveReview(part.id, check.value.stars, check.value.comment, session.user.id, nameCheck.value); refresh(); } catch (e) { error.textContent = friendlyAuthError(e); error.hidden = false; }
+      try {
+        if (target.kind === 'shop') await leaveReview(part.id, check.value.stars, check.value.comment, session.user.id, nameCheck.value);
+        else await leaveProductReview(part.id, target.id, check.value.stars, check.value.comment, session.user.id, nameCheck.value);
+        refresh();
+      } catch (e) { error.textContent = friendlyAuthError(e); error.hidden = false; }
     });
   });
-  return el('details', { class: 'review-box', ...(review ? {} : { open: '' }) }, [
-    el('summary', { text: review ? `Your review: ${starsText(review.stars)} (tap to change)` : `Rate ${shopName}` }),
+  const open = mine.length < targets.length;
+  return el('details', { class: 'review-box', ...(open ? { open: '' } : {}) }, [
+    el('summary', { text: mine.length ? `Your reviews (${mine.length}) · write or change one` : `Review this order` }),
+    ...shown,
     form,
   ]);
 }

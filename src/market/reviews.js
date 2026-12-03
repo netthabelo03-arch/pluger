@@ -10,6 +10,8 @@ export const REVIEW_KEY = 'pluger.reviews.v1';
 export const EDIT_DAYS = 7;
 export const REVIEW_WITHIN_DAYS = 60;
 const DAY = 86400000;
+const PRODUCT_REVIEW_KEY = 'pluger.product-reviews.v1';
+const PRODUCT_REVIEW_COLUMNS = 'id, shop_order_id, product_id, shop_id, reviewer_name, stars, comment, hidden, created_at, updated_at';
 const REVIEW_COLUMNS = 'id, shop_order_id, shop_id, reviewer_name, stars, comment, seller_reply, replied_at, flagged, hidden, created_at, updated_at';
 
 export const STAR_WORDS = ['', 'Bad', 'Poor', 'OK', 'Good', 'Great'];
@@ -85,6 +87,14 @@ export function shortName(fullName) {
   return `${first}${last}`.slice(0, 40);
 }
 
+/** What a buyer can review on one delivered shop order: the shop, or each product they bought. */
+export function reviewTargets(part) {
+  const seen = new Set();
+  const products = (part.lines ?? []).filter((l) => !seen.has(l.product_id) && seen.add(l.product_id))
+    .map((l) => ({ kind: 'product', id: l.product_id, label: l.title }));
+  return [{ kind: 'shop', id: part.shop_id, label: part.shop?.name ?? 'the shop' }, ...products];
+}
+
 export function createDemoReviews(storage = globalThis.localStorage) {
   const read = (key, fallback) => { try { return JSON.parse(storage.getItem(key)) ?? fallback; } catch { return fallback; } };
   const load = () => read(REVIEW_KEY, []);
@@ -150,6 +160,30 @@ export function createDemoReviews(storage = globalThis.localStorage) {
       const r = list.find((x) => x.id === reviewId);
       if (r) Object.assign(r, { hidden: hide, flagged: false });
       save(list);
+    },
+    async leaveProduct(partId, productId, stars, comment, userId, name) {
+      const { order, part } = findPart(partId);
+      if (!part || order.buyer_id !== userId) throw { code: '42501' };
+      if (!(part.lines ?? []).some((l) => l.product_id === productId)) throw { code: '42501', message: 'You did not buy this product in this order' };
+      const check = checkReview({ stars, comment });
+      if (!check.ok) throw { code: '22023', message: Object.values(check.errors)[0] };
+      const nameCheck = checkReviewName(name);
+      if (!nameCheck.ok) throw { code: '22023', message: nameCheck.error };
+      const list = read(PRODUCT_REVIEW_KEY, []);
+      const existing = list.find((r) => r.shop_order_id === partId && r.product_id === productId);
+      const win = reviewWindow(part, existing);
+      if (!win.open) throw { code: '22023', message: win.why };
+      const now = new Date().toISOString();
+      const fields = { stars: check.value.stars, comment: check.value.comment, reviewer_name: shortName(nameCheck.value), updated_at: now };
+      if (existing) Object.assign(existing, fields);
+      else list.unshift({ id: crypto.randomUUID(), shop_order_id: partId, product_id: productId, shop_id: part.shop_id, buyer_id: userId, hidden: false, created_at: now, ...fields });
+      storage.setItem(PRODUCT_REVIEW_KEY, JSON.stringify(list));
+    },
+    async productForParts(partIds) {
+      return read(PRODUCT_REVIEW_KEY, []).filter((r) => partIds.includes(r.shop_order_id)).map(({ buyer_id, ...r }) => r);
+    },
+    async forProduct(productId, limit = 50) {
+      return read(PRODUCT_REVIEW_KEY, []).filter((r) => r.product_id === productId && !r.hidden).slice(0, limit).map(({ buyer_id, ...r }) => r);
     },
     async stats(shopId) {
       const visible = load().filter((r) => r.shop_id === shopId && !r.hidden);
@@ -217,6 +251,28 @@ const supabaseReviews = {
     const { error } = await client.rpc('decide_review', { review: reviewId, hide });
     if (error) throw error;
   },
+  async leaveProduct(partId, productId, stars, comment, _userId, name) {
+    const check = checkReview({ stars, comment });
+    if (!check.ok) throw { code: '22023', message: Object.values(check.errors)[0] };
+    const nameCheck = checkReviewName(name);
+    if (!nameCheck.ok) throw { code: '22023', message: nameCheck.error };
+    const client = await getClient();
+    const { error } = await client.rpc('leave_product_review', { shop_order: partId, product: productId, stars: check.value.stars, comment: check.value.comment, name: nameCheck.value });
+    if (error) throw error;
+  },
+  async productForParts(partIds) {
+    if (!partIds.length) return [];
+    const client = await getClient();
+    const { data, error } = await client.from('product_reviews').select(PRODUCT_REVIEW_COLUMNS).in('shop_order_id', partIds);
+    if (error) throw error;
+    return data;
+  },
+  async forProduct(productId, limit = 50) {
+    const client = await getClient();
+    const { data, error } = await client.from('product_reviews').select(PRODUCT_REVIEW_COLUMNS).eq('product_id', productId).eq('hidden', false).order('created_at', { ascending: false }).limit(limit);
+    if (error) throw error;
+    return data;
+  },
   async stats(shopId) {
     const client = await getClient();
     const { data, error } = await client.rpc('shop_stats', { shop: shopId });
@@ -236,3 +292,12 @@ export const flagReview = (reviewId, reason, userId) => use().flag(reviewId, rea
 export const flaggedReviews = () => use().flagged();
 export const decideReview = (reviewId, hide) => use().decide(reviewId, hide);
 export const shopStats = (shopId) => use().stats(shopId);
+export const leaveProductReview = (partId, productId, stars, comment, userId, name) => use().leaveProduct(partId, productId, stars, comment, userId, name);
+export const productReviewsForParts = (partIds) => use().productForParts(partIds);
+export const productReviews = (productId, limit) => use().forProduct(productId, limit);
+
+/** Average stars of a list of reviews, to one decimal, or null when there are none. */
+export function averageStars(reviews) {
+  if (!reviews.length) return null;
+  return Math.round((reviews.reduce((sum, r) => sum + r.stars, 0) / reviews.length) * 10) / 10;
+}
