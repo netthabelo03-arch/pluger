@@ -15,8 +15,16 @@ function page(key) {
     ...(COMPANY.reviewed ? [] : [el('p', { class: 'notice', text: 'Draft: Pluger’s pilot version. It will be checked by a lawyer before Pluger opens to everyone.' })]),
     el('p', { class: 'lead', text: doc.intro }),
     ...doc.sections.flatMap((s) => [
-      el('h2', { class: 'section-title', text: s.heading }),
-      el('ul', { class: 'plain-list' }, s.points.map((text) => el('li', { text }))),
+      // Terms that limit Pluger's risk are shown in a marked box, so nobody can miss them.
+      ...(s.important
+        ? [el('section', { class: 'legal-important' }, [
+          el('h2', { class: 'section-title', text: s.heading }),
+          el('ul', { class: 'plain-list' }, s.points.map((text) => el('li', { text }))),
+        ])]
+        : [
+          el('h2', { class: 'section-title', text: s.heading }),
+          el('ul', { class: 'plain-list' }, s.points.map((text) => el('li', { text }))),
+        ]),
     ]),
     linkTo('#/', 'Back to Home'),
   ];

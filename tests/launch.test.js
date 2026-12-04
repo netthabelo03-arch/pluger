@@ -120,6 +120,16 @@ test('legal pages carry the version and the laws they rely on', () => {
   assert.match(text('privacy'), /POPIAComplaints@inforegulator\.org\.za/);
   assert.match(text('terms'), /10111/);
   assert.match(text('seller-terms'), /14%/);
+  // Terms that limit Pluger's risk are marked, so the page can point them out (CPA section 49).
+  for (const key of ['terms', 'seller-terms']) {
+    const marked = LEGAL_PAGES[key](COMPANY).sections.filter((s) => s.important);
+    assert.equal(marked.length, 1, key);
+    assert.match(JSON.stringify(marked), /gross negligence/);
+  }
+  assert.match(text('terms'), /Respect for faith and belief/);
+  assert.match(text('terms'), /because of their religion/);
+  assert.match(text('seller-terms'), /not Pluger’s employee/);
+  assert.match(text('privacy'), /does not ask for or record your religion/);
 });
 
 test('missing company details are listed until filled in', () => {
