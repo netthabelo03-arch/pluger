@@ -14,6 +14,7 @@ import { input, textArea, showErrors, productPhoto } from '../market/ui.js';
 import { showPhone } from '../auth/validate.js';
 import { friendlyAuthError } from '../auth/errors.js';
 import { loadViewer, forgetViewer } from '../viewer.js';
+import { salonDashboard } from './salon.js';
 import { topBar, tabBar } from '../shell.js';
 import { el, messageBox, whileBusy, linkTo } from '../dom.js';
 import { acceptTerms } from '../auth/api.js';
@@ -183,7 +184,7 @@ function sendChecksForm({ shop, session, navigate }) {
   return form;
 }
 
-export async function renderSell({ session, navigate }) {
+export async function renderSell({ session, navigate, route }) {
   const [{ profile }, shop] = await Promise.all([loadViewer(session), myShop(session.user.id)]);
   const bar = topBar({ profile, session });
 
@@ -255,6 +256,24 @@ export async function renderSell({ session, navigate }) {
     el('span', { class: 'field__hint', text: `The limits lift after ${NEW_SELLER.ordersToGraduate} successful orders.` }),
   ]);
 
+
+  if (salon && shop.status === 'approved') {
+    if (route?.screen === 'sell-products') {
+      return [
+        bar,
+        el('a', { href: '#/sell', class: 'back-link', text: '‹ My salon' }),
+        el('h1', { class: 'title', text: `Products I sell (${products.length})` }),
+        el('p', { class: 'lead', text: 'Only if your salon also sells things, like edge control. You deliver them to buyers like any shop (courier, or they collect).' }),
+        ...(room.ok ? [el('a', { href: '#/sell/new', class: 'button button--primary', text: 'Add a product' })] : []),
+        list,
+        el('div', { class: 'link-row' }, [el('a', { href: '#/sell/orders', class: 'button button--quiet', text: 'Orders to send' }), el('a', { href: '#/sell/wallet', class: 'button button--quiet', text: 'Wallet' })]),
+        el('p', { class: 'field__hint', text: `Pluger takes no cut on your services. On products it keeps ${Math.round(COMMISSION_RATE * 100)}% of the price.` }),
+        tabBar('sell'),
+      ];
+    }
+    return [bar, ...(await salonDashboard({ shop, userId: session.user.id, productCount: products.length })), tabBar('sell')];
+  }
+
   return [
     bar,
     el('div', { class: 'stack' }, [
@@ -277,21 +296,6 @@ export async function renderSell({ session, navigate }) {
       ]),
     ] : []),
     ...(salon && shop.status === 'approved' ? [
-      // A salon's own menu: only what a salon uses. On a laptop the same links sit in the menu on the left.
-      el('a', { href: '#/sell/service/new', class: 'button button--primary', text: 'Add a product or service' }),
-      el('div', { class: 'feature-cards' }, [
-        menuCard('#/sell/bookings', 'Bookings', 'Today, the week, private requests'),
-        menuCard('#/sell/salon', 'Services', 'Services, stylists and hours'),
-        menuCard('#/sell/details', 'Salon details', 'Address, private sessions, paying'),
-        menuCard('#/sell/plan', 'Advert plan', 'Your plan and payments'),
-        menuCard('#/sell/shop', 'Salon page look', 'Logo, and a picture or video'),
-        menuCard('#/sell/wallet', 'Wallet', 'Money from products you sell'),
-        ...(true ? [menuCard('#/sell/orders', 'Orders to send', 'Deliver products, add tracking numbers', true)] : []),
-      ]),
-      el('h2', { class: 'section-title', text: `Products I sell (${products.length})` }),
-      ...(products.length ? [list] : [el('p', { class: 'lead', text: 'Only if your salon also sells things, like edge control. You deliver them to buyers like any shop (courier, or they collect).' })]),
-      ...(room.ok ? [el('a', { href: '#/sell/new', class: 'text-link', text: 'Add a product' })] : []),
-      el('p', { class: 'field__hint', text: `Pluger takes no cut on your services. On products it keeps ${Math.round(COMMISSION_RATE * 100)}% of the price.` }),
     ] : [
     ...(shop.status === 'approved' ? [el('div', { class: 'feature-cards' }, [
       menuCard('#/sell/orders', 'Orders to send', 'Add tracking numbers'),

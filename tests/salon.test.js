@@ -268,8 +268,11 @@ test('demo: options, buffer after, who does it, and private session requests', a
 
 test('a salon owner gets the salon menu, a shop owner the shop menu', async () => {
   const { menuLinks } = await import('../src/shell.js');
-  const salon = menuLinks({ role: 'seller', shop_kind: 'salon' }, false).map((l) => l.text);
-  assert.deepEqual(salon.slice(0, 9), ['Profile', 'My salon', 'Bookings', 'Add product or service', 'Services, stylists, hours', 'Salon details', 'Advert plan', 'Salon page look', 'Wallet']);
+  const links = menuLinks({ role: 'seller', shop_kind: 'salon', shop_id: 's1' }, false);
+  const salon = links.map((l) => l.text);
+  assert.deepEqual(links.filter((l) => l.group === 'salon').map((l) => l.text), ['Bookings', 'Services and prices', 'Stylists', 'Salon details', 'Opening hours', 'Advert plan', 'Salon page look', 'Reviews']);
+  assert.deepEqual(links.filter((l) => l.group === 'products').map((l) => l.text), ['Products I sell', 'Orders to send', 'Wallet']);
+  assert.equal(links.find((l) => l.text === 'Bookings').href, '#/sell', 'My salon opens on Bookings');
   assert.equal(salon.includes('My shop'), false);
   const shop = menuLinks({ role: 'seller', shop_kind: 'shop' }, false).map((l) => l.text);
   assert.deepEqual(shop.slice(0, 3), ['Profile', 'My shop', 'Wallet']);

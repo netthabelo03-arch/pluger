@@ -54,16 +54,19 @@ export function menuLinks(profile, admin) {
   const links = [{ href: '#/profile', text: 'Profile' }];
   // "My shop" only for people who chose "Shop and sell" in their profile.
   if (profile?.role === 'seller' && profile.shop_kind === 'salon') {
-    // A salon gets its own menu: only what a salon uses.
+    // A salon gets its own menu: only what a salon uses (grouped under "My salon" on laptops).
     links.push(
-      { href: '#/sell', text: 'My salon' },
-      { href: '#/sell/bookings', text: 'Bookings' },
-      { href: '#/sell/service/new', text: 'Add product or service' },
-      { href: '#/sell/salon', text: 'Services, stylists, hours' },
-      { href: '#/sell/details', text: 'Salon details' },
-      { href: '#/sell/plan', text: 'Advert plan' },
-      { href: '#/sell/shop', text: 'Salon page look' },
-      { href: '#/sell/wallet', text: 'Wallet' },
+      { href: '#/sell', text: 'Bookings', group: 'salon', icon: 'calendar', count: 'today' },
+      { href: '#/sell/salon', text: 'Services and prices', group: 'salon', icon: 'scissors', count: 'services' },
+      { href: '#/sell/salon?stylists', text: 'Stylists', group: 'salon', icon: 'person', count: 'stylists' },
+      { href: '#/sell/details', text: 'Salon details', group: 'salon', icon: 'home' },
+      { href: '#/sell/salon?hours', text: 'Opening hours', group: 'salon', icon: 'clock' },
+      { href: '#/sell/plan', text: 'Advert plan', group: 'salon', icon: 'star', count: 'plan' },
+      { href: '#/sell/shop', text: 'Salon page look', group: 'salon', icon: 'look' },
+      ...(profile.shop_id ? [{ href: `#/shop/${profile.shop_id}`, text: 'Reviews', group: 'salon', icon: 'chat', count: 'reviews' }] : []),
+      { href: '#/sell/products', text: 'Products I sell', group: 'products', icon: 'orders', count: 'products' },
+      { href: '#/sell/orders', text: 'Orders to send', group: 'products', icon: 'bag' },
+      { href: '#/sell/wallet', text: 'Wallet', group: 'products', icon: 'wallet' },
     );
   } else if (profile?.role === 'seller') links.push({ href: '#/sell', text: 'My shop' }, { href: '#/sell/wallet', text: 'Wallet' });
   links.push({ href: '#/orders', text: 'My orders' }, { href: '#/bookings', text: 'My bookings' }, { href: '#/saved', text: 'Saved' });
@@ -76,7 +79,14 @@ export function menuLinks(profile, admin) {
 }
 
 /** The page a menu link points to, or a page inside it (#/sell for #/sell/orders). */
-const matches = (href) => window.location.hash === href || (href !== '#/' && window.location.hash.startsWith(`${href}/`));
+/** Pages without a menu link of their own count as the nearest one (adding a service is part of Services). */
+function here() {
+  const hash = window.location.hash;
+  if (hash.startsWith('#/sell/service')) return '#/sell/salon';
+  if (hash.startsWith('#/sell/new') || hash.startsWith('#/sell/edit')) return '#/sell/products';
+  return hash;
+}
+const matches = (href) => here() === href || (href !== '#/' && here().startsWith(`${href}/`));
 /** Only the closest link is marked (Bookings, not also My salon, on #/sell/bookings). */
 const isCurrent = (href, all = [href]) => matches(href) && !all.some((other) => other !== href && other.length > href.length && matches(other));
 
@@ -92,6 +102,67 @@ function logOutButton(button, error, after = () => {}) {
     }
   }));
 }
+
+const MENU_ICONS = {
+  calendar: '<rect x="4" y="5" width="16" height="15" rx="2"></rect><path d="M4 10h16M9 3v4M15 3v4"></path>',
+  scissors: '<circle cx="7" cy="7" r="2.5"></circle><circle cx="7" cy="17" r="2.5"></circle><path d="M9 8.5L20 18M9 15.5L20 6"></path>',
+  person: '<circle cx="12" cy="8" r="4"></circle><path d="M4 21a8 8 0 0 1 16 0"></path>',
+  clock: '<circle cx="12" cy="12" r="8.5"></circle><path d="M12 7v5l3 2"></path>',
+  star: '<path d="M12 3l2.7 5.6 6.1.8-4.5 4.2 1.2 6-5.5-3-5.5 3 1.2-6L3.2 9.4l6.1-.8z"></path>',
+  look: '<rect x="4" y="5" width="16" height="14" rx="2"></rect><path d="M10 5v14"></path>',
+  chat: '<path d="M5 5h14v10H10l-5 4z"></path>',
+  wallet: '<rect x="3" y="6" width="18" height="13" rx="2"></rect><path d="M16 12.5h2"></path>',
+};
+
+/** The side menu's links: a salon's pages grouped under "My salon" with counts, then the person's own pages. */
+function navGroups(links, session) {
+  const all = links.map((l) => l.href);
+  const item = ({ href, text, icon: glyph, count }) => {
+    const link = el('a', { href, class: 'user-menu__item' }, [
+      ...(glyph ? [icon(MENU_ICONS[glyph] ?? ICONS[glyph], 18)] : []),
+      el('span', { class: 'side-nav__text', text }),
+      ...(count ? [el('span', { class: 'side-nav__count', 'data-count': count })] : []),
+    ]);
+    if (isCurrent(href, all)) link.setAttribute('aria-current', 'page');
+    return link;
+  };
+  const of = (group) => links.filter((l) => l.group === group);
+  const salon = of('salon');
+  if (!salon.length) return [el('div', { class: 'side-nav__items' }, links.map(item))];
+  const box = el('div', { class: 'side-nav__items side-nav__items--salon' }, salon.map(item));
+  const products = el('div', { class: 'side-nav__items' }, of('products').map(item));
+  fillSalonCounts(session, [box, products]);
+  return [
+    el('span', { class: 'side-nav__label', text: 'My salon' }),
+    box,
+    el('div', { class: 'side-nav__rule' }),
+    products,
+    el('span', { class: 'side-nav__hint', text: 'Only if your salon also sells things, like edge control.' }),
+    el('div', { class: 'side-nav__rule' }),
+    el('div', { class: 'side-nav__items' }, links.filter((l) => !l.group).map(item)),
+  ];
+}
+
+let countsCache = { userId: null, at: 0, counts: null };
+/** Fills the numbers beside the salon's menu links (today's bookings, services, stylists, plan, reviews, products). */
+async function fillSalonCounts(session, boxes) {
+  const userId = session?.user?.id;
+  if (!userId) return;
+  try {
+    if (countsCache.userId !== userId || Date.now() - countsCache.at > 20000 || !countsCache.counts) {
+      const { salonMenuCounts } = await import('./market/salon.js');
+      countsCache = { userId, at: Date.now(), counts: await salonMenuCounts(userId) };
+    }
+    for (const box of boxes) {
+      for (const span of box.querySelectorAll('[data-count]')) {
+        const value = countsCache.counts[span.dataset.count];
+        span.textContent = value === 0 || value ? String(value) : '';
+      }
+    }
+  } catch { /* the menu works without numbers */ }
+}
+/** After a change (a new booking, service…), the next menu draws fresh numbers. */
+export function refreshSalonCounts() { countsCache = { userId: null, at: 0, counts: null }; }
 
 /**
  * On laptops the account menu sits on the left of every signed-in screen,
@@ -110,11 +181,7 @@ export function sideNav({ profile, session, admin = false }) {
       el('b', { text: profile?.full_name?.trim() || name }),
       el('span', { text: session.user?.email ?? '' }),
     ]),
-    el('div', { class: 'side-nav__items' }, menuLinks(profile, admin === true).map(({ href, text }, _i, all) => {
-      const link = el('a', { href, class: 'user-menu__item', text });
-      if (isCurrent(href, all.map((l) => l.href))) link.setAttribute('aria-current', 'page');
-      return link;
-    })),
+    ...navGroups(menuLinks(profile, admin === true), session),
     logOut,
     error,
   ]);

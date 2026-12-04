@@ -53,6 +53,7 @@ const SCREENS = {
   bag: renderBag,
   checkout: renderCheckout,
   sell: renderSell,
+  'sell-products': renderSell,
   'sell-shop': renderSellShop,
   'sell-new': renderProductEdit,
   'sell-edit': renderProductEdit,

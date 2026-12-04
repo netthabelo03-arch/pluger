@@ -1045,3 +1045,30 @@ div.plan-card { cursor: default; }
 .tag-chip { padding: 6px 12px; border-radius: 999px; background: var(--color-surface); font-size: 13px; }
 .card-box--soft { background: var(--color-accent-soft); border-color: transparent; }
 .appt--ask { padding: 12px; border: 1px solid var(--color-accent); border-radius: 14px; }
+
+/* ---------------------------------------------------------------- My salon: menu and dashboard */
+.side-nav__label { padding: 6px 12px 4px; font-size: 12px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; color: var(--color-link); }
+.side-nav__rule { height: 1px; margin: 10px 4px; background: var(--color-line); }
+.side-nav__hint { padding: 2px 12px 0; font-size: 12px; line-height: 1.35; color: var(--color-text-muted); }
+.side-nav .user-menu__item { gap: 10px; }
+.side-nav .user-menu__item svg { flex: none; }
+.side-nav__text { flex: 1; min-width: 0; }
+.side-nav__count { flex: none; font-size: 12px; font-weight: 700; color: var(--color-text-muted); }
+@media (min-width: 1024px) {
+  .side-nav .side-nav__items--salon .user-menu__item[aria-current="page"] { background: var(--color-text); color: var(--color-ground); }
+  .side-nav .side-nav__items--salon .user-menu__item[aria-current="page"] .side-nav__count { color: var(--color-accent); }
+  .salon-cards { display: none; }
+}
+.dash-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.dash-head .title { margin: 0; }
+.dash-head__add { width: auto; min-height: 48px; padding: 0 20px; }
+.dash-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+@media (min-width: 760px) { .dash-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.dash-stat { display: flex; flex-direction: column; gap: 2px; padding: 14px; border-radius: 14px; background: var(--color-surface); color: var(--color-text); text-decoration: none; }
+.dash-stat b { font-size: 22px; }
+.dash-stat span { font-size: 12px; color: var(--color-text-muted); }
+.dash-list { display: flex; flex-direction: column; border: 1px solid var(--color-line); border-radius: var(--radius-card); overflow: hidden; }
+.dash-row { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-bottom: 1px solid var(--color-line); color: var(--color-text); text-decoration: none; }
+.dash-row:last-child { border-bottom: 0; }
+.dash-row .appt__body { gap: 2px; }
+.dash-empty { margin: 0; padding: 20px 16px; color: var(--color-text-muted); }

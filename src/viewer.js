@@ -19,7 +19,7 @@ export async function loadViewer(session) {
   const [loaded, admin] = await Promise.all([getProfile(userId).catch(() => null), isAdmin().catch(() => false)]);
   // Sellers whose shop is a salon get the salon's menu (shell.js).
   const shop = loaded?.role === 'seller' ? await myShop(userId).catch(() => null) : null;
-  const profile = loaded && shop ? { ...loaded, shop_kind: shop.kind ?? 'shop' } : loaded;
+  const profile = loaded && shop ? { ...loaded, shop_kind: shop.kind ?? 'shop', shop_id: shop.id } : loaded;
   const viewer = { profile, admin };
   if (admin && isDemo()) markDemoAdmin(userId);
   if (profile !== null) cached = { userId, viewer };

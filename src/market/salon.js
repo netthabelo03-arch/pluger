@@ -802,3 +802,23 @@ export const setOffer = (userId, text) => use().setOffer(userId, text);
 export const adminSalons = () => use().adminSalons();
 export const setPlanPrices = (prices) => use().setPlanPrices(prices);
 export const markPlanPaid = (shopId) => use().markPlanPaid(shopId);
+
+/** Numbers for the salon owner's menu and dashboard. */
+export async function salonMenuCounts(userId) {
+  const { myShop: mine, shopProducts } = await import('./api.js');
+  const { shopStats } = await import('./reviews.js');
+  const shop = await mine(userId);
+  if (!shop) return {};
+  const today = bookingDays(new Date(), 1)[0].date;
+  const [details, bookings, stats, products] = await Promise.all([
+    salonDetails(shop.id, userId).catch(() => ({ services: [], stylists: [] })),
+    salonBookings(userId, shop.id, sastMoment(today, '00:00').toISOString(), sastMoment(today, '23:59').toISOString()).catch(() => []),
+    shopStats(shop.id).catch(() => null),
+    shopProducts(shop.id).catch(() => []),
+  ]);
+  return {
+    today: bookings.filter((b) => ['booked', 'arrived', 'requested'].includes(b.status)).length,
+    services: details.services.length, stylists: details.stylists.length,
+    plan: planStatus(shop) === 'none' ? '' : planName(shop.plan), reviews: Number(stats?.reviews ?? 0), products: products.length,
+  };
+}
