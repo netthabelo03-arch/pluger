@@ -79,7 +79,7 @@ export async function salonPanels(shop, { userId, own }) {
     services.length ? list : el('p', { class: 'lead', text: own ? 'No services yet. Add your first one.' : 'No services listed yet.' }),
     el('div', { class: 'salon-how' }, [
       el('b', { text: 'How booking works' }),
-      el('span', { text: `Booking is free. Choose a time here and pay the salon on the day${pays.length ? ` (${pays.join(', ').toLowerCase()})` : ''}. Move or cancel up to 24 hours before. Nothing is delivered: you go to the salon${shop.private_on ? ', or ask for a private session' : ''}.` }),
+      el('span', { text: `Booking is free. Choose a time here and pay the salon on the day${pays.length ? ` (${pays.join(', ').toLowerCase()})` : ''}. Move or cancel up to 24 hours before.` }),
       ...(shop.private_on ? [el('span', { text: `Private sessions: ${shop.private_where === 'closed' ? 'the salon closes for you alone' : `at your place${shop.private_areas ? ` in ${shop.private_areas}` : ''}`}${shop.private_fee_cents ? `, ${formatRand(shop.private_fee_cents)} extra` : ''}. The salon answers each request.` })] : []),
     ]),
     ...(extras.length ? [el('div', { class: 'chip-list' }, extras.map((x) => el('span', { class: 'tag-chip', text: x })))] : []),

@@ -330,7 +330,7 @@ export async function renderSalonDetails({ session, navigate }) {
     bar,
     back('#/sell', 'My salon'),
     el('h1', { class: 'title', text: 'Salon details' }),
-    el('p', { class: 'lead', text: 'Clients book on Pluger and come to you, or ask for a private session. Nothing is delivered, so we only need where and how you work.' }),
+    el('p', { class: 'lead', text: 'Clients book your services on Pluger and come to you, or ask for a private session. Products you sell are delivered like any shop’s; this page is about where and how you do your services.' }),
     el('div', { class: 'card-box stack' }, [
       el('b', { text: shop.name }),
       el('span', { class: 'line__meta', text: `${shop.city} · ${shop.phone ?? ''}` }),

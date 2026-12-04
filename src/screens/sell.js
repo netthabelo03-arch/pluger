@@ -286,10 +286,10 @@ export async function renderSell({ session, navigate }) {
         menuCard('#/sell/plan', 'Advert plan', 'Your plan and payments'),
         menuCard('#/sell/shop', 'Salon page look', 'Logo, and a picture or video'),
         menuCard('#/sell/wallet', 'Wallet', 'Money from products you sell'),
-        ...(products.length ? [menuCard('#/sell/orders', 'Product orders', 'Clients collect at the salon', true)] : []),
+        ...(true ? [menuCard('#/sell/orders', 'Orders to send', 'Deliver products, add tracking numbers', true)] : []),
       ]),
       el('h2', { class: 'section-title', text: `Products I sell (${products.length})` }),
-      ...(products.length ? [list] : [el('p', { class: 'lead', text: 'Only if your salon also sells things, like edge control. Clients collect them at the salon.' })]),
+      ...(products.length ? [list] : [el('p', { class: 'lead', text: 'Only if your salon also sells things, like edge control. You deliver them to buyers like any shop (courier, or they collect).' })]),
       ...(room.ok ? [el('a', { href: '#/sell/new', class: 'text-link', text: 'Add a product' })] : []),
       el('p', { class: 'field__hint', text: `Pluger takes no cut on your services. On products it keeps ${Math.round(COMMISSION_RATE * 100)}% of the price.` }),
     ] : [

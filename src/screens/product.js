@@ -202,7 +202,7 @@ export async function renderProduct({ session, route, navigate }) {
       el('span', { class: 'shop-box__name', text: product.shop?.name ?? '' }),
       rating,
       el('span', { class: 'shop-box__city', text: product.shop?.kind === 'salon' ? `Salon in ${product.shop?.city ?? ''}` : `Sends from ${product.shop?.city ?? ''}` }),
-      el('span', { class: 'shop-box__city', text: product.shop?.kind === 'salon' ? 'Collect at the salon: nothing is delivered.' : DELIVERY_NOTE }),
+      el('span', { class: 'shop-box__city', text: product.shop?.kind === 'salon' ? 'Delivered to you, or collect at the salon. Delivery is arranged with the salon, outside Pluger.' : DELIVERY_NOTE }),
       el('span', { class: 'shop-box__more', text: 'See the shop and its reviews' }),
     ]),
     tabBar('search'),

@@ -218,7 +218,7 @@ export async function renderShop({ session, route, navigate }) {
     ]),
     el('h2', { class: 'section-title', text: `About ${shop.name}` }),
     el('p', { class: 'body-text', text: shop.about }),
-    el('p', { class: 'line__meta', text: salon ? `${[shop.area, shop.city].filter(Boolean).join(', ')}${stats?.since ? ` · On Pluger since ${monthYear(stats.since)}` : ''} · You go to the salon${shop.private_on ? ' or ask for a private session' : ''}. Products are collected at the salon: nothing is delivered.` : `Sends from ${shop.city}${stats?.since ? ` · On Pluger since ${monthYear(stats.since)}` : ''} · Delivery is arranged with the seller in the order messages.` }),
+    el('p', { class: 'line__meta', text: salon ? `${[shop.area, shop.city].filter(Boolean).join(', ')}${stats?.since ? ` · On Pluger since ${monthYear(stats.since)}` : ''} · You go to the salon${shop.private_on ? ' or ask for a private session' : ''}. Products are delivered: delivery is arranged with the salon in the order messages.` : `Sends from ${shop.city}${stats?.since ? ` · On Pluger since ${monthYear(stats.since)}` : ''} · Delivery is arranged with the seller in the order messages.` }),
     ...(highlight ? [el('h2', { class: 'section-title', text: 'What buyers say' }), reviewCard(highlight, shop.name)] : []),
   ]);
 

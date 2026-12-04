@@ -25,7 +25,7 @@ export async function renderProductEdit({ session, route, navigate }) {
     return [];
   }
   const editing = route.screen === 'sell-edit';
-  const salon = shop.kind === 'salon'; // a salon sells take-home products, collected at the salon
+  const salon = shop.kind === 'salon'; // a salon also sells take-home products, delivered like any shop's
   const product = editing ? await getProduct(route.id, session.user.id) : null;
   if (editing && (!product || product.shop_id !== shop.id)) {
     return [bar, el('p', { class: 'message message--error', role: 'alert', text: 'This product was not found in your shop.' }), el('a', { href: '#/sell', class: 'text-link', text: 'Back to your shop' }), tabBar('sell')];
@@ -303,7 +303,7 @@ export async function renderProductEdit({ session, route, navigate }) {
   return [
     bar,
     el('h1', { class: 'title', text: editing ? 'Edit product' : salon ? 'Add a product or service' : 'Add a product' }),
-    ...(salon && !editing ? [addKindSwitch('product'), el('p', { class: 'lead', text: 'Things clients take home, like edge control or hair food. Clients pay on Pluger and collect at the salon: nothing is delivered. Pluger checks each new product before clients see it.' })] : []),
+    ...(salon && !editing ? [addKindSwitch('product'), el('p', { class: 'lead', text: 'Things clients take home, like edge control or hair food. Clients pay on Pluger, and you deliver it to them (courier, or they collect at the salon), like any shop. Pluger checks each new product before clients see it.' })] : []),
     form,
     el('a', { href: '#/sell', class: 'text-link', text: salon ? 'Back to my salon' : 'Back to your shop' }),
     tabBar('sell'),

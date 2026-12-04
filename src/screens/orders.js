@@ -112,7 +112,7 @@ export async function renderOrder({ session, route, navigate }) {
     message.node,
     ...parts,
     el('div', { class: 'summary' }, [
-      el('b', { text: d.collect ? 'Collecting' : 'Delivering to' }),
+      el('b', { text: 'Delivering to' }),
       el('span', { class: 'line__meta', text: [d.name, d.street, d.suburb, d.city, d.postal_code, d.province].filter(Boolean).join(', ') }),
     ]),
     el('a', { href: '#/orders', class: 'text-link', text: 'All your orders' }),
