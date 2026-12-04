@@ -130,29 +130,44 @@ function navGroups(links, session) {
   const of = (group) => links.filter((l) => l.group === group);
   const salon = of('salon');
   if (!salon.length) return [el('div', { class: 'side-nav__items' }, links.map(item))];
-  // "My salon" opens the menu: its pages show underneath while you are on one of them.
+  // "My salon" opens and closes the menu: its pages show underneath. The arrow, or pressing
+  // My salon again on its own page, closes it; the choice is kept while the tab is open.
   const home = of('salon-home')[0];
-  const open = here().startsWith('#/sell') || salon.some((l) => l.href === here());
-  const parent = el('a', { href: home.href, class: 'user-menu__item side-nav__parent', 'aria-expanded': String(open) }, [
-    el('span', { class: 'side-nav__text', text: home.text }),
-    el('span', { class: 'side-nav__chevron', 'aria-hidden': 'true', text: '›' }),
-  ]);
+  const KEY = 'pluger.salonmenu';
+  const saved = (() => { try { return sessionStorage.getItem(KEY); } catch { return null; } })();
+  const remember = (value) => { try { sessionStorage.setItem(KEY, value); } catch { /* still works for this page */ } };
+  let open = saved ? saved === 'open' : here().startsWith('#/sell') || salon.some((l) => l.href === here());
+  const arrow = el('button', { type: 'button', class: 'side-nav__chevron', text: '›' });
+  const parent = el('a', { href: home.href, class: 'user-menu__item side-nav__parent' }, [el('span', { class: 'side-nav__text', text: home.text })]);
   if (isCurrent(home.href, all)) parent.setAttribute('aria-current', 'page');
-  const own = el('div', { class: 'side-nav__items' }, links.filter((l) => !l.group).map(item));
-  if (!open) return [el('div', { class: 'side-nav__items' }, [parent]), el('div', { class: 'side-nav__rule' }), own];
   const box = el('div', { class: 'side-nav__items side-nav__items--salon' }, salon.map(item));
   const products = el('div', { class: 'side-nav__items side-nav__items--salon' }, of('products').map(item));
-  fillSalonCounts(session, [box, products]);
-  return [
-    el('div', { class: 'side-nav__items' }, [parent]),
-    el('div', { class: 'side-nav__under' }, [
-      box,
-      el('div', { class: 'side-nav__rule' }),
-      products,
-      el('span', { class: 'side-nav__hint', text: 'Only if your salon also sells things, like edge control.' }),
-    ]),
+  const under = el('div', { class: 'side-nav__under', id: 'salon-menu' }, [
+    box,
     el('div', { class: 'side-nav__rule' }),
-    own,
+    products,
+    el('span', { class: 'side-nav__hint', text: 'Only if your salon also sells things, like edge control.' }),
+  ]);
+  arrow.setAttribute('aria-controls', 'salon-menu');
+  let filled = false;
+  function draw() {
+    under.hidden = !open;
+    arrow.setAttribute('aria-expanded', String(open));
+    arrow.setAttribute('aria-label', open ? 'Close the My salon menu' : 'Open the My salon menu');
+    if (open && !filled) { filled = true; fillSalonCounts(session, [box, products]); }
+  }
+  const set = (value) => { open = value; remember(open ? 'open' : 'closed'); draw(); };
+  arrow.addEventListener('click', () => set(!open));
+  parent.addEventListener('click', (event) => {
+    // Already on My salon: pressing it again closes (or opens) the menu. From elsewhere it opens.
+    if (window.location.hash === home.href) { event.preventDefault(); set(!open); } else remember('open');
+  });
+  draw();
+  return [
+    el('div', { class: 'side-nav__row' }, [parent, arrow]),
+    under,
+    el('div', { class: 'side-nav__rule' }),
+    el('div', { class: 'side-nav__items' }, links.filter((l) => !l.group).map(item)),
   ];
 }
 
