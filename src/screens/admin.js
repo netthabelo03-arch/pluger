@@ -33,21 +33,24 @@ const TABS = [
   ['admin-designs', '#/admin/designs', 'Designs', 'designs'],
   ['admin-reports', '#/admin/reports', 'Reports', 'reports'],
   ['admin-money', '#/admin/money', 'Money', 'money'],
+  ['admin-finance', '#/admin/finance', 'Finance', null],
   ['admin-people', '#/admin/people', 'People', 'people'],
   ['admin-launch', '#/admin/launch', 'Launch', 'launch'],
 ];
 
 /** The admin tabs, each with how many items are waiting inside (filled in as they load). */
-function tabs(current) {
+export function tabs(current) {
   const links = TABS.map(([id, href, name, key]) => {
-    const count = el('span', { class: 'chip-count', text: '…' });
-    const link = el('a', { href, class: 'chip-link', 'data-count': key }, [`${name} `, count]);
+    // Finance has nothing waiting in it, so it shows no number.
+    const count = el('span', { class: 'chip-count', text: key ? '…' : '' });
+    const link = el('a', { href, class: 'chip-link', ...(key ? { 'data-count': key } : {}) }, [`${name} `, count]);
     if (id === current) link.setAttribute('aria-current', 'true');
     return { link, count, key };
   });
   refreshTabCounts();
   adminTabCounts().then((counts) => {
     for (const { count, key } of links) {
+      if (!key) continue;
       count.textContent = `(${counts[key] ?? 0})`;
       count.classList.toggle('chip-count--waiting', (counts[key] ?? 0) > 0);
     }
@@ -55,7 +58,7 @@ function tabs(current) {
   return el('nav', { class: 'chips', 'aria-label': 'Admin' }, links.map((l) => l.link));
 }
 
-function locked(bar) {
+export function locked(bar) {
   return [bar, el('h1', { class: 'title', text: 'Admins only' }), el('p', { class: 'lead', text: isDemo() ? 'In demo mode, sign up with an email starting with admin@ to try this screen.' : 'This screen is for Pluger admins.' }), tabBar('profile')];
 }
 

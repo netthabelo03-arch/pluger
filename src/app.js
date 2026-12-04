@@ -21,6 +21,7 @@ import { renderBag } from './screens/bag.js';
 import { renderCheckout } from './screens/checkout.js';
 import { renderSell, renderSellShop } from './screens/sell.js';
 import { renderProductEdit } from './screens/product-edit.js';
+import { renderAdminFinance } from './screens/admin-finance.js';
 import { renderAdmin, renderAdminProducts, renderAdminDesigns, renderAdminReports, renderAdminMoney, renderAdminLaunch, renderAdminPeople } from './screens/admin.js';
 import { renderInvite } from './screens/invite.js';
 import { renderShop } from './screens/shop.js';
@@ -62,6 +63,7 @@ const SCREENS = {
   'admin-designs': renderAdminDesigns,
   'admin-reports': renderAdminReports,
   'admin-money': renderAdminMoney,
+  'admin-finance': renderAdminFinance,
   'admin-launch': renderAdminLaunch,
   'admin-people': renderAdminPeople,
   invite: renderInvite,

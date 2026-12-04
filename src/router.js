@@ -21,6 +21,7 @@
 //   #/admin/designs        review Studio designs; mark winners as made (admins only)
 //   #/admin/reports        order disputes, and reported designs, crews and routes (admins only)
 //   #/admin/money          payouts to send and refunds (admins only)
+//   #/admin/finance        money received, money used and profit (admins only)
 //   #/admin/launch         to-dos, go live, usage and the launch checklist (admins only)
 //   #/admin/people         invite sellers; a person's information when they ask (admins only)
 //   #/orders               my orders
@@ -57,7 +58,7 @@ const SINGLE_SCREENS = ['signup', 'signin', 'forgot', 'new-password', 'profile',
 const ID = /^[\w-]{1,64}$/;
 
 /** Screens that only a signed-in person may open. */
-export const PROTECTED_SCREENS = ['profile', 'new-password', 'checkout', 'sell', 'sell-shop', 'sell-new', 'sell-edit', 'admin', 'admin-products', 'admin-designs', 'admin-reports', 'admin-money', 'admin-launch', 'admin-people', 'orders', 'order', 'sell-orders', 'sell-wallet', 'studio-new', 'run-live', 'run-crew', 'run-route', 'run-contacts', 'run-activity', 'run-record', 'run-activity-one', 'circle', 'invite', 'saved', 'bookings', 'booking', 'sell-bookings', 'sell-salon', 'sell-plan', 'sell-details', 'sell-service', 'sell-products'];
+export const PROTECTED_SCREENS = ['profile', 'new-password', 'checkout', 'sell', 'sell-shop', 'sell-new', 'sell-edit', 'admin', 'admin-products', 'admin-designs', 'admin-reports', 'admin-money', 'admin-finance', 'admin-launch', 'admin-people', 'orders', 'order', 'sell-orders', 'sell-wallet', 'studio-new', 'run-live', 'run-crew', 'run-route', 'run-contacts', 'run-activity', 'run-record', 'run-activity-one', 'circle', 'invite', 'saved', 'bookings', 'booking', 'sell-bookings', 'sell-salon', 'sell-plan', 'sell-details', 'sell-service', 'sell-products'];
 
 /** Screens that make no sense once signed in. */
 export const GUEST_SCREENS = ['signup', 'signin', 'forgot'];
@@ -77,7 +78,7 @@ export function parseRoute(hash) {
   if (parts.length === 3 && first === 'book' && ID.test(second) && ID.test(third)) return { screen: 'book', shop: second, id: third };
   if (parts.length === 2 && first === 'booking' && ID.test(second)) return { screen: 'booking', id: second };
   if (parts.length === 2 && first === 'orders' && ID.test(second)) return { screen: 'order', id: second };
-  if (parts.length === 2 && first === 'admin' && ['products', 'designs', 'reports', 'money', 'launch', 'people'].includes(second)) return { screen: `admin-${second}` };
+  if (parts.length === 2 && first === 'admin' && ['products', 'designs', 'reports', 'money', 'finance', 'launch', 'people'].includes(second)) return { screen: `admin-${second}` };
   if (parts.length === 2 && first === 'studio' && second === 'new') return { screen: 'studio-new' };
   if (parts.length === 2 && first === 'run' && ['live', 'crew', 'route', 'contacts', 'activity', 'record'].includes(second)) return { screen: `run-${second}` };
   if (parts.length === 3 && first === 'run' && second === 'activity' && ID.test(third)) return { screen: 'run-activity-one', id: third };
@@ -112,6 +113,7 @@ export function hashFor(route) {
     case 'admin-designs': return '#/admin/designs';
     case 'admin-reports': return '#/admin/reports';
     case 'admin-money': return '#/admin/money';
+    case 'admin-finance': return '#/admin/finance';
     case 'admin-launch': return '#/admin/launch';
     case 'admin-people': return '#/admin/people';
     case 'order': return `#/orders/${route.id}`;
