@@ -5,7 +5,7 @@
 
 import { getClient } from './client.js';
 import { createDemoBackend } from './demo.js';
-import { cleanEmail } from './validate.js';
+import { cleanEmail, normalizePhone, cleanAnswer } from './validate.js';
 import { isConfigured } from '../config.js';
 import { LEGAL_VERSION } from '../legal/content.js';
 
@@ -28,12 +28,18 @@ const supabaseBackend = {
     const client = await getClient();
     client.auth.onAuthStateChange((event, session) => listener(event, session));
   },
-  async signUp({ email, password }) {
+  async signUp({ email, password, phone, question, answer }) {
     const client = await getClient();
+    // One number, one profile: say so plainly before creating anything.
+    const taken = await client.rpc('cell_number_taken', { cell: phone });
+    if (taken.error) throw taken.error;
+    if (taken.data === true) throw { code: 'cell_taken' };
+    // The security answer travels with the sign-up; the database keeps only a hash of it
+    // and takes it out of the account's details (042_cell_number.sql).
     const { data, error } = await client.auth.signUp({
       email,
       password,
-      options: { data: { role: 'buyer', terms_version: LEGAL_VERSION }, emailRedirectTo: appUrl() },
+      options: { data: { role: 'buyer', terms_version: LEGAL_VERSION, phone, security_question: question, security_answer: answer }, emailRedirectTo: appUrl() },
     });
     if (error) throw error;
     // An email that is already registered comes back with no identities, so
@@ -75,6 +81,45 @@ const supabaseBackend = {
     const { data, error } = await client.from('profiles').update(changes).eq('id', userId).select(PROFILE_COLUMNS).single();
     if (error) throw error;
     return data;
+  },
+  async securityQuestion() {
+    const client = await getClient();
+    const { data, error } = await client.rpc('my_security_question');
+    if (error) throw error;
+    return data ?? null;
+  },
+  async setSecurityQuestion(question, answer) {
+    const client = await getClient();
+    const { data, error } = await client.rpc('set_security_question', { q: question, answer });
+    if (error) throw error;
+    return data;
+  },
+  async setMyCell(phone) {
+    const client = await getClient();
+    const { data, error } = await client.rpc('set_my_cell', { cell: phone });
+    if (error) throw error;
+    return data;
+  },
+  /** Step 1: the security answer and the new number. When both are right, a code is emailed. */
+  async startCellChange(answer, phone) {
+    const client = await getClient();
+    const { data, error } = await client.rpc('start_cell_change', { answer, cell: phone });
+    if (error) throw error;
+    if (data !== 'ok') return { status: data };
+    const { data: who } = await client.auth.getUser();
+    const sent = await client.auth.signInWithOtp({ email: who.user.email, options: { shouldCreateUser: false } });
+    if (sent.error) throw sent.error;
+    return { status: 'ok' };
+  },
+  /** Step 2: the code from the email proves the person holds the registered address. */
+  async finishCellChange(code) {
+    const client = await getClient();
+    const { data: who } = await client.auth.getUser();
+    const proof = await client.auth.verifyOtp({ email: who.user.email, token: code, type: 'email' });
+    if (proof.error) return { status: 'wrong_code' };
+    const { data, error } = await client.rpc('finish_cell_change');
+    if (error) throw error;
+    return { status: data };
   },
   async isAdmin() {
     const client = await getClient();
@@ -125,8 +170,8 @@ export function onAuthChange(listener) {
 }
 
 /** @returns {Promise<{ needsEmailConfirmation: boolean }>} */
-export function signUp({ email, password }) {
-  return use().signUp({ email: cleanEmail(email), password });
+export function signUp({ email, password, phone, question, answer }) {
+  return use().signUp({ email: cleanEmail(email), password, phone: normalizePhone(phone), question, answer: cleanAnswer(answer) });
 }
 
 export function signIn({ email, password }) {
@@ -151,13 +196,41 @@ export function getProfile(userId) {
   return use().getProfile(userId);
 }
 
-export function updateProfile(userId, { fullName, role, phone = null, emailNotifications = true }) {
+/** Name, role and email setting. The cell number has its own, guarded steps below. */
+export function updateProfile(userId, { fullName, role, emailNotifications = true }) {
   return use().updateProfile(userId, {
     full_name: String(fullName ?? '').trim(),
     role,
-    phone,
     email_notifications: Boolean(emailNotifications),
   });
+}
+
+/** The signed-in person's security question id, or null when none is set yet. */
+export function securityQuestion() {
+  return use().securityQuestion();
+}
+
+/** Set the question once (accounts made before it was asked at sign-up). @returns {Promise<string>} 'ok' or why not */
+export function setSecurityQuestion(question, answer) {
+  return use().setSecurityQuestion(question, cleanAnswer(answer));
+}
+
+/** Add a first cell number to an account that has none. @returns {Promise<string>} 'ok', 'cell_taken', … */
+export function setMyCell(phone) {
+  return use().setMyCell(normalizePhone(phone));
+}
+
+/**
+ * Changing the number, step 1: the security answer and the new number.
+ * @returns {Promise<{ status: string, demoCode?: string }>} 'ok' means a code was emailed
+ */
+export function startCellChange(answer, phone) {
+  return use().startCellChange(cleanAnswer(answer), normalizePhone(phone));
+}
+
+/** Step 2: the 6-digit code from the email. @returns {Promise<{ status: string }>} */
+export function finishCellChange(code) {
+  return use().finishCellChange(code);
 }
 
 /** Whether the signed-in person is an admin (admins approve shops from Sprint 1). */

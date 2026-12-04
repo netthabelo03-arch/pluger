@@ -49,6 +49,9 @@ export function createDemoBackend(store = pickStore()) {
   function findById(data, id) {
     return Object.values(data.users).find((user) => user.id === id) ?? null;
   }
+  const me = (data) => (data.session ? findById(data, data.session) : null);
+  const now = () => Date.now();
+  const phoneTaken = (data, phone) => Object.values(data.users).some((user) => user.profile?.phone === phone);
 
   return {
     demo: true,
@@ -60,14 +63,16 @@ export function createDemoBackend(store = pickStore()) {
     async onAuthChange(listener) {
       listeners.add(listener);
     },
-    async signUp({ email, password }) {
+    async signUp({ email, password, phone = null, question = null, answer = '' }) {
       const data = load();
       if (data.users[email]) throw { code: 'user_already_exists' };
+      if (phone && phoneTaken(data, phone)) throw { code: 'cell_taken' };
       const user = {
         id: globalThis.crypto.randomUUID(),
         email,
         hash: await fingerprint(email, password),
-        profile: { full_name: '', role: 'buyer', phone: null, email_notifications: true },
+        profile: { full_name: '', role: 'buyer', phone, email_notifications: true },
+        security: question && answer ? { question, answer, tries: 0, lockedUntil: 0 } : null,
         accepted: [{ doc: 'terms', accepted_at: new Date().toISOString() }, { doc: 'privacy', accepted_at: new Date().toISOString() }],
       };
       data.users[email] = user;
@@ -117,9 +122,75 @@ export function createDemoBackend(store = pickStore()) {
       const data = load();
       const user = findById(data, userId);
       if (!user) throw { code: 42501 };
-      user.profile = { ...user.profile, ...changes };
+      // As on the server: the cell number cannot be changed with a plain profile update.
+      const { phone: _ignored, ...allowed } = changes;
+      user.profile = { ...user.profile, ...allowed };
       save(data);
       return { id: user.id, ...user.profile };
+    },
+    async securityQuestion() {
+      return me(load())?.security?.question ?? null;
+    },
+    async setSecurityQuestion(question, answer) {
+      const data = load();
+      const user = me(data);
+      if (!user) throw { code: 'session_not_found' };
+      if (user.security) return 'already_set';
+      user.security = { question, answer, tries: 0, lockedUntil: 0 };
+      save(data);
+      return 'ok';
+    },
+    async setMyCell(phone) {
+      const data = load();
+      const user = me(data);
+      if (!user) throw { code: 'session_not_found' };
+      if (!phone) return 'bad_phone';
+      if (user.profile.phone) return 'has_number';
+      if (phoneTaken(data, phone)) return 'cell_taken';
+      user.profile.phone = phone;
+      save(data);
+      return 'ok';
+    },
+    /** No email in demo mode: the code is handed back so the screen can show it. */
+    async startCellChange(answer, phone) {
+      const data = load();
+      const user = me(data);
+      if (!user) throw { code: 'session_not_found' };
+      const sec = user.security;
+      if (!sec) return { status: 'no_question' };
+      if (sec.lockedUntil > now()) return { status: 'locked' };
+      if (answer !== sec.answer) {
+        sec.tries = (sec.tries ?? 0) + 1;
+        const locked = sec.tries >= 5;
+        if (locked) { sec.tries = 0; sec.lockedUntil = now() + 30 * 60000; }
+        save(data);
+        return { status: locked ? 'locked' : 'wrong_answer' };
+      }
+      sec.tries = 0;
+      sec.lockedUntil = 0;
+      let status = 'ok';
+      if (!phone) status = 'bad_phone';
+      else if (user.profile.phone === phone) status = 'same';
+      else if (phoneTaken(data, phone)) status = 'cell_taken';
+      if (status !== 'ok') { save(data); return { status }; }
+      const code = String(Math.floor(100000 + Math.random() * 900000));
+      user.cellChange = { phone, code, at: now() };
+      save(data);
+      return { status: 'ok', demoCode: code };
+    },
+    async finishCellChange(code) {
+      const data = load();
+      const user = me(data);
+      if (!user) throw { code: 'session_not_found' };
+      const ask = user.cellChange;
+      if (!ask) return { status: 'nothing' };
+      if (now() - ask.at > 15 * 60000) { delete user.cellChange; save(data); return { status: 'expired' }; }
+      if (code !== ask.code) return { status: 'wrong_code' };
+      delete user.cellChange;
+      if (phoneTaken(data, ask.phone)) { save(data); return { status: 'cell_taken' }; }
+      user.profile.phone = ask.phone;
+      save(data);
+      return { status: 'ok' };
     },
     async acceptTerms(doc) {
       const data = load();

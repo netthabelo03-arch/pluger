@@ -9,6 +9,8 @@ const BY_CODE = {
   email_exists: 'An account with this email already exists. Log in instead.',
   weak_password: 'That password is too easy to guess. Choose a longer one.',
   same_password: 'Choose a password you have not used before.',
+  cell_taken: 'This cell number is already used on another Pluger account. Use a different number, or log in to that account.',
+  otp_expired: 'That code is wrong or has expired. Ask for a new one.',
   over_email_send_rate_limit: 'Too many emails sent. Wait a few minutes and try again.',
   over_request_rate_limit: 'Too many attempts. Wait a minute and try again.',
   signup_disabled: 'New sign-ups are switched off at the moment.',

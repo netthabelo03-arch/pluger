@@ -66,13 +66,65 @@ export function checkRole(value) {
   return isRole(value) ? null : 'Choose how you will use Pluger.';
 }
 
-/** The sign-up form: an email, a password and agreeing to the terms. */
-export function checkSignUp({ email, password, agreed }) {
+/** The security questions a person can choose from. The key is what the database keeps. */
+export const SECURITY_QUESTIONS = [
+  { id: 'school', text: 'What was the name of your first school?' },
+  { id: 'street', text: 'What street did you grow up on?' },
+  { id: 'friend', text: 'What is the first name of your childhood best friend?' },
+  { id: 'granny', text: 'What is your grandmother’s first name?' },
+  { id: 'teacher', text: 'What is the surname of your favourite teacher?' },
+];
+
+export function securityQuestionText(id) {
+  return SECURITY_QUESTIONS.find((q) => q.id === id)?.text ?? '';
+}
+
+/** Answers are compared without capitals or extra spaces, so "Orlando  West" matches "orlando west". */
+export function cleanAnswer(value) {
+  return String(value ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
+}
+
+export function checkSecurityQuestion(value) {
+  return SECURITY_QUESTIONS.some((q) => q.id === value) ? null : 'Choose a security question.';
+}
+
+export function checkSecurityAnswer(value) {
+  const answer = cleanAnswer(value);
+  if (answer.length < 2) return 'Type your answer.';
+  if (answer.length > 80) return 'Use 80 characters or fewer for your answer.';
+  return null;
+}
+
+export function checkCell(value) {
+  if (String(value ?? '').trim().length === 0) return 'Enter your cell number.';
+  return normalizePhone(value) ? null : 'Enter a South African cell number, like 082 123 4567.';
+}
+
+/** The emailed code: 6 digits (spaces are fine). */
+export function cleanCode(value) {
+  const code = String(value ?? '').replace(/\s/g, '');
+  return /^\d{6}$/.test(code) ? code : null;
+}
+
+/** 082 123 4567 shown as 082 *** 4567, for screens someone might look over your shoulder at. */
+export function maskPhone(value) {
+  const match = /^\+27(\d{2})\d{3}(\d{4})$/.exec(String(value ?? ''));
+  return match ? `0${match[1]} *** ${match[2]}` : '';
+}
+
+/** The sign-up form: email, password, cell number, a security question and agreeing to the terms. */
+export function checkSignUp({ email, password, phone, question, answer, agreed }) {
   const errors = {};
   const emailError = checkEmail(email);
   const passwordError = checkPassword(password);
+  const phoneError = checkCell(phone);
+  const questionError = checkSecurityQuestion(question);
+  const answerError = checkSecurityAnswer(answer);
   if (emailError) errors.email = emailError;
   if (passwordError) errors.password = passwordError;
+  if (phoneError) errors.phone = phoneError;
+  if (questionError) errors.question = questionError;
+  if (answerError) errors.answer = answerError;
   if (agreed !== true) errors.agreed = 'Agree to the terms and privacy policy to continue.';
   return { ok: Object.keys(errors).length === 0, errors };
 }

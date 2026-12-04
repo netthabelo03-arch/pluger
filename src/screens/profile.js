@@ -1,9 +1,10 @@
-// Profile: name, cell number, shop or sell, emails, low-data mode and log out.
+// Profile: name, shop or sell, emails, the cell number (screens/cell.js), low-data mode and log out.
 
 import { updateProfile, signOut, deleteMyAccount } from '../auth/api.js';
 import { notificationsCard } from './contacts.js';
 import { loadViewer, forgetViewer } from '../viewer.js';
-import { ROLES, checkOptionalName, normalizePhone, showPhone } from '../auth/validate.js';
+import { ROLES, checkOptionalName } from '../auth/validate.js';
+import { cellSection } from './cell.js';
 import { friendlyAuthError } from '../auth/errors.js';
 import { isLowData, setLowData } from '../settings.js';
 import { topBar, tabBar, demoStrip } from '../shell.js';
@@ -93,7 +94,6 @@ export async function renderProfile({ session }) {
   updateRole();
 
   const name = field({ id: 'full-name', label: 'Your name (optional)', autocomplete: 'name', value: profile.full_name });
-  const phone = field({ id: 'phone', label: 'Cell number (optional, for delivery updates)', type: 'tel', autocomplete: 'tel', value: profile.phone ? showPhone(profile.phone) : '' });
   const emails = checkbox('email-notifications', 'Email me about my orders', 'Order paid, shipped and delivered, and payouts for sellers.', profile.email_notifications !== false);
   const lowData = checkbox('low-data', 'Low-data mode (this phone)', 'Loads no web fonts and, from Sprint 1, shows product photos only when you tap them.', isLowData());
   // Low-data mode is a setting of this phone, so it applies at once without saving.
@@ -102,7 +102,6 @@ export async function renderProfile({ session }) {
   const save = el('button', { type: 'submit', class: 'button button--primary', text: 'Save changes' });
   const form = el('form', { class: 'form', novalidate: '' }, [
     name.node,
-    phone.node,
     el('div', { class: 'field' }, [
       el('span', { class: 'field__label', id: 'role-label', text: 'I am here to' }),
       el('div', { class: 'role-options', role: 'group', 'aria-labelledby': 'role-label' }, options.map(({ button }) => button)),
@@ -117,16 +116,11 @@ export async function renderProfile({ session }) {
     message.clear();
     const nameError = checkOptionalName(name.input.value);
     name.setError(nameError);
-    const phoneText = phone.input.value.trim();
-    const cleanPhone = phoneText ? normalizePhone(phoneText) : null;
-    const phoneError = phoneText && !cleanPhone ? 'Enter a South African cell number, like 082 123 4567.' : null;
-    phone.setError(phoneError);
-    if (nameError || phoneError) return;
+    if (nameError) return;
     await whileBusy(save, 'Saving…', async () => {
       try {
-        const saved = await updateProfile(session.user.id, { fullName: name.input.value, role, phone: cleanPhone, emailNotifications: emails.box.checked });
+        const saved = await updateProfile(session.user.id, { fullName: name.input.value, role, emailNotifications: emails.box.checked });
         name.input.value = saved.full_name;
-        phone.input.value = saved.phone ? showPhone(saved.phone) : '';
         emails.box.checked = saved.email_notifications !== false;
         role = saved.role;
         updateRole();
@@ -147,6 +141,7 @@ export async function renderProfile({ session }) {
     heading,
     ...(admin ? [el('a', { href: '#/admin', class: 'button button--quiet', text: 'Admin: approve shops' })] : []),
     form,
+    await cellSection({ session, profile, onChanged: () => forgetViewer() }),
     el('div', { class: 'stack settings' }, [el('h2', { class: 'section-title', text: 'This phone' }), lowData.row]),
     await notificationsCard(),
     informationSection(),

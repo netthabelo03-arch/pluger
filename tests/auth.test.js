@@ -1,11 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { checkName, checkOptionalName, checkEmail, checkPassword, passwordRules, checkRole, checkSignUp, cleanEmail, normalizePhone, showPhone, ROLES } from '../src/auth/validate.js';
+import { checkName, checkOptionalName, checkEmail, checkPassword, passwordRules, checkRole, checkSignUp, cleanEmail, normalizePhone, showPhone, maskPhone, cleanAnswer, cleanCode, checkCell, checkSecurityAnswer, SECURITY_QUESTIONS, ROLES } from '../src/auth/validate.js';
 import { friendlyAuthError, GENERIC_ERROR, OFFLINE_ERROR } from '../src/auth/errors.js';
 
-const GOOD = { email: 'lerato@example.com', password: 'Run-Jozi-1', agreed: true };
+const GOOD = { email: 'lerato@example.com', password: 'Run-Jozi-1', phone: '082 123 4567', question: 'school', answer: 'Orlando West', agreed: true };
 
-test('sign-up needs an email, a strong password and agreeing to the terms', () => {
+test('sign-up needs an email, a strong password, a cell number, a security question and agreeing to the terms', () => {
   assert.deepEqual(checkSignUp(GOOD), { ok: true, errors: {} });
   const result = checkSignUp({ ...GOOD, agreed: false });
   assert.equal(result.ok, false);
@@ -15,7 +15,22 @@ test('sign-up needs an email, a strong password and agreeing to the terms', () =
 test('each wrong sign-up field gets its own error', () => {
   const { ok, errors } = checkSignUp({ email: 'nope', password: 'short', agreed: false });
   assert.equal(ok, false);
-  assert.deepEqual(Object.keys(errors).sort(), ['agreed', 'email', 'password']);
+  assert.deepEqual(Object.keys(errors).sort(), ['agreed', 'answer', 'email', 'password', 'phone', 'question']);
+  assert.deepEqual(Object.keys(checkSignUp({ ...GOOD, phone: '011 123 4567' }).errors), ['phone']);
+  assert.deepEqual(Object.keys(checkSignUp({ ...GOOD, question: 'pet' }).errors), ['question']);
+});
+
+test('cell number, security answer and emailed code are tidied the same way everywhere', () => {
+  assert.equal(checkCell(''), 'Enter your cell number.');
+  assert.equal(checkCell('0821234567'), null);
+  assert.equal(maskPhone('+27821234567'), '082 *** 4567');
+  assert.equal(maskPhone(null), '');
+  assert.equal(cleanAnswer('  Orlando   WEST '), 'orlando west');
+  assert.notEqual(checkSecurityAnswer(' a '), null);
+  assert.equal(checkSecurityAnswer('Mrs Dube'), null);
+  assert.equal(cleanCode('123 456'), '123456');
+  for (const bad of ['12345', '1234567', 'abcdef', '']) assert.equal(cleanCode(bad), null);
+  assert.equal(SECURITY_QUESTIONS.length, 5);
 });
 
 test('names are optional, but 2 to 80 characters when given', () => {

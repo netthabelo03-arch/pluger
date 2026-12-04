@@ -246,7 +246,8 @@ export function privacyPolicy(c = COMPANY) {
       ] },
       { heading: 'What we keep', points: [
         'Account: your email address and password (stored scrambled, never readable).',
-        'Profile: your name and South African cell number, if you add them, and your order email setting.',
+        'Profile: your South African cell number (asked when you sign up; one number per account, never shown to other people), your name if you add it, and your order email setting.',
+        'Security question: the question you chose and your answer. The answer is stored scrambled, never readable. We ask it when you change your cell number, and then email a code to your address to confirm.',
         'Orders: what you bought, the delivery name, cell number and address, and how you paid. Card and bank details are entered on PayFast’s or Paystack’s own pages; we never see them.',
         'Sellers: shop details; ID photo, selfie and product photo (deleted as soon as the shop is approved or declined); the full name on the ID; call notes; bank account (encrypted, only the last 4 digits can be seen).',
         'Studio and Run safe: designs, votes, crews, routes and safety ratings. Who voted or rated is never shown; only totals. When you ask to join a crew, its starter sees your name, any note you add and how many other crews you are in; other runners only see the number of members.',
@@ -258,6 +259,7 @@ export function privacyPolicy(c = COMPANY) {
       { heading: 'Why we use it', points: [
         'To run your account and your orders (needed for our agreement with you).',
         'To check sellers and stop fraud and fakes (our legitimate interest in a safe marketplace).',
+        'To keep one account per cell number and stop fake or repeat accounts (our legitimate interest in a safe marketplace).',
         'To keep tax and payment records (the law requires it).',
         'To share your location with your buddy, only when you choose to (your consent, which you can stop at any time).',
         'To email you about your orders. You can turn these emails off in your Profile. We do not send marketing without your consent.',
