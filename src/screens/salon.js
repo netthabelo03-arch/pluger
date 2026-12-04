@@ -493,8 +493,10 @@ export async function renderSalonBookings({ session, navigate }) {
     el('div', { class: 'mini-stats' }, [
       el('div', {}, [el('b', { text: String(todayCount) }), el('span', { text: 'Today' })]),
       el('div', {}, [el('b', { text: String(weekCount) }), el('span', { text: 'Next 7 days' })]),
+      el('div', {}, [el('b', { text: String(requests.length) }), el('span', { text: 'Private requests' })]),
       el('div', {}, [el('b', { text: planName(shop.plan) || '—' }), el('span', { text: 'Plan' })]),
     ]),
+    el('a', { href: '#/sell/service/new', class: 'button button--primary', text: '+ Add product or service' }),
     ...(status === 'active' ? [] : [el('a', { href: '#/sell/plan', class: 'notice notice--link', text: status === 'none' ? 'Clients can’t book you yet: choose an advert plan ›' : status === 'grace' ? 'Your plan is unpaid: bookings pause in a few days. Pay now ›' : 'Your plan is paused, so clients can’t book. Pay to show again ›' })]),
     ...(requests.length ? [
       el('h2', { class: 'section-title', text: `Private session requests (${requests.length})` }),
@@ -512,57 +514,6 @@ export async function renderSalonBookings({ session, navigate }) {
     message.node,
     blockBox,
     tabBar('sell'),
-  ];
-}
-
-/** "My salon": today's bookings and numbers, as the salon's first page. */
-export async function salonDashboard({ shop, userId, productCount = 0 }) {
-  const days = bookingDays(new Date(), 8);
-  const from = sastMoment(days[0].date, '00:00').toISOString();
-  const far = sastMoment(bookingDays(new Date(), 17)[16].date, '23:59').toISOString();
-  const weekEnd = sastMoment(days[7].date, '00:00').toISOString();
-  const [{ services }, all] = await Promise.all([salonDetails(shop.id, userId).catch(() => ({ services: [] })), salonBookings(userId, shop.id, from, far).catch(() => [])]);
-  const live = all.filter((b) => ['booked', 'arrived', 'no_show', 'requested'].includes(b.status));
-  const today = all.filter((b) => sast(b.starts_at).date === days[0].date && !['cancelled', 'declined'].includes(b.status));
-  const requests = all.filter((b) => b.status === 'requested');
-  const now = sast(new Date());
-  const hours = hoursOf(shop)[now.dow];
-  const status = planStatus(shop);
-  const stat = (n, label, href) => el(href ? 'a' : 'div', { class: 'dash-stat', ...(href ? { href } : {}) }, [el('b', { text: String(n) }), el('span', { text: label })]);
-  return [
-    el('div', { class: 'dash-head' }, [
-      el('div', {}, [
-        el('h1', { class: 'title', text: 'Bookings' }),
-        el('p', { class: 'line__meta', text: `${shop.name} · ${DAY_NAMES[now.dow]} ${now.d} ${['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][now.m]} · ${hours ? `open ${hours[0]}–${hours[1]}` : 'closed today'}` }),
-      ]),
-      el('a', { href: '#/sell/service/new', class: 'button button--primary dash-head__add', text: '+ Add product or service' }),
-    ]),
-    ...(status === 'active' ? [] : [el('a', { href: '#/sell/plan', class: 'notice notice--link', text: status === 'grace' ? 'Your advert fee is unpaid: bookings pause in a few days. See how to pay ›' : 'Clients can’t book you right now: your advert fee isn’t paid. See how to pay ›' })]),
-    el('div', { class: 'dash-stats' }, [
-      stat(today.filter((b) => b.status !== 'blocked').length, 'Today', '#/sell/bookings'),
-      stat(live.filter((b) => b.starts_at < weekEnd).length, 'This week', '#/sell/bookings'),
-      stat(requests.length, 'Private requests', '#/sell/bookings'),
-      stat(services.length, 'Services', '#/sell/salon'),
-    ]),
-    el('div', { class: 'dash-list' }, today.length ? today.map((b) => el('a', { href: b.status === 'blocked' ? '#/sell/bookings' : `#/booking/${b.id}`, class: 'dash-row' }, [
-      el('span', { class: 'appt__time' }, [el('b', { text: sast(b.starts_at).time }), el('span', { text: sast(b.ends_at).time })]),
-      el('span', { class: 'appt__body' }, [
-        el('b', { text: b.status === 'blocked' ? `Blocked${b.note ? ` · ${b.note}` : ''}` : b.client_name }),
-        el('span', { class: 'line__meta', text: b.status === 'blocked' ? (b.stylist_name || 'Whole salon') : `${bookingWhat(b)}${b.stylist_name ? ` · ${b.stylist_name}` : ''}${b.kind === 'private' ? ' · private session' : ''}` }),
-      ]),
-      statusTag(b),
-    ])) : [el('p', { class: 'dash-empty', text: hours ? 'No bookings today yet.' : 'Closed today.' })]),
-    el('div', { class: 'link-row' }, [
-      el('a', { href: '#/sell/bookings', class: 'button button--quiet', text: 'All days, mark arrivals, block a time' }),
-      el('a', { href: `#/shop/${shop.id}`, class: 'button button--quiet', text: 'See your salon page' }),
-    ]),
-    // On a phone the menu shows here as cards; on a laptop it sits on the left.
-    el('div', { class: 'feature-cards salon-cards' }, [
-      ['#/sell/salon', 'Services and prices', `${services.length} service${services.length === 1 ? '' : 's'}`], ['#/sell/salon?stylists', 'Stylists', 'Who works here'],
-      ['#/sell/details', 'Salon details', 'Address, private sessions, paying'], ['#/sell/salon?hours', 'Opening hours', todayHoursText(shop)],
-      ['#/sell/plan', 'Advert plan', planName(shop.plan) || 'Your plan and payments'], ['#/sell/shop', 'Salon page look', 'Name, logo, picture or video'],
-      ['#/sell/products', 'Products I sell', `${productCount} product${productCount === 1 ? '' : 's'}`], ['#/sell/wallet', 'Wallet', 'Money from products'],
-    ].map(([href, title, about]) => el('a', { href, class: 'feature-card' }, [el('b', { class: 'feature-card__title', text: title }), el('span', { class: 'feature-card__about', text: about })]))),
   ];
 }
 

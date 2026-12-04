@@ -54,9 +54,10 @@ export function menuLinks(profile, admin) {
   const links = [{ href: '#/profile', text: 'Profile' }];
   // "My shop" only for people who chose "Shop and sell" in their profile.
   if (profile?.role === 'seller' && profile.shop_kind === 'salon') {
-    // A salon gets its own menu: only what a salon uses (grouped under "My salon" on laptops).
+    // A salon gets its own menu: "My salon" opens it, with only what a salon uses underneath.
     links.push(
-      { href: '#/sell', text: 'Bookings', group: 'salon', icon: 'calendar', count: 'today' },
+      { href: '#/sell', text: 'My salon', group: 'salon-home' },
+      { href: '#/sell/bookings', text: 'Bookings', group: 'salon', icon: 'calendar', count: 'today' },
       { href: '#/sell/salon', text: 'Services and prices', group: 'salon', icon: 'scissors', count: 'services' },
       { href: '#/sell/salon?stylists', text: 'Stylists', group: 'salon', icon: 'person', count: 'stylists' },
       { href: '#/sell/details', text: 'Salon details', group: 'salon', icon: 'home' },
@@ -129,17 +130,29 @@ function navGroups(links, session) {
   const of = (group) => links.filter((l) => l.group === group);
   const salon = of('salon');
   if (!salon.length) return [el('div', { class: 'side-nav__items' }, links.map(item))];
+  // "My salon" opens the menu: its pages show underneath while you are on one of them.
+  const home = of('salon-home')[0];
+  const open = here().startsWith('#/sell') || salon.some((l) => l.href === here());
+  const parent = el('a', { href: home.href, class: 'user-menu__item side-nav__parent', 'aria-expanded': String(open) }, [
+    el('span', { class: 'side-nav__text', text: home.text }),
+    el('span', { class: 'side-nav__chevron', 'aria-hidden': 'true', text: '›' }),
+  ]);
+  if (isCurrent(home.href, all)) parent.setAttribute('aria-current', 'page');
+  const own = el('div', { class: 'side-nav__items' }, links.filter((l) => !l.group).map(item));
+  if (!open) return [el('div', { class: 'side-nav__items' }, [parent]), el('div', { class: 'side-nav__rule' }), own];
   const box = el('div', { class: 'side-nav__items side-nav__items--salon' }, salon.map(item));
-  const products = el('div', { class: 'side-nav__items' }, of('products').map(item));
+  const products = el('div', { class: 'side-nav__items side-nav__items--salon' }, of('products').map(item));
   fillSalonCounts(session, [box, products]);
   return [
-    el('span', { class: 'side-nav__label', text: 'My salon' }),
-    box,
+    el('div', { class: 'side-nav__items' }, [parent]),
+    el('div', { class: 'side-nav__under' }, [
+      box,
+      el('div', { class: 'side-nav__rule' }),
+      products,
+      el('span', { class: 'side-nav__hint', text: 'Only if your salon also sells things, like edge control.' }),
+    ]),
     el('div', { class: 'side-nav__rule' }),
-    products,
-    el('span', { class: 'side-nav__hint', text: 'Only if your salon also sells things, like edge control.' }),
-    el('div', { class: 'side-nav__rule' }),
-    el('div', { class: 'side-nav__items' }, links.filter((l) => !l.group).map(item)),
+    own,
   ];
 }
 
@@ -219,7 +232,7 @@ export function topBar({ profile, session, admin = null }) {
   const menu = el('div', { class: 'user-menu' }, [button, list]);
 
   function drawLinks(isAdmin) {
-    items.replaceChildren(...menuLinks(profile, isAdmin).map(({ href, text }, _i, all) => {
+    items.replaceChildren(...menuLinks(profile, isAdmin).filter((l) => !['salon', 'products'].includes(l.group)).map(({ href, text }, _i, all) => {
       const link = el('a', { href, class: 'user-menu__item', role: 'menuitem', text });
       if (isCurrent(href, all.map((l) => l.href))) link.setAttribute('aria-current', 'page');
       link.addEventListener('click', close);

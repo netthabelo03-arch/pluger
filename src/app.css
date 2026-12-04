@@ -907,7 +907,7 @@ button.avatar { border: 0; cursor: pointer; font-family: var(--font-heading); }
 .form-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; align-items: start; }
 .form-row--end { grid-template-columns: 1fr auto; align-items: end; }
 .form-row--end .button { margin-bottom: 4px; }
-.mini-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.mini-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; }
 .mini-stats > div { display: flex; flex-direction: column; gap: 2px; padding: 12px; border-radius: 14px; background: var(--color-surface); }
 .mini-stats b { font-size: 20px; overflow-wrap: anywhere; }
 .mini-stats span { font-size: 12px; color: var(--color-text-muted); }
@@ -1057,7 +1057,6 @@ div.plan-card { cursor: default; }
 @media (min-width: 1024px) {
   .side-nav .side-nav__items--salon .user-menu__item[aria-current="page"] { background: var(--color-text); color: var(--color-ground); }
   .side-nav .side-nav__items--salon .user-menu__item[aria-current="page"] .side-nav__count { color: var(--color-accent); }
-  .salon-cards { display: none; }
 }
 .dash-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
 .dash-head .title { margin: 0; }
@@ -1072,3 +1071,13 @@ div.plan-card { cursor: default; }
 .dash-row:last-child { border-bottom: 0; }
 .dash-row .appt__body { gap: 2px; }
 .dash-empty { margin: 0; padding: 20px 16px; color: var(--color-text-muted); }
+
+/* "My salon" opens the salon's menu underneath it */
+.side-nav__parent { font-weight: 800; }
+.side-nav__chevron { flex: none; font-size: 18px; line-height: 1; color: var(--color-text-muted); transition: transform .15s; }
+.side-nav__parent[aria-expanded="true"] .side-nav__chevron { transform: rotate(90deg); }
+.side-nav__under { margin-left: 14px; padding-left: 8px; border-left: 2px solid var(--color-line); }
+@media (min-width: 1024px) {
+  .side-nav .side-nav__parent[aria-current="page"] { background: var(--color-text); color: var(--color-ground); }
+  .side-nav .side-nav__parent[aria-current="page"] .side-nav__chevron { color: var(--color-accent); }
+}

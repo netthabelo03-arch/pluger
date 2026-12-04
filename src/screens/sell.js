@@ -14,7 +14,6 @@ import { input, textArea, showErrors, productPhoto } from '../market/ui.js';
 import { showPhone } from '../auth/validate.js';
 import { friendlyAuthError } from '../auth/errors.js';
 import { loadViewer, forgetViewer } from '../viewer.js';
-import { salonDashboard } from './salon.js';
 import { topBar, tabBar } from '../shell.js';
 import { el, messageBox, whileBusy, linkTo } from '../dom.js';
 import { acceptTerms } from '../auth/api.js';
@@ -271,7 +270,6 @@ export async function renderSell({ session, navigate, route }) {
         tabBar('sell'),
       ];
     }
-    return [bar, ...(await salonDashboard({ shop, userId: session.user.id, productCount: products.length })), tabBar('sell')];
   }
 
   return [
@@ -279,22 +277,33 @@ export async function renderSell({ session, navigate, route }) {
     el('div', { class: 'stack' }, [
       el('h1', { class: 'title', text: shop.name }),
       el('p', { class: `status status--${shop.status}`, text: status.tag }),
-      el('p', { class: 'lead', text: status.text }),
+      el('p', { class: 'lead', text: salon && shop.status === 'approved' ? 'Clients can see your salon and book. Pick what you want to do.' : status.text }),
       el('div', { class: 'link-row' }, [
         el('a', { href: '#/sell/shop', class: 'text-link', text: shop.kind === 'salon' ? 'Edit name, about and phone' : 'Edit shop details' }),
         el('a', { href: `#/shop/${shop.id}`, class: 'text-link', text: shop.kind === 'salon' ? 'See your salon page and reviews' : 'See your shop page and reviews' }),
       ]),
     ]),
-    ...(shop.kind === 'salon' && shop.status === 'pending' ? [
-      el('p', { class: 'message message--warning', text: 'Your salon goes live once its advert fee is paid and Pluger approves it. Pluger will choose your plan and tell you the fee. Meanwhile, add your services and preview your page.' }),
-      el('div', { class: 'feature-cards' }, [
-        el('a', { href: '#/sell/service/new', class: 'feature-card' }, [el('b', { class: 'feature-card__title', text: 'Add a service' }), el('span', { class: 'feature-card__about', text: 'With photos, options and add-ons' })]),
-        el('a', { href: '#/sell/details', class: 'feature-card' }, [el('b', { class: 'feature-card__title', text: 'Salon details' }), el('span', { class: 'feature-card__about', text: 'Address, private sessions, paying' })]),
-        el('a', { href: '#/sell/salon', class: 'feature-card' }, [el('b', { class: 'feature-card__title', text: 'Stylists and hours' }), el('span', { class: 'feature-card__about', text: 'Who works, and when you open' })]),
-        el('a', { href: '#/sell/plan', class: 'feature-card' }, [el('b', { class: 'feature-card__title', text: 'Advert fee' }), el('span', { class: 'feature-card__about', text: 'Your plan and how to pay' })]),
-        el('a', { href: `#/shop/${shop.id}`, class: 'feature-card feature-card--wide' }, [el('b', { class: 'feature-card__title', text: 'Preview your salon page' }), el('span', { class: 'feature-card__about', text: 'Only you can see it until it goes live' })]),
-      ]),
-    ] : []),
+    ...(salon && shop.status === 'pending' ? [el('p', { class: 'message message--warning', text: 'Your salon goes live once its advert fee is paid and Pluger approves it. Pluger will choose your plan and tell you the fee. Meanwhile, add your services and preview your page.' })] : []),
+    ...(salon && shop.status !== 'suspended' ? [el('div', { class: 'feature-cards' }, (shop.status === 'approved' ? [
+      ['#/sell/bookings', 'Bookings', 'Today, arrivals, private requests'],
+      ['#/sell/service/new', 'Add a product or service', 'With photos, options and add-ons'],
+      ['#/sell/salon', 'Services and prices', 'Change, hide or remove'],
+      ['#/sell/salon?stylists', 'Stylists', 'Who works here'],
+      ['#/sell/details', 'Salon details', 'Address, private sessions, paying'],
+      ['#/sell/salon?hours', 'Opening hours', 'When you open'],
+      ['#/sell/plan', 'Advert plan', 'Your plan and how to pay'],
+      ['#/sell/shop', 'Salon page look', 'Logo, and a picture or video'],
+      ['#/sell/products', 'Products I sell', `${products.length} product${products.length === 1 ? '' : 's'}`],
+      ['#/sell/orders', 'Orders to send', 'Add tracking numbers'],
+      ['#/sell/wallet', 'Wallet', 'Money from products'],
+      [`#/shop/${shop.id}`, 'See your salon page', 'As clients see it, with reviews'],
+    ] : [
+      ['#/sell/service/new', 'Add a service', 'With photos, options and add-ons'],
+      ['#/sell/details', 'Salon details', 'Address, private sessions, paying'],
+      ['#/sell/salon', 'Stylists and hours', 'Who works, and when you open'],
+      ['#/sell/plan', 'Advert fee', 'Your plan and how to pay'],
+      [`#/shop/${shop.id}`, 'Preview your salon page', 'Only you can see it until it goes live'],
+    ]).map(([href, title, about]) => menuCard(href, title, about)))] : []),
     ...(salon && shop.status === 'approved' ? [
     ] : [
     ...(shop.status === 'approved' ? [el('div', { class: 'feature-cards' }, [

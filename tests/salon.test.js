@@ -272,7 +272,8 @@ test('a salon owner gets the salon menu, a shop owner the shop menu', async () =
   const salon = links.map((l) => l.text);
   assert.deepEqual(links.filter((l) => l.group === 'salon').map((l) => l.text), ['Bookings', 'Services and prices', 'Stylists', 'Salon details', 'Opening hours', 'Advert plan', 'Salon page look', 'Reviews']);
   assert.deepEqual(links.filter((l) => l.group === 'products').map((l) => l.text), ['Products I sell', 'Orders to send', 'Wallet']);
-  assert.equal(links.find((l) => l.text === 'Bookings').href, '#/sell', 'My salon opens on Bookings');
+  assert.equal(links.find((l) => l.text === 'My salon').href, '#/sell', 'My salon opens the salon home');
+  assert.equal(links.find((l) => l.text === 'Bookings').href, '#/sell/bookings');
   assert.equal(salon.includes('My shop'), false);
   const shop = menuLinks({ role: 'seller', shop_kind: 'shop' }, false).map((l) => l.text);
   assert.deepEqual(shop.slice(0, 3), ['Profile', 'My shop', 'Wallet']);
