@@ -3,6 +3,7 @@
 
 import { getProfile, isAdmin, isDemo } from './auth/api.js';
 import { markDemoAdmin } from './market/orders-api.js';
+import { myShop } from './market/api.js';
 
 let cached = { userId: null, viewer: null };
 
@@ -15,7 +16,10 @@ export async function loadViewer(session) {
   if (!session) return { profile: null, admin: false };
   const userId = session.user.id;
   if (cached.userId === userId && cached.viewer) return cached.viewer;
-  const [profile, admin] = await Promise.all([getProfile(userId).catch(() => null), isAdmin().catch(() => false)]);
+  const [loaded, admin] = await Promise.all([getProfile(userId).catch(() => null), isAdmin().catch(() => false)]);
+  // Sellers whose shop is a salon get the salon's menu (shell.js).
+  const shop = loaded?.role === 'seller' ? await myShop(userId).catch(() => null) : null;
+  const profile = loaded && shop ? { ...loaded, shop_kind: shop.kind ?? 'shop' } : loaded;
   const viewer = { profile, admin };
   if (admin && isDemo()) markDemoAdmin(userId);
   if (profile !== null) cached = { userId, viewer };

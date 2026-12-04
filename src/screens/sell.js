@@ -13,7 +13,7 @@ import { popularityText } from '../market/catalog.js';
 import { input, textArea, showErrors, productPhoto } from '../market/ui.js';
 import { showPhone } from '../auth/validate.js';
 import { friendlyAuthError } from '../auth/errors.js';
-import { loadViewer } from '../viewer.js';
+import { loadViewer, forgetViewer } from '../viewer.js';
 import { topBar, tabBar } from '../shell.js';
 import { el, messageBox, whileBusy, linkTo } from '../dom.js';
 import { acceptTerms } from '../auth/api.js';
@@ -147,6 +147,7 @@ function shopForm({ shop, profile, session, onSaved, withPhotos }) {
       try {
         if (!shop) await acceptTerms('seller');
         const saved = shop ? await updateShop(shop.id, value) : await openShop(session.user.id, { ...value, ...(kind === 'salon' ? { kind: 'salon' } : {}) });
+        if (!shop) forgetViewer(); // the menu now knows whether this is a shop or a salon
         if (photos) {
           save.textContent = 'Sending your photos…';
           await submitChecks(session.user.id, saved.id, proof.files);
@@ -203,6 +204,8 @@ export async function renderSell({ session, navigate }) {
   const [products, checks] = await Promise.all([shopProducts(shop.id), shop.status === 'pending' ? getChecks(shop.id).catch(() => null) : null]);
   const status = STATUS_TEXT[shop.status] ?? STATUS_TEXT.pending;
   const room = canAddProduct(products);
+  const salon = shop.kind === 'salon';
+  const menuCard = (href, title, about, wide = false) => el('a', { href, class: `feature-card${wide ? ' feature-card--wide' : ''}` }, [el('b', { class: 'feature-card__title', text: title }), el('span', { class: 'feature-card__about', text: about })]);
 
   if (shop.status === 'pending' && !checks) {
     return [bar, el('h1', { class: 'title', text: shop.name }), el('p', { class: 'status status--pending', text: 'Photos needed' }), el('p', { class: 'lead', text: 'Send these 3 photos so Pluger can check your shop.' }), sendChecksForm({ shop, session, navigate }), tabBar('sell')];
@@ -259,35 +262,49 @@ export async function renderSell({ session, navigate }) {
       el('p', { class: `status status--${shop.status}`, text: status.tag }),
       el('p', { class: 'lead', text: status.text }),
       el('div', { class: 'link-row' }, [
-        el('a', { href: '#/sell/shop', class: 'text-link', text: 'Edit shop details' }),
-        el('a', { href: `#/shop/${shop.id}`, class: 'text-link', text: 'See your shop page and reviews' }),
+        el('a', { href: '#/sell/shop', class: 'text-link', text: shop.kind === 'salon' ? 'Edit name, about and phone' : 'Edit shop details' }),
+        el('a', { href: `#/shop/${shop.id}`, class: 'text-link', text: shop.kind === 'salon' ? 'See your salon page and reviews' : 'See your shop page and reviews' }),
       ]),
     ]),
     ...(shop.kind === 'salon' && shop.status === 'pending' ? [
       el('p', { class: 'message message--warning', text: 'Your salon goes live once its advert fee is paid and Pluger approves it. Pluger will choose your plan and tell you the fee. Meanwhile, add your services and preview your page.' }),
       el('div', { class: 'feature-cards' }, [
-        el('a', { href: '#/sell/salon', class: 'feature-card' }, [el('b', { class: 'feature-card__title', text: 'Salon set-up' }), el('span', { class: 'feature-card__about', text: 'Services, stylists and hours' })]),
+        el('a', { href: '#/sell/service/new', class: 'feature-card' }, [el('b', { class: 'feature-card__title', text: 'Add a service' }), el('span', { class: 'feature-card__about', text: 'With photos, options and add-ons' })]),
+        el('a', { href: '#/sell/details', class: 'feature-card' }, [el('b', { class: 'feature-card__title', text: 'Salon details' }), el('span', { class: 'feature-card__about', text: 'Address, private sessions, paying' })]),
+        el('a', { href: '#/sell/salon', class: 'feature-card' }, [el('b', { class: 'feature-card__title', text: 'Stylists and hours' }), el('span', { class: 'feature-card__about', text: 'Who works, and when you open' })]),
         el('a', { href: '#/sell/plan', class: 'feature-card' }, [el('b', { class: 'feature-card__title', text: 'Advert fee' }), el('span', { class: 'feature-card__about', text: 'Your plan and how to pay' })]),
         el('a', { href: `#/shop/${shop.id}`, class: 'feature-card feature-card--wide' }, [el('b', { class: 'feature-card__title', text: 'Preview your salon page' }), el('span', { class: 'feature-card__about', text: 'Only you can see it until it goes live' })]),
       ]),
     ] : []),
+    ...(salon && shop.status === 'approved' ? [
+      // A salon's own menu: only what a salon uses. On a laptop the same links sit in the menu on the left.
+      el('a', { href: '#/sell/service/new', class: 'button button--primary', text: 'Add a product or service' }),
+      el('div', { class: 'feature-cards' }, [
+        menuCard('#/sell/bookings', 'Bookings', 'Today, the week, private requests'),
+        menuCard('#/sell/salon', 'Services', 'Services, stylists and hours'),
+        menuCard('#/sell/details', 'Salon details', 'Address, private sessions, paying'),
+        menuCard('#/sell/plan', 'Advert plan', 'Your plan and payments'),
+        menuCard('#/sell/shop', 'Salon page look', 'Logo, and a picture or video'),
+        menuCard('#/sell/wallet', 'Wallet', 'Money from products you sell'),
+        ...(products.length ? [menuCard('#/sell/orders', 'Product orders', 'Clients collect at the salon', true)] : []),
+      ]),
+      el('h2', { class: 'section-title', text: `Products I sell (${products.length})` }),
+      ...(products.length ? [list] : [el('p', { class: 'lead', text: 'Only if your salon also sells things, like edge control. Clients collect them at the salon.' })]),
+      ...(room.ok ? [el('a', { href: '#/sell/new', class: 'text-link', text: 'Add a product' })] : []),
+      el('p', { class: 'field__hint', text: `Pluger takes no cut on your services. On products it keeps ${Math.round(COMMISSION_RATE * 100)}% of the price.` }),
+    ] : [
     ...(shop.status === 'approved' ? [el('div', { class: 'feature-cards' }, [
-      el('a', { href: '#/sell/orders', class: 'feature-card' }, [el('b', { class: 'feature-card__title', text: 'Orders to send' }), el('span', { class: 'feature-card__about', text: 'Add tracking numbers' })]),
-      el('a', { href: '#/sell/wallet', class: 'feature-card' }, [el('b', { class: 'feature-card__title', text: 'Wallet' }), el('span', { class: 'feature-card__about', text: 'Earnings and payouts' })]),
-      el('a', { href: '#/sell/shop', class: 'feature-card feature-card--wide' }, [el('b', { class: 'feature-card__title', text: 'Shop page look' }), el('span', { class: 'feature-card__about', text: 'Logo, and a picture or video' })]),
-      ...(shop.kind === 'salon' ? [
-        el('a', { href: '#/sell/bookings', class: 'feature-card' }, [el('b', { class: 'feature-card__title', text: 'Bookings' }), el('span', { class: 'feature-card__about', text: 'Today, the week, block a time' })]),
-        el('a', { href: '#/sell/plan', class: 'feature-card' }, [el('b', { class: 'feature-card__title', text: 'Advert plan' }), el('span', { class: 'feature-card__about', text: 'Basic, Featured or Premium' })]),
-        el('a', { href: '#/sell/salon', class: 'feature-card feature-card--wide' }, [el('b', { class: 'feature-card__title', text: 'Salon set-up' }), el('span', { class: 'feature-card__about', text: 'Services, stylists and opening hours' })]),
-      ] : []),
+      menuCard('#/sell/orders', 'Orders to send', 'Add tracking numbers'),
+      menuCard('#/sell/wallet', 'Wallet', 'Earnings and payouts'),
+      menuCard('#/sell/shop', 'Shop page look', 'Logo, and a picture or video', true),
     ])] : [el('a', { href: '#/sell/shop', class: 'text-link', text: 'Add your logo, and a picture or video' })]),
-    ...(shop.status === 'suspended' ? [] : room.ok
+    ...(shop.status === 'suspended' || salon ? [] : room.ok
       ? [el('a', { href: '#/sell/new', class: 'button button--primary', text: 'Add a product' })]
       : [el('p', { class: 'message message--warning', text: `You have reached the ${NEW_SELLER.maxProducts}-product limit for new sellers.` })]),
-    limits,
-    el('h2', { class: 'section-title', text: `Your products (${products.length})` }),
-    list,
-    el('p', { class: 'field__hint', text: `Pluger keeps ${Math.round(COMMISSION_RATE * 100)}% of the price. "You get" is what is paid to you after a sale is delivered.` }),
+    ...(salon ? [] : [limits]),
+    ...(salon ? [] : [el('h2', { class: 'section-title', text: `Your products (${products.length})` }), list,
+      el('p', { class: 'field__hint', text: `Pluger keeps ${Math.round(COMMISSION_RATE * 100)}% of the price. "You get" is what is paid to you after a sale is delivered.` })]),
+    ]),
     tabBar('sell'),
   ];
 }

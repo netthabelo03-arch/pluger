@@ -14,6 +14,7 @@ import { input, textArea, select, showErrors } from '../market/ui.js';
 import { friendlyAuthError } from '../auth/errors.js';
 import { loadViewer } from '../viewer.js';
 import { topBar, tabBar } from '../shell.js';
+import { addKindSwitch } from './salon-owner.js';
 import { el, messageBox, whileBusy } from '../dom.js';
 
 export async function renderProductEdit({ session, route, navigate }) {
@@ -24,6 +25,7 @@ export async function renderProductEdit({ session, route, navigate }) {
     return [];
   }
   const editing = route.screen === 'sell-edit';
+  const salon = shop.kind === 'salon'; // a salon sells take-home products, collected at the salon
   const product = editing ? await getProduct(route.id, session.user.id) : null;
   if (editing && (!product || product.shop_id !== shop.id)) {
     return [bar, el('p', { class: 'message message--error', role: 'alert', text: 'This product was not found in your shop.' }), el('a', { href: '#/sell', class: 'text-link', text: 'Back to your shop' }), tabBar('sell')];
@@ -94,7 +96,7 @@ export async function renderProductEdit({ session, route, navigate }) {
   const fields = {
     title: input({ id: 'p-title', label: 'Product name', value: product?.title ?? '' }),
     description: textArea({ id: 'p-description', label: 'Description', value: product?.description ?? '', rows: 5, hint: 'Sizes, colours, materials and anything a buyer should know.' }),
-    category: select({ id: 'p-category', label: 'Category', options: CATEGORIES, value: product?.category ?? '' }),
+    category: select({ id: 'p-category', label: 'Category', options: salon ? CATEGORIES.filter((c) => c.id === 'beauty' || c.id === product?.category) : CATEGORIES, value: product?.category ?? (salon ? 'beauty' : '') }),
     type: select({ id: 'p-type', label: 'Type', options: [], value: '' }),
     ownType: input({ id: 'p-own-type', label: 'What kind of product is it?', value: product && startType === OTHER ? product.subcategory : (product?.category === OTHER ? product.subcategory : ''), hint: 'In your own words, e.g. "Beaded keyrings" or "Braiding hair".' }),
     audience: select({ id: 'p-audience', label: 'Who is it for? (optional)', options: AUDIENCES, value: product?.audience ?? '', placeholder: 'Anyone' }),
@@ -228,7 +230,7 @@ export async function renderProductEdit({ session, route, navigate }) {
   const hidden = el('input', { type: 'checkbox', id: 'p-hidden', class: 'check__box' });
   hidden.checked = product?.hidden === true;
   const message = messageBox();
-  const save = el('button', { type: 'submit', class: 'button button--primary', text: editing ? 'Save changes' : 'Send for review' });
+  const save = el('button', { type: 'submit', class: 'button button--primary', text: editing ? 'Save changes' : salon ? 'Save product and back to my salon' : 'Send for review' });
 
   const statusBox = [];
   if (product) {
@@ -291,12 +293,19 @@ export async function renderProductEdit({ session, route, navigate }) {
           paths.push(path);
         }
         const saved = await saveProduct(shop.id, product?.id ?? null, { ...value, options: choiceCheck.value, photos: paths, photo_sides: filled.map((side) => side.id), hidden: hidden.checked });
-        navigate(`#/product/${saved.id}`);
+        navigate(salon && !editing ? '#/sell' : `#/product/${saved.id}`);
       } catch (error) {
         message.show(error?.message === 'Could not read that photo' ? 'One of the photos could not be read. Try another.' : friendlyAuthError(error));
       }
     });
   });
 
-  return [bar, el('h1', { class: 'title', text: editing ? 'Edit product' : 'Add a product' }), form, el('a', { href: '#/sell', class: 'text-link', text: 'Back to your shop' }), tabBar('sell')];
+  return [
+    bar,
+    el('h1', { class: 'title', text: editing ? 'Edit product' : salon ? 'Add a product or service' : 'Add a product' }),
+    ...(salon && !editing ? [addKindSwitch('product'), el('p', { class: 'lead', text: 'Things clients take home, like edge control or hair food. Clients pay on Pluger and collect at the salon: nothing is delivered. Pluger checks each new product before clients see it.' })] : []),
+    form,
+    el('a', { href: '#/sell', class: 'text-link', text: salon ? 'Back to my salon' : 'Back to your shop' }),
+    tabBar('sell'),
+  ];
 }

@@ -53,7 +53,19 @@ export function initial(profile, session) {
 export function menuLinks(profile, admin) {
   const links = [{ href: '#/profile', text: 'Profile' }];
   // "My shop" only for people who chose "Shop and sell" in their profile.
-  if (profile?.role === 'seller') links.push({ href: '#/sell', text: 'My shop' }, { href: '#/sell/wallet', text: 'Wallet' });
+  if (profile?.role === 'seller' && profile.shop_kind === 'salon') {
+    // A salon gets its own menu: only what a salon uses.
+    links.push(
+      { href: '#/sell', text: 'My salon' },
+      { href: '#/sell/bookings', text: 'Bookings' },
+      { href: '#/sell/service/new', text: 'Add product or service' },
+      { href: '#/sell/salon', text: 'Services, stylists, hours' },
+      { href: '#/sell/details', text: 'Salon details' },
+      { href: '#/sell/plan', text: 'Advert plan' },
+      { href: '#/sell/shop', text: 'Salon page look' },
+      { href: '#/sell/wallet', text: 'Wallet' },
+    );
+  } else if (profile?.role === 'seller') links.push({ href: '#/sell', text: 'My shop' }, { href: '#/sell/wallet', text: 'Wallet' });
   links.push({ href: '#/orders', text: 'My orders' }, { href: '#/bookings', text: 'My bookings' }, { href: '#/saved', text: 'Saved' });
   links.push(
     { href: '#/studio', text: 'Studio' },
@@ -64,7 +76,9 @@ export function menuLinks(profile, admin) {
 }
 
 /** The page a menu link points to, or a page inside it (#/sell for #/sell/orders). */
-const isCurrent = (href) => window.location.hash === href || (href !== '#/' && window.location.hash.startsWith(`${href}/`));
+const matches = (href) => window.location.hash === href || (href !== '#/' && window.location.hash.startsWith(`${href}/`));
+/** Only the closest link is marked (Bookings, not also My salon, on #/sell/bookings). */
+const isCurrent = (href, all = [href]) => matches(href) && !all.some((other) => other !== href && other.length > href.length && matches(other));
 
 function logOutButton(button, error, after = () => {}) {
   button.addEventListener('click', () => whileBusy(button, 'Logging out…', async () => {
@@ -96,9 +110,9 @@ export function sideNav({ profile, session, admin = false }) {
       el('b', { text: profile?.full_name?.trim() || name }),
       el('span', { text: session.user?.email ?? '' }),
     ]),
-    el('div', { class: 'side-nav__items' }, menuLinks(profile, admin === true).map(({ href, text }) => {
+    el('div', { class: 'side-nav__items' }, menuLinks(profile, admin === true).map(({ href, text }, _i, all) => {
       const link = el('a', { href, class: 'user-menu__item', text });
-      if (isCurrent(href)) link.setAttribute('aria-current', 'page');
+      if (isCurrent(href, all.map((l) => l.href))) link.setAttribute('aria-current', 'page');
       return link;
     })),
     logOut,
@@ -138,9 +152,9 @@ export function topBar({ profile, session, admin = null }) {
   const menu = el('div', { class: 'user-menu' }, [button, list]);
 
   function drawLinks(isAdmin) {
-    items.replaceChildren(...menuLinks(profile, isAdmin).map(({ href, text }) => {
+    items.replaceChildren(...menuLinks(profile, isAdmin).map(({ href, text }, _i, all) => {
       const link = el('a', { href, class: 'user-menu__item', role: 'menuitem', text });
-      if (isCurrent(href)) link.setAttribute('aria-current', 'page');
+      if (isCurrent(href, all.map((l) => l.href))) link.setAttribute('aria-current', 'page');
       link.addEventListener('click', close);
       return link;
     }));

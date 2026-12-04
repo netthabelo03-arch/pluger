@@ -20,6 +20,7 @@ export const SAMPLE_SHOPS = [
   // Salons: services to book (free) and pay at the salon; they pay Pluger monthly to advertise.
   { id: 'shop-nandi', owner_id: 'sample', name: "Nandi's Hair Lounge", about: 'Braids, silk presses, nails and lashes in Orlando West. Book online and pay at the salon.', city: 'Soweto', phone: '+27821110005', status: 'approved', created_at: '2026-11-05T08:00:00Z',
     kind: 'salon', hours: { 0: null, 1: null, 2: ['08:00', '18:00'], 3: ['08:00', '18:00'], 4: ['08:00', '18:00'], 5: ['08:00', '18:00'], 6: ['08:00', '15:00'] },
+    area: 'Orlando West', whatsapp: '+27821110005', serve_salon: true, private_on: true, private_where: 'client', private_areas: 'Soweto, Lenasia, Joburg South', private_fee_cents: 15000, private_notice_days: 2, pay_methods: ['cash', 'card'], extras: ['parking', 'kids'],
     plan: 'premium', plan_until: '2099-12-31T22:00:00Z', plan_price_cents: 79900, offer_text: '20% off knotless braids on weekdays this week', offer_at: '2026-12-01T08:00:00Z' },
   { id: 'shop-kasicuts', owner_id: 'sample', name: 'Kasi Cuts Barbershop', about: 'Fades, chiskop and beard trims in Soweto. Walk in or book a time.', city: 'Soweto', phone: '+27821110006', status: 'approved', created_at: '2026-11-06T08:00:00Z',
     kind: 'salon', hours: null, plan: 'featured', plan_until: '2099-12-31T22:00:00Z', plan_price_cents: 39900, offer_text: '', offer_at: null },

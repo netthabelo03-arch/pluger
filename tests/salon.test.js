@@ -114,16 +114,16 @@ test('demo: booking, double booking, cancelling, no-shows and blocks', async () 
   store.setItem('hamba.market.v1', JSON.stringify({ shops, products: [], delivery: {} }));
   const at = (day, t) => sastMoment(day, t).toISOString();
   // Nandi's is closed Monday and Sunday; Thursday 10 Dec 08:00–18:00.
-  await assert.rejects(api.book('c1', { serviceId: 'svc-knotless', startsAt: at('2026-12-14', '09:00'), name: 'Thandi' }), { message: /closed then/ });
-  await assert.rejects(api.book('c1', { serviceId: 'svc-knotless', startsAt: at('2026-12-10', '09:15'), name: 'Thandi' }), { message: /closed then|times shown/ });
-  await assert.rejects(api.book('c1', { serviceId: 'svc-knotless', startsAt: at('2026-12-10', '09:00'), name: 'T' }), { message: /Enter your name/ });
-  await assert.rejects(api.book('nandi', { serviceId: 'svc-knotless', startsAt: at('2026-12-10', '09:00'), name: 'Nandi' }), { message: /own salon/ });
+  await assert.rejects(api.book('c1', { serviceId: 'svc-silk', startsAt: at('2026-12-14', '09:00'), name: 'Thandi' }), { message: /closed then/ });
+  await assert.rejects(api.book('c1', { serviceId: 'svc-silk', startsAt: at('2026-12-10', '09:15'), name: 'Thandi' }), { message: /closed then|times shown/ });
+  await assert.rejects(api.book('c1', { serviceId: 'svc-silk', startsAt: at('2026-12-10', '09:00'), name: 'T' }), { message: /Enter your name/ });
+  await assert.rejects(api.book('nandi', { serviceId: 'svc-silk', startsAt: at('2026-12-10', '09:00'), name: 'Nandi' }), { message: /own salon/ });
   const ids = [];
-  for (const c of ['c1', 'c2', 'c3']) ids.push(await api.book(c, { serviceId: 'svc-knotless', startsAt: at('2026-12-10', '09:00'), name: `Client ${c}` }));
-  await assert.rejects(api.book('c4', { serviceId: 'svc-knotless', startsAt: at('2026-12-10', '09:00'), name: 'Client 4' }), { message: /Someone just booked/ }, '3 stylists, 3 bookings');
+  for (const c of ['c1', 'c2', 'c3']) ids.push(await api.book(c, { serviceId: 'svc-silk', startsAt: at('2026-12-10', '09:00'), name: `Client ${c}` }));
+  await assert.rejects(api.book('c4', { serviceId: 'svc-silk', startsAt: at('2026-12-10', '09:00'), name: 'Client 4' }), { message: /Someone just booked/ }, '3 stylists, 3 bookings');
   const stylists = await Promise.all(ids.map(async (id) => (await api.getBooking(id, 'nandi')).stylist_name));
   assert.deepEqual(stylists, ['Nandi', 'Palesa', 'Zinhle']);
-  assert.equal((await api.freeTimes('svc-knotless', '2026-12-10')).find((t) => t.slot === '09:00').isFree, false);
+  assert.equal((await api.freeTimes('svc-silk', '2026-12-10')).find((t) => t.slot === '09:00').isFree, false);
   // Cancel: free until 24 hours before.
   await api.cancelBooking('c3', ids[2]);
   assert.equal((await api.getBooking(ids[2], 'c3')).status, 'cancelled');
@@ -188,4 +188,89 @@ test('sharing my location needs the phone’s location switched on', async () =>
   await assert.rejects(locateOnce({ geo: geo(false, 1) }), { message: /blocked for Pluger/ });
   await assert.rejects(locateOnce({ geo: null }), { message: /can’t share location/ });
   assert.match(locationProblem(3), /Can’t find your location yet/);
+});
+
+test('services: price labels, options, add-ons and checks', async () => {
+  const m = await import('../src/market/salon.js');
+  const braids = { name: 'Knotless braids', minutes: 240, price_cents: 55000, price_type: 'from',
+    options: [{ name: 'Short', minutes: 240, price_cents: 55000 }, { name: 'Long', minutes: 360, price_cents: 80000 }],
+    addons: [{ name: 'Hair included', minutes: 0, price_cents: 15000 }, { name: 'Wash', minutes: 30, price_cents: 8000 }] };
+  assert.equal(m.priceLabel(braids), 'From R550');
+  assert.equal(m.timeLabel(braids), '4–6 hours');
+  assert.equal(m.priceLabel({ price_type: 'fixed', price_cents: 35000, options: [] }), 'R350');
+  assert.equal(m.priceLabel({ price_type: 'free', price_cents: 0, options: [] }), 'Free');
+  assert.deepEqual(m.quoteService(braids, 'Long', ['Wash', 'Hair included'], 15000), { minutes: 390, price_cents: 118000, option_name: 'Long', addon_names: ['Wash', 'Hair included'], fee_cents: 15000 });
+  assert.throws(() => m.quoteService(braids, null, []), { message: /Choose one of the options/ });
+  assert.throws(() => m.quoteService(braids, 'Short', ['Massage']), { message: /add-on is not offered/ });
+  const ok = m.checkService({ name: 'Knotless braids', category: 'Braids', priceType: 'from', afterMinutes: 15, description: 'Wash and braid.',
+    options: [{ name: 'Short', minutes: 240, price: '550' }, { name: 'Long', minutes: 360, price: 'R800' }, { name: '', minutes: 60, price: '' }],
+    addons: [{ name: 'Hair included', minutes: 0, price: '150' }], stylistIds: ['a'] });
+  assert.equal(ok.ok, true);
+  assert.equal(ok.value.minutes, 240, 'the smallest option');
+  assert.equal(ok.value.price_cents, 55000);
+  assert.equal(ok.value.options.length, 2, 'empty rows are dropped');
+  assert.match(m.checkService({ name: 'X1', category: 'Braids', options: [{ name: 'A', minutes: 60, price: '1' }, { name: 'a', minutes: 60, price: '2' }] }).errors.options, /twice/);
+  assert.equal(m.checkService({ name: 'Patch test', category: 'Lashes and brows', minutes: '15', priceType: 'free' }).value.price_cents, 0);
+  assert.ok(m.checkService({ name: 'Silk press', category: 'Natural hair', minutes: '120', price: '' }).errors.price);
+});
+
+test('salon details: where clients are seen, private sessions, paying', async () => {
+  const { checkSalonDetails } = await import('../src/market/salon.js');
+  const base = { area: 'Orlando West', street: '1123 Vilakazi Street', serve_salon: true, private_on: false, pay_methods: ['cash'], extras: ['parking', 'x'] };
+  const ok = checkSalonDetails(base);
+  assert.equal(ok.ok, true);
+  assert.deepEqual(ok.value.extras, ['parking']);
+  assert.deepEqual(ok.address, { street: '1123 Vilakazi Street', landmark: '' });
+  assert.match(checkSalonDetails({ ...base, serve_salon: false }).errors.ways, /at least one/);
+  assert.ok(checkSalonDetails({ ...base, street: '' }).errors.street);
+  assert.ok(checkSalonDetails({ ...base, pay_methods: [] }).errors.pay_methods);
+  const priv = checkSalonDetails({ ...base, serve_salon: false, street: '', area: '', private_on: true, private_where: 'client', private_areas: 'Soweto, Lenasia', private_fee: 'R150', private_notice_days: 2 });
+  assert.equal(priv.ok, true, 'a private-only stylist needs no salon address');
+  assert.equal(priv.value.private_fee_cents, 15000);
+  assert.ok(checkSalonDetails({ ...base, private_on: true, private_areas: '' }).errors.private_areas);
+});
+
+test('demo: options, buffer after, who does it, and private session requests', async () => {
+  const store = memory();
+  let now = NOW;
+  const api = createDemoSalon(store, { clock: () => now });
+  const shops = JSON.parse(JSON.stringify((await import('../src/market/seed.js')).SAMPLE_SHOPS));
+  shops.find((s) => s.id === 'shop-nandi').owner_id = 'nandi';
+  store.setItem('hamba.market.v1', JSON.stringify({ shops, products: [], delivery: {} }));
+  const at = (day, t) => sastMoment(day, t).toISOString();
+  await assert.rejects(api.book('c1', { serviceId: 'svc-knotless', startsAt: at('2026-12-11', '09:00'), name: 'Thandi' }), { message: /Choose one of the options/ });
+  assert.equal(await api.getAddress('shop-nandi', 'c1'), null, 'the street address is private before booking');
+  const id1 = await api.book('c1', { serviceId: 'svc-knotless', startsAt: at('2026-12-11', '09:00'), name: 'Thandi', option: 'Long (waist)', addons: ['Wash and blow-dry'] });
+  const b1 = await api.getBooking(id1, 'c1');
+  assert.equal(b1.minutes, 390);
+  assert.equal(b1.price_cents, 88000);
+  assert.equal(b1.option_name, 'Long (waist)');
+  assert.equal(sast(b1.busy_until).time, '15:45', '15 minutes of clean-up after');
+  assert.equal(b1.address.street, '1123 Vilakazi Street', 'booked clients see the address');
+  await api.book('c2', { serviceId: 'svc-knotless', startsAt: at('2026-12-11', '09:00'), name: 'Client 2', option: 'Short (shoulder)' });
+  await assert.rejects(api.book('c3', { serviceId: 'svc-knotless', startsAt: at('2026-12-11', '09:00'), name: 'Client 3', option: 'Short (shoulder)' }), { message: /Someone just booked/ }, 'only Nandi and Zinhle do braids');
+  assert.equal((await api.freeTimes('svc-gel', '2026-12-11')).find((t) => t.slot === '09:00').isFree, true, 'Palesa is still free for nails');
+  // Private session: needs notice and an address, and waits for the salon's answer.
+  await assert.rejects(api.book('c3', { serviceId: 'svc-silk', startsAt: at('2026-12-10', '10:00'), name: 'Client 3', isPrivate: true, place: '12 Main Rd, Lenasia' }), { message: /2 days' notice/ });
+  await assert.rejects(api.book('c3', { serviceId: 'svc-silk', startsAt: at('2026-12-12', '10:00'), name: 'Client 3', isPrivate: true }), { message: /address for your private session/ });
+  const id2 = await api.book('c3', { serviceId: 'svc-silk', startsAt: at('2026-12-12', '10:00'), name: 'Client 3', isPrivate: true, place: '12 Main Rd, Lenasia' });
+  let b2 = await api.getBooking(id2, 'nandi');
+  assert.equal(b2.status, 'requested');
+  assert.equal(b2.price_cents, 50000, 'R350 plus the R150 private fee');
+  await assert.rejects(api.answerRequest('c3', id2, true), { message: /Not your salon/ });
+  await api.answerRequest('nandi', id2, true);
+  b2 = await api.getBooking(id2, 'c3');
+  assert.equal(b2.status, 'booked');
+  const id3 = await api.book('c3', { serviceId: 'svc-silk', startsAt: at('2026-12-15', '10:00'), name: 'Client 3', isPrivate: true, place: '12 Main Rd, Lenasia' });
+  await api.answerRequest('nandi', id3, false);
+  assert.equal((await api.getBooking(id3, 'c3')).status, 'declined');
+});
+
+test('a salon owner gets the salon menu, a shop owner the shop menu', async () => {
+  const { menuLinks } = await import('../src/shell.js');
+  const salon = menuLinks({ role: 'seller', shop_kind: 'salon' }, false).map((l) => l.text);
+  assert.deepEqual(salon.slice(0, 9), ['Profile', 'My salon', 'Bookings', 'Add product or service', 'Services, stylists, hours', 'Salon details', 'Advert plan', 'Salon page look', 'Wallet']);
+  assert.equal(salon.includes('My shop'), false);
+  const shop = menuLinks({ role: 'seller', shop_kind: 'shop' }, false).map((l) => l.text);
+  assert.deepEqual(shop.slice(0, 3), ['Profile', 'My shop', 'Wallet']);
 });

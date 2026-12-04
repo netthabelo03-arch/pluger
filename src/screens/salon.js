@@ -11,9 +11,10 @@ import {
   salonDetails, getFreeTimes, bookSalon, getBooking, myBookings, cancelBooking, markBooking, blockTime, salonBookings,
   saveService, removeService, addStylist, removeStylist, setSalon, planPrices, payPlanTest, planPayments, setOffer,
   PLANS, SERVICE_CATEGORIES, DAY_NAMES, DEFAULT_HOURS, bookingDays, durationText, whenText, hoursOf, todayHoursText, checkHours,
-  checkService, checkClientName, canClientCancel, nextReminder, planStatus, planName, takesBookings, sast, sastMoment, startTimes,
+  checkClientName, canClientCancel, nextReminder, planStatus, planName, takesBookings, sast, sastMoment, startTimes,
+  priceLabel, timeLabel, quoteService, answerRequest, PAY_METHODS, SALON_EXTRAS,
 } from '../market/salon.js';
-import { getShop, myShop } from '../market/api.js';
+import { getShop, myShop, photoUrl } from '../market/api.js';
 import { formatRand, centsToInput } from '../market/money.js';
 import { input, select, showErrors } from '../market/ui.js';
 import { friendlyAuthError } from '../auth/errors.js';
@@ -28,7 +29,12 @@ const STATUS = {
   no_show: { tag: 'Did not come', tone: 'danger' },
   cancelled: { tag: 'Cancelled', tone: 'muted' },
   blocked: { tag: 'Blocked', tone: 'muted' },
+  requested: { tag: 'Waiting for the salon', tone: 'warning' },
+  declined: { tag: 'Declined', tone: 'muted' },
 };
+/** "Knotless braids · Long (waist) + Wash" */
+export const bookingWhat = (b) => [b.service_name, b.option_name].filter(Boolean).join(' · ') + ((b.addon_names ?? []).length ? ` + ${b.addon_names.join(', ')}` : '');
+const names = (list, ids) => list.filter((x) => (ids ?? []).includes(x.id)).map((x) => x.name);
 const statusTag = (b) => el('span', { class: `status status--${STATUS[b.status].tone}`, text: STATUS[b.status].tag });
 const back = (href, label) => el('a', { href, class: 'back-link', text: `‹ ${label}` });
 const errorText = (e) => e?.message && e.code === '22023' ? e.message.replace(/\.?$/, '.') : friendlyAuthError(e);
@@ -50,28 +56,38 @@ export async function salonPanels(shop, { userId, own }) {
       return b;
     }));
     list.replaceChildren(...services.filter((s) => (own || !s.hidden) && (!cat || s.category === cat)).map((s) => el('div', { class: 'svc' }, [
+      ...(s.photos?.length ? [el('img', { class: 'svc__photo', src: photoUrl(s.photos[0]), alt: '', loading: 'lazy' })] : []),
       el('div', { class: 'svc__body' }, [
         el('b', { class: 'svc__name', text: s.name }),
-        el('span', { class: 'line__meta', text: [durationText(s.minutes), s.note, s.hidden ? 'Hidden' : ''].filter(Boolean).join(' · ') }),
-        el('b', { class: 'svc__price', text: formatRand(s.price_cents) }),
+        el('span', { class: 'line__meta', text: [timeLabel(s), s.options?.length ? `${s.options.length} options` : '', s.note, s.hidden ? 'Hidden' : ''].filter(Boolean).join(' · ') }),
+        ...(s.description ? [el('span', { class: 'svc__about', text: s.description })] : []),
+        el('b', { class: 'svc__price', text: priceLabel(s) }),
       ]),
-      open && !own && !s.hidden ? el('a', { href: `#/book/${shop.id}/${s.id}`, class: 'button button--primary svc__book', text: 'Book' }) : el('span'),
+      own ? el('a', { href: `#/sell/service/${s.id}`, class: 'text-link', text: 'Change' })
+        : open && !s.hidden && s.bookable !== false ? el('a', { href: `#/book/${shop.id}/${s.id}`, class: 'button button--primary svc__book', text: 'Book' })
+          : s.bookable === false ? el('span', { class: 'line__meta', text: 'Call to book' }) : el('span'),
     ])));
   }
   draw();
+  const ways = [shop.serve_salon !== false ? 'at the salon' : '', shop.private_on ? 'private sessions on request' : ''].filter(Boolean).join(', or ');
+  const pays = names(PAY_METHODS, shop.pay_methods);
+  const extras = names(SALON_EXTRAS, shop.extras);
   const panel = el('div', { class: 'stack' }, [
     ...(shop.offer_text && shop.plan === 'premium' ? [el('p', { class: 'salon-offer' }, [el('b', { text: 'This week: ' }), shop.offer_text])] : []),
-    ...(!open ? [el('p', { class: 'notice', text: own ? 'Clients can’t book yet: choose and pay for an advert plan in Sell, Plan.' : 'This salon isn’t taking bookings on Pluger right now. Call them to book.' })] : []),
+    ...(!open ? [el('p', { class: 'notice', text: own ? 'Clients can’t book yet: your salon goes live once its advert fee is paid.' : 'This salon isn’t taking bookings on Pluger right now. Call them to book.' })] : []),
     ...(cats.length > 1 ? [chips] : []),
-    services.length ? list : el('p', { class: 'lead', text: own ? 'No services yet. Add them in Sell, Salon set-up.' : 'No services listed yet.' }),
+    services.length ? list : el('p', { class: 'lead', text: own ? 'No services yet. Add your first one.' : 'No services listed yet.' }),
     el('div', { class: 'salon-how' }, [
       el('b', { text: 'How booking works' }),
-      el('span', { text: 'Booking is free. Choose a time here and pay the salon on the day. Move or cancel up to 24 hours before.' }),
+      el('span', { text: `Booking is free. Choose a time here and pay the salon on the day${pays.length ? ` (${pays.join(', ').toLowerCase()})` : ''}. Move or cancel up to 24 hours before. Nothing is delivered: you go to the salon${shop.private_on ? ', or ask for a private session' : ''}.` }),
+      ...(shop.private_on ? [el('span', { text: `Private sessions: ${shop.private_where === 'closed' ? 'the salon closes for you alone' : `at your place${shop.private_areas ? ` in ${shop.private_areas}` : ''}`}${shop.private_fee_cents ? `, ${formatRand(shop.private_fee_cents)} extra` : ''}. The salon answers each request.` })] : []),
     ]),
-    ...(stylists.length ? [el('p', { class: 'line__meta', text: `Stylists: ${stylists.map((s) => s.name).join(', ')}` })] : []),
-    ...(own ? [el('div', { class: 'link-row' }, [el('a', { href: '#/sell/bookings', class: 'button button--quiet', text: 'Bookings' }), el('a', { href: '#/sell/salon', class: 'button button--quiet', text: 'Salon set-up' })])] : []),
+    ...(extras.length ? [el('div', { class: 'chip-list' }, extras.map((x) => el('span', { class: 'tag-chip', text: x })))] : []),
+    ...(stylists.length ? [el('p', { class: 'line__meta', text: `Stylists: ${stylists.map((x) => x.name).join(', ')}` })] : []),
+    ...(own ? [el('div', { class: 'link-row' }, [el('a', { href: '#/sell/service/new', class: 'button button--primary', text: 'Add a product or service' }), el('a', { href: '#/sell', class: 'button button--quiet', text: 'My salon' })])] : []),
   ]);
-  return { panel, count: services.filter((s) => !s.hidden).length, line: `Salon · ${shop.city} · ${todayHoursText(shop)}` };
+  const place = [shop.area, shop.city].filter(Boolean).join(', ');
+  return { panel, count: services.filter((x) => !x.hidden).length, line: `Salon · ${place} · ${todayHoursText(shop)}`, ways };
 }
 
 // ---------------------------------------------------------------- booking a time
@@ -85,7 +101,7 @@ export async function renderBook({ session, route, navigate }) {
   let service = null; let shop = null; let stylists = [];
   const found = await findService(route.id, shopId);
   if (found) ({ service, shop, stylists } = found);
-  if (!service || !shop || !takesBookings(shop)) {
+  if (!service || !shop || !takesBookings(shop) || service.bookable === false) {
     return [bar, el('div', { class: 'empty' }, [
       el('h1', { class: 'empty__title', text: 'This service can’t be booked' }),
       el('p', { class: 'empty__text', text: 'The salon may have changed it, or isn’t taking bookings on Pluger right now.' }),
@@ -97,12 +113,26 @@ export async function renderBook({ session, route, navigate }) {
   let day = days[0]?.date ?? null;
   let stylist = null;
   let time = null;
+  // Only the stylists who do this service.
+  const can = service.stylist_ids?.length && stylists.some((x) => service.stylist_ids.includes(x.id)) ? stylists.filter((x) => service.stylist_ids.includes(x.id)) : stylists;
+  const options = service.options ?? [];
+  const addons = service.addons ?? [];
+  let option = options.length === 1 ? options[0].name : null;
+  const picked = new Set();
+  const canSalon = shop.serve_salon !== false;
+  const canPrivate = shop.private_on === true;
+  let isPrivate = !canSalon && canPrivate;
+  const atClient = (shop.private_where ?? 'client') === 'client';
+
   const message = messageBox();
   const name = input({ id: 'b-name', label: 'Your name', value: profile?.full_name ?? '', autocomplete: 'name', hint: 'So the salon knows who is coming.' });
-  const note = input({ id: 'b-note', label: `Anything ${stylists[0]?.name ?? 'the salon'} should know? (optional)`, hint: 'For example: waist length, colour 1B.' });
+  const note = input({ id: 'b-note', label: `Anything ${can[0]?.name ?? 'the salon'} should know? (optional)`, hint: 'For example: waist length, colour 1B.' });
   note.input.maxLength = 140;
+  const place = input({ id: 'b-place', label: 'Address for your private session', autocomplete: 'street-address', hint: shop.private_areas ? `The salon travels to: ${shop.private_areas}.` : 'Street, area and town.' });
+  place.input.maxLength = 160;
   const timesBox = el('div', { class: 'time-grid', role: 'group', 'aria-label': 'Times' });
   const timeNote = el('p', { class: 'line__meta' });
+  const summary = el('div', { class: 'summary' });
   const go = el('button', { type: 'button', class: 'button button--primary' });
 
   const chip = (label, on, onClick, extra = {}) => {
@@ -110,9 +140,45 @@ export async function renderBook({ session, route, navigate }) {
     b.addEventListener('click', onClick);
     return b;
   };
+  const changed = () => { time = null; drawChoices(); drawTimes(); };
+
+  // Options (one) and add-ons (any).
+  const optionBox = el('div', { class: 'pick-list', role: 'group', 'aria-label': 'Options' });
+  const addonBox = el('div', { class: 'pick-list', role: 'group', 'aria-label': 'Add-ons' });
+  const whereBox = el('div', { class: 'size-chips', role: 'group', 'aria-label': 'Where' });
+  const placeBox = el('div', {}, [place.node]);
   const stylistRow = el('div', { class: 'size-chips', role: 'group', 'aria-label': 'Stylist' });
-  function drawStylists() {
-    stylistRow.replaceChildren(...[{ id: null, name: 'Anyone' }, ...stylists].map((s) => chip(s.name, stylist === s.id, () => { stylist = s.id; time = null; drawStylists(); drawTimes(); })));
+  const row = (item, on, onClick, mark) => {
+    const b = el('button', { type: 'button', class: 'pick-row', 'aria-pressed': String(on) }, [
+      el('span', { class: `pick-row__mark pick-row__mark--${mark}`, 'aria-hidden': 'true', text: on ? '✓' : '' }),
+      el('span', { class: 'pick-row__name', text: item.name }),
+      el('span', { class: 'line__meta', text: mark === 'box' ? (item.minutes ? `+${durationText(item.minutes)}` : '') : durationText(item.minutes) }),
+      el('b', { text: `${mark === 'box' ? '+' : ''}${formatRand(item.price_cents)}` }),
+    ]);
+    b.addEventListener('click', onClick);
+    return b;
+  };
+  function quote() {
+    try { return quoteService(service, option, [...picked], isPrivate ? (shop.private_fee_cents ?? 0) : 0); } catch { return null; }
+  }
+  function drawChoices() {
+    optionBox.replaceChildren(...options.map((o) => row(o, option === o.name, () => { option = o.name; changed(); }, 'dot')));
+    addonBox.replaceChildren(...addons.map((a) => row(a, picked.has(a.name), () => { picked.has(a.name) ? picked.delete(a.name) : picked.add(a.name); changed(); }, 'box')));
+    whereBox.replaceChildren(
+      ...(canSalon ? [chip('At the salon', !isPrivate, () => { isPrivate = false; changed(); })] : []),
+      ...(canPrivate ? [chip(`Private session${shop.private_fee_cents ? ` (+${formatRand(shop.private_fee_cents)})` : ''}`, isPrivate, () => { isPrivate = true; changed(); })] : []),
+    );
+    placeBox.hidden = !(isPrivate && atClient);
+    stylistRow.replaceChildren(...[{ id: null, name: 'Anyone' }, ...can].map((x) => chip(x.name, stylist === x.id, () => { stylist = x.id; changed(); })));
+    const q = quote();
+    summary.replaceChildren(...(q ? [
+      el('div', { class: 'sum-row' }, [el('span', { text: [service.name, q.option_name].filter(Boolean).join(', ') }), el('span', { text: formatRand(q.price_cents - q.fee_cents - addons.filter((a) => q.addon_names.includes(a.name)).reduce((n, a) => n + a.price_cents, 0)) })]),
+      ...addons.filter((a) => q.addon_names.includes(a.name)).map((a) => el('div', { class: 'sum-row' }, [el('span', { text: a.name }), el('span', { text: `+${formatRand(a.price_cents)}` })])),
+      ...(q.fee_cents ? [el('div', { class: 'sum-row' }, [el('span', { text: 'Private session' }), el('span', { text: `+${formatRand(q.fee_cents)}` })])] : []),
+      el('div', { class: 'sum-row' }, [el('span', { text: 'Takes about' }), el('span', { text: durationText(q.minutes) })]),
+      el('div', { class: 'sum-row' }, [el('span', { text: 'Booking on Pluger' }), el('b', { text: 'Free' })]),
+      el('div', { class: 'sum-row sum-row--total' }, [el('span', { text: isPrivate ? 'Pay the stylist on the day' : 'Pay at the salon' }), el('span', { text: `${service.price_type === 'from' && !options.length ? 'From ' : ''}${formatRand(q.price_cents)}` })]),
+    ] : [el('p', { class: 'line__meta', text: 'Choose an option to see the price and time.' })]));
   }
   const dayRow = el('div', { class: 'day-row', role: 'group', 'aria-label': 'Day' });
   function drawDays() {
@@ -125,19 +191,21 @@ export async function renderBook({ session, route, navigate }) {
   let drawn = 0;
   async function drawTimes() {
     const mine = ++drawn;
-    timesBox.replaceChildren(el('p', { class: 'line__meta', text: 'Loading times…' }));
     paintButton();
+    if (options.length && !option) { timesBox.replaceChildren(); timeNote.textContent = 'Choose an option first: the times depend on how long it takes.'; return; }
+    timesBox.replaceChildren(el('p', { class: 'line__meta', text: 'Loading times…' }));
     let times = [];
-    try { times = day ? await getFreeTimes(service.id, day, stylist) : []; } catch (e) { message.show(errorText(e)); }
+    try { times = day ? await getFreeTimes(service.id, day, stylist, { option, addons: [...picked], isPrivate }) : []; } catch (e) { message.show(errorText(e)); }
     if (mine !== drawn) return;
     const d = days.find((x) => x.date === day);
-    timeNote.textContent = times.some((t) => t.isFree) ? `${d?.label ?? ''}: crossed-out times are taken. Times end by closing.` : `${d?.label ?? ''}: no free times. Try another day${stylists.length ? ' or stylist' : ''}.`;
+    timeNote.textContent = times.some((t) => t.isFree) ? `${d?.label ?? ''}: crossed-out times are taken. Times end by closing.`
+      : `${d?.label ?? ''}: no free times. ${isPrivate ? `Private sessions need ${shop.private_notice_days ?? 2} days’ notice. ` : ''}Try another day${can.length ? ' or stylist' : ''}.`;
     timesBox.replaceChildren(...times.map((t) => chip(t.slot, time === t.slot, () => { if (!t.isFree) return; time = time === t.slot ? null : t.slot; drawTimes(); }, t.isFree ? {} : { disabled: '', class: 'size-chip size-chip--gone', 'aria-label': `${t.slot}, taken` })));
     paintButton();
   }
   function paintButton() {
     const d = days.find((x) => x.date === day);
-    go.textContent = !userId ? 'Log in to book' : time ? `Book · ${d?.short} ${d?.num} ${d?.month}, ${time}` : 'Choose a time';
+    go.textContent = !userId ? 'Log in to book' : options.length && !option ? 'Choose an option' : time ? `${isPrivate ? 'Ask for a private session' : 'Book'} · ${d?.short} ${d?.num} ${d?.month}, ${time}` : 'Choose a time';
     go.disabled = !!userId && !time;
   }
   go.addEventListener('click', () => {
@@ -145,10 +213,13 @@ export async function renderBook({ session, route, navigate }) {
     message.clear();
     const who = checkClientName(name.input.value);
     name.setError(who.ok ? null : who.error);
-    if (!who.ok || !time) return;
-    whileBusy(go, 'Booking…', async () => {
+    const where = place.input.value.trim();
+    const needPlace = isPrivate && atClient;
+    place.setError(needPlace && where.length < 5 ? 'Enter the address for your private session.' : null);
+    if (!who.ok || !time || (needPlace && where.length < 5)) return;
+    whileBusy(go, isPrivate ? 'Sending…' : 'Booking…', async () => {
       try {
-        const id = await bookSalon(userId, { serviceId: service.id, startsAt: sastMoment(day, time).toISOString(), stylistId: stylist, name: who.value, note: note.input.value });
+        const id = await bookSalon(userId, { serviceId: service.id, startsAt: sastMoment(day, time).toISOString(), stylistId: stylist, name: who.value, note: note.input.value, option, addons: [...picked], isPrivate, place: needPlace ? where : '' });
         navigate(`#/booking/${id}`);
       } catch (e) {
         message.show(errorText(e));
@@ -157,7 +228,7 @@ export async function renderBook({ session, route, navigate }) {
       }
     });
   });
-  drawStylists();
+  drawChoices();
   drawDays();
   drawTimes();
 
@@ -165,20 +236,22 @@ export async function renderBook({ session, route, navigate }) {
     bar,
     back(`#/shop/${shop.id}`, shop.name),
     el('h1', { class: 'title', text: 'Book a service' }),
+    ...(service.photos?.length ? [el('div', { class: 'work-photos' }, service.photos.map((path) => el('img', { src: photoUrl(path), alt: `${service.name}: the salon’s work`, loading: 'lazy' })))] : []),
     el('div', { class: 'svc svc--card' }, [el('div', { class: 'svc__body' }, [
       el('b', { class: 'svc__name', text: service.name }),
-      el('span', { class: 'line__meta', text: `${shop.name} · ${durationText(service.minutes)}${service.note ? ` · ${service.note}` : ''}` }),
-      el('b', { class: 'svc__price', text: formatRand(service.price_cents) }),
+      el('span', { class: 'line__meta', text: `${shop.name} · ${priceLabel(service)} · ${timeLabel(service)}${service.note ? ` · ${service.note}` : ''}` }),
+      ...(service.description ? [el('span', { class: 'svc__about', text: service.description })] : []),
     ])]),
-    ...(stylists.length ? [el('div', { class: 'field' }, [el('span', { class: 'field__label', text: 'Who would you like?' }), stylistRow])] : []),
+    ...(options.length ? [el('div', { class: 'field' }, [el('span', { class: 'field__label', text: 'Choose one' }), optionBox])] : []),
+    ...(addons.length ? [el('div', { class: 'field' }, [el('span', { class: 'field__label', text: 'Add-ons (optional)' }), addonBox])] : []),
+    ...(canPrivate ? [el('div', { class: 'field' }, [el('span', { class: 'field__label', text: 'Where' }), whereBox,
+      el('span', { class: 'field__hint', text: atClient ? 'Private session: the stylist comes to you. The salon answers your request first.' : 'Private session: the salon closes for you alone. The salon answers your request first.' }), placeBox])] : []),
+    ...(can.length ? [el('div', { class: 'field' }, [el('span', { class: 'field__label', text: 'Who would you like?' }), stylistRow])] : []),
     days.length ? el('div', { class: 'field' }, [el('span', { class: 'field__label', text: 'Day' }), dayRow]) : el('p', { class: 'notice', text: 'The salon has no open days in the next two weeks.' }),
     el('div', { class: 'field' }, [el('span', { class: 'field__label', text: 'Time' }), timesBox, timeNote]),
     name.node,
     note.node,
-    el('div', { class: 'summary' }, [
-      el('div', { class: 'sum-row' }, [el('span', { text: 'Booking on Pluger' }), el('b', { text: 'Free' })]),
-      el('div', { class: 'sum-row sum-row--total' }, [el('span', { text: 'Pay at the salon' }), el('span', { text: formatRand(service.price_cents) })]),
-    ]),
+    summary,
     el('p', { class: 'field__hint', text: 'Move or cancel up to 24 hours before. If you miss two bookings at a salon without cancelling, you can’t book there for 30 days.' }),
     message.node,
     go,
@@ -218,34 +291,55 @@ export async function renderBooking({ session, route, navigate }) {
   }));
   const s = sast(new Date(new Date(b.starts_at).getTime() - 24 * 3600000));
   const freeUntil = `${DAY_NAMES[s.dow].slice(0, 3)} ${s.d} ${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][s.m]}, ${s.time}`;
-  const maps = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${b.shop?.name ?? ''} ${b.shop?.city ?? ''}`)}`;
-  const fresh = b.status === 'booked' && Date.now() - new Date(b.created_at).getTime() < 10 * 60000 && !salonSide;
+  const isPrivate = b.kind === 'private';
+  const street = b.address?.street ?? '';
+  const whereSalon = [street, b.shop?.area, b.shop?.city].filter(Boolean).join(', ');
+  const maps = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(street ? whereSalon : `${b.shop?.name ?? ''} ${b.shop?.city ?? ''}`)}`;
+  const recent = Date.now() - new Date(b.created_at).getTime() < 10 * 60000 && !salonSide;
+  const fresh = b.status === 'booked' && recent && !isPrivate;
+  const asked = b.status === 'requested';
+  const answer = (text, accept, cls) => {
+    const btn = el('button', { type: 'button', class: cls, text });
+    btn.addEventListener('click', () => whileBusy(btn, '…', async () => { try { await answerRequest(userId, b.id, accept); navigate(`#/booking/${b.id}`); } catch (e) { message.show(errorText(e)); } }));
+    return btn;
+  };
+  const pays = names(PAY_METHODS, b.shop?.pay_methods).join(', ').toLowerCase() || 'cash';
+  const head = fresh ? [el('div', { class: 'booked-head' }, [el('span', { class: 'booked-head__tick', 'aria-hidden': 'true', text: '✓' }), el('h1', { class: 'title', text: 'You’re booked' }), el('p', { class: 'line__meta', text: `The salon can see your booking now. Pay ${formatRand(b.price_cents)} at the salon on the day.` })])]
+    : asked && !salonSide ? [el('div', { class: 'booked-head' }, [el('h1', { class: 'title', text: 'Request sent' }), el('p', { class: 'line__meta', text: 'The salon will say yes or no to your private session. You’ll see the answer here and in My bookings. The time is held for you meanwhile.' })])]
+      : asked ? [el('h1', { class: 'title', text: 'Private session request' })]
+        : [el('h1', { class: 'title', text: b.service_name })];
   return [
     bar,
     back(salonSide ? '#/sell/bookings' : '#/bookings', salonSide ? 'Bookings' : 'My bookings'),
-    ...(fresh ? [el('div', { class: 'booked-head' }, [el('span', { class: 'booked-head__tick', 'aria-hidden': 'true', text: '✓' }), el('h1', { class: 'title', text: 'You’re booked' }), el('p', { class: 'line__meta', text: `The salon can see your booking now. Pay ${formatRand(b.price_cents)} at the salon on the day.` })])] : [el('h1', { class: 'title', text: b.service_name })]),
+    ...head,
     el('div', { class: 'booking-card' }, [
-      el('div', { class: 'booking-card__top' }, [el('span', { class: 'booking-card__ref', text: `BOOKING ${b.id.slice(-6).toUpperCase()}` }), statusTag(b)]),
+      el('div', { class: 'booking-card__top' }, [el('span', { class: 'booking-card__ref', text: `${isPrivate ? 'PRIVATE SESSION' : 'BOOKING'} ${b.id.slice(-6).toUpperCase()}` }), statusTag(b)]),
       el('b', { class: 'booking-card__when', text: whenText(b) }),
-      el('span', { text: `${b.service_name}${b.stylist_name ? ` · with ${b.stylist_name}` : ''}` }),
-      el('span', { class: 'booking-card__where', text: salonSide ? `Client: ${b.client_name}` : `${b.shop?.name ?? ''}, ${b.shop?.city ?? ''}` }),
+      el('span', { text: `${bookingWhat(b)}${b.stylist_name ? ` · with ${b.stylist_name}` : ''}` }),
+      ...(salonSide ? [el('span', { class: 'booking-card__where', text: `Client: ${b.client_name}` })] : []),
+      el('span', { class: 'booking-card__where', text: isPrivate ? (b.place ? `At: ${b.place}` : `Private, at ${b.shop?.name ?? 'the salon'} (closed for you)`) : `${b.shop?.name ?? ''}, ${whereSalon || b.shop?.city || ''}` }),
+      ...(!isPrivate && b.address?.landmark && !salonSide ? [el('span', { class: 'booking-card__where', text: `How to find it: ${b.address.landmark}` })] : []),
       ...(b.note ? [el('span', { class: 'booking-card__where', text: `Note: “${b.note}”` })] : []),
       el('div', { class: 'booking-card__line' }),
-      el('div', { class: 'sum-row' }, [el('span', { text: 'Pay at the salon (cash or card)' }), el('b', { text: formatRand(b.price_cents) })]),
+      ...(b.fee_cents ? [el('div', { class: 'sum-row' }, [el('span', { text: 'Includes private session fee' }), el('span', { text: formatRand(b.fee_cents) })])] : []),
+      el('div', { class: 'sum-row' }, [el('span', { text: `${isPrivate ? 'Pay the stylist on the day' : 'Pay at the salon'} (${pays})` }), el('b', { text: formatRand(b.price_cents) })]),
     ]),
+    ...(asked && salonSide ? [el('div', { class: 'button-grid' }, [answer('Accept', true, 'button button--primary'), answer('Decline', false, 'button button--quiet')]), el('p', { class: 'line__meta', text: 'Accepting books the time. Declining frees it and tells the client.' })] : []),
+    ...(b.status === 'declined' && !salonSide ? [el('p', { class: 'notice', text: 'The salon couldn’t take this private session. Try another day, or book a time at the salon.' }), el('a', { href: `#/shop/${b.shop_id}`, class: 'button button--primary', text: 'Back to the salon' })] : []),
     ...(b.status === 'booked' && !salonSide ? [
       el('div', { class: 'button-grid' }, [
         el('a', { href: icsFile(b), download: 'pluger-booking.ics', class: 'button button--quiet', text: 'Add to calendar' }),
-        el('a', { href: maps, target: '_blank', rel: 'noopener', class: 'button button--quiet', text: 'Directions' }),
+        ...(isPrivate && b.place ? [] : [el('a', { href: maps, target: '_blank', rel: 'noopener', class: 'button button--quiet', text: 'Directions' })]),
         el('a', { href: `tel:${b.shop?.phone ?? ''}`, class: 'button button--quiet', text: 'Call the salon' }),
         el('a', { href: `#/shop/${b.shop_id}`, class: 'button button--quiet', text: 'Salon page' }),
       ]),
       el('p', { class: 'salon-how', text: canClientCancel(b) ? `You’ll see a reminder on Pluger the day before. Free to cancel until ${freeUntil}.` : 'It’s less than 24 hours before: to cancel or move, call the salon.' }),
       ...(canClientCancel(b) ? [cancel] : []),
     ] : []),
+    ...(asked && !salonSide ? [cancel] : []),
     ...(b.status === 'booked' && salonSide ? [cancel] : []),
     message.node,
-    ...(fresh ? [el('a', { href: `#/shop/${b.shop_id}`, class: 'button button--primary', text: 'Shop the salon’s products' })] : []),
+    ...(fresh ? [el('a', { href: `#/shop/${b.shop_id}`, class: 'button button--primary', text: 'Back to the salon page' })] : []),
     tabBar('profile'),
   ];
 }
@@ -255,9 +349,9 @@ export async function renderBooking({ session, route, navigate }) {
 function bookingLine(b, salonSide = false) {
   return el('a', { href: `#/booking/${b.id}`, class: 'line line--link' }, [
     el('div', { class: 'line__body' }, [
-      el('b', { class: 'line__title', text: salonSide ? b.client_name : b.service_name }),
+      el('b', { class: 'line__title', text: salonSide ? b.client_name : bookingWhat(b) }),
       el('span', { class: 'line__meta', text: whenText(b) }),
-      el('span', { class: 'line__meta', text: salonSide ? `${b.service_name}${b.stylist_name ? ` · ${b.stylist_name}` : ''}` : `${b.shop?.name ?? ''}${b.stylist_name ? ` · with ${b.stylist_name}` : ''}` }),
+      el('span', { class: 'line__meta', text: salonSide ? `${bookingWhat(b)}${b.stylist_name ? ` · ${b.stylist_name}` : ''}` : `${b.kind === 'private' ? 'Private session · ' : ''}${b.shop?.name ?? ''}${b.stylist_name ? ` · with ${b.stylist_name}` : ''}` }),
       statusTag(b),
     ]),
   ]);
@@ -278,7 +372,7 @@ export async function renderMyBookings({ session }) {
   const userId = session.user.id;
   const [{ profile }, list] = await Promise.all([loadViewer(session), myBookings(userId).catch(() => [])]);
   const now = Date.now();
-  const coming = list.filter((b) => b.status === 'booked' && new Date(b.ends_at).getTime() > now).sort((a, b) => a.starts_at.localeCompare(b.starts_at));
+  const coming = list.filter((b) => ['booked', 'requested'].includes(b.status) && new Date(b.ends_at).getTime() > now).sort((a, b) => a.starts_at.localeCompare(b.starts_at));
   const past = list.filter((b) => !coming.includes(b));
   return [
     topBar({ profile, session }),
@@ -313,8 +407,11 @@ export async function renderSalonBookings({ session, navigate }) {
   const days = bookingDays(new Date(), 8);
   const from = sastMoment(days[0].date, '00:00').toISOString();
   const to = sastMoment(days[days.length - 1].date, '23:59').toISOString();
-  const [{ stylists }, list] = await Promise.all([salonDetails(shop.id, userId), salonBookings(userId, shop.id, from, to).catch(() => [])]);
-  const live = list.filter((b) => b.status !== 'cancelled');
+  const far = sastMoment(bookingDays(new Date(), 17)[16].date, '23:59').toISOString();
+  const [{ stylists }, all] = await Promise.all([salonDetails(shop.id, userId), salonBookings(userId, shop.id, from, far).catch(() => [])]);
+  const list = all.filter((b) => b.starts_at < to);
+  const requests = all.filter((b) => b.status === 'requested');
+  const live = list.filter((b) => !['cancelled', 'declined'].includes(b.status));
   let day = days[0].date;
   const listBox = el('div', { class: 'stack' });
   const dayRow = el('div', { class: 'day-row', role: 'group', 'aria-label': 'Day' });
@@ -335,7 +432,7 @@ export async function renderSalonBookings({ session, navigate }) {
     return b;
   }
   function drawList() {
-    const rows = list.filter((b) => sast(b.starts_at).date === day && b.status !== 'cancelled');
+    const rows = list.filter((b) => sast(b.starts_at).date === day && !['cancelled', 'declined'].includes(b.status));
     const cancelled = list.filter((b) => sast(b.starts_at).date === day && b.status === 'cancelled');
     listBox.replaceChildren(...(rows.length ? rows.map((b) => {
       const soon = new Date(b.starts_at).getTime() <= Date.now() + 3600000;
@@ -343,12 +440,14 @@ export async function renderSalonBookings({ session, navigate }) {
       if (b.status === 'booked' && soon) acts.push(action('Arrived', () => markBooking(userId, b.id, 'arrived')), action('Didn’t come', () => markBooking(userId, b.id, 'no_show'), 'text-button text-button--danger'));
       if (['arrived', 'no_show'].includes(b.status)) acts.push(action('Undo', () => markBooking(userId, b.id, 'booked')));
       if (b.status === 'booked' && !soon) acts.push(action('Cancel', () => cancelBooking(userId, b.id), 'text-button text-button--danger'));
+      if (b.status === 'requested') acts.push(action('Accept', () => answerRequest(userId, b.id, true)), action('Decline', () => answerRequest(userId, b.id, false), 'text-button text-button--danger'));
       if (b.status === 'blocked') acts.push(action('Remove', () => cancelBooking(userId, b.id), 'text-button text-button--danger'));
       return el('div', { class: 'appt' }, [
         el('div', { class: 'appt__time' }, [el('b', { text: sast(b.starts_at).time }), el('span', { text: sast(b.ends_at).time })]),
         el('div', { class: 'appt__body' }, [
           b.status === 'blocked' ? el('b', { text: `Blocked${b.stylist_name ? ` · ${b.stylist_name}` : ' · whole salon'}` }) : el('a', { href: `#/booking/${b.id}`, class: 'line__title', text: b.client_name }),
-          ...(b.status === 'blocked' ? [] : [el('span', { class: 'line__meta', text: `${b.service_name}${b.stylist_name ? ` · ${b.stylist_name}` : ''} · ${formatRand(b.price_cents)}` })]),
+          ...(b.status === 'blocked' ? [] : [el('span', { class: 'line__meta', text: `${bookingWhat(b)}${b.stylist_name ? ` · ${b.stylist_name}` : ''} · ${formatRand(b.price_cents)}` }),
+            ...(b.kind === 'private' ? [el('span', { class: 'line__meta', text: `Private session${b.place ? ` at ${b.place}` : ' (salon closed for them)'}` })] : [])]),
           ...(b.note ? [el('span', { class: 'line__meta', text: `“${b.note}”` })] : []),
           el('div', { class: 'appt__acts' }, [statusTag(b), ...acts]),
         ]),
@@ -388,7 +487,7 @@ export async function renderSalonBookings({ session, navigate }) {
   const weekCount = live.filter((b) => b.status !== 'blocked').length;
   return [
     bar,
-    back('#/sell', 'My shop'),
+    back('#/sell', 'My salon'),
     el('p', { class: 'eyebrow', text: shop.name }),
     el('h1', { class: 'title', text: 'Bookings' }),
     el('div', { class: 'mini-stats' }, [
@@ -397,11 +496,21 @@ export async function renderSalonBookings({ session, navigate }) {
       el('div', {}, [el('b', { text: planName(shop.plan) || '—' }), el('span', { text: 'Plan' })]),
     ]),
     ...(status === 'active' ? [] : [el('a', { href: '#/sell/plan', class: 'notice notice--link', text: status === 'none' ? 'Clients can’t book you yet: choose an advert plan ›' : status === 'grace' ? 'Your plan is unpaid: bookings pause in a few days. Pay now ›' : 'Your plan is paused, so clients can’t book. Pay to show again ›' })]),
+    ...(requests.length ? [
+      el('h2', { class: 'section-title', text: `Private session requests (${requests.length})` }),
+      el('div', { class: 'stack' }, requests.map((b) => el('div', { class: 'appt appt--ask' }, [
+        el('div', { class: 'appt__body' }, [
+          el('a', { href: `#/booking/${b.id}`, class: 'line__title', text: `${b.client_name} · ${whenText(b)}` }),
+          el('span', { class: 'line__meta', text: `${bookingWhat(b)}${b.stylist_name ? ` · ${b.stylist_name}` : ''} · ${formatRand(b.price_cents)}` }),
+          el('span', { class: 'line__meta', text: b.place ? `At ${b.place}` : 'Salon closed for them' }),
+          el('div', { class: 'appt__acts' }, [action('Accept', () => answerRequest(userId, b.id, true), 'button button--primary button--small'), action('Decline', () => answerRequest(userId, b.id, false), 'text-button text-button--danger')]),
+        ]),
+      ]))),
+    ] : []),
     dayRow,
     listBox,
     message.node,
     blockBox,
-    el('div', { class: 'link-row' }, [el('a', { href: '#/sell/salon', class: 'button button--quiet', text: 'Services, stylists, hours' }), el('a', { href: '#/sell/plan', class: 'button button--quiet', text: 'Advert plan' })]),
     tabBar('sell'),
   ];
 }
@@ -423,40 +532,16 @@ export async function renderSalonSetup({ session, navigate }) {
 
   const { services, stylists } = await salonDetails(shop.id, userId);
 
-  // Services
-  let editing = null;
-  const formBox = el('div', { class: 'stack' });
-  function drawForm(service = null) {
-    editing = service;
-    const f = {
-      name: input({ id: 's-name', label: 'Service', value: service?.name ?? '', hint: 'Like "Knotless braids, medium" or "Fade and line-up".' }),
-      category: select({ id: 's-cat', label: 'Type', options: SERVICE_CATEGORIES.map((c) => ({ id: c, name: c })), value: service?.category ?? '' }),
-      minutes: select({ id: 's-min', label: 'How long it takes', options: [15, 30, 45, 60, 75, 90, 120, 150, 180, 240, 300, 360, 420, 480, 600].map((m) => ({ id: String(m), name: durationText(m) })), value: service ? String(service.minutes) : '' }),
-      price: input({ id: 's-price', label: 'Price', value: service ? centsToInput(service.price_cents) : '', inputmode: 'decimal', prefix: 'R' }),
-      note: input({ id: 's-note', label: 'Short note (optional)', value: service?.note ?? '', hint: 'Like "Hair included" or "Wash included".' }),
-    };
-    const save = el('button', { type: 'button', class: 'button button--primary', text: service ? 'Save service' : 'Add service' });
-    save.addEventListener('click', () => {
-      const checked = checkService({ name: f.name.input.value, category: f.category.input.value, minutes: f.minutes.input.value, price: f.price.input.value, note: f.note.input.value });
-      showErrors(f, checked.errors);
-      if (!checked.ok) return;
-      whileBusy(save, 'Saving…', async () => { try { await saveService(userId, shop.id, editing?.id ?? null, checked.value); refresh(); } catch (e) { message.show(errorText(e)); } });
-    });
-    const cancelEdit = el('button', { type: 'button', class: 'text-button', text: 'Cancel' });
-    cancelEdit.addEventListener('click', () => drawForm(null));
-    formBox.replaceChildren(el('h3', { class: 'subhead', text: service ? `Change “${service.name}”` : 'Add a service' }), f.name.node, el('div', { class: 'form-row' }, [f.category.node, f.minutes.node]), f.price.node, f.note.node, save, ...(service ? [cancelEdit] : []));
-  }
-  drawForm(null);
+  // Services (added and changed on their own screen)
   const serviceRows = services.map((s) => {
-    const edit = el('button', { type: 'button', class: 'text-button', text: 'Change' });
-    edit.addEventListener('click', () => { drawForm(s); formBox.scrollIntoView({ block: 'start' }); });
+    const edit = el('a', { href: `#/sell/service/${s.id}`, class: 'text-link', text: 'Change' });
     const hide = el('button', { type: 'button', class: 'text-button', text: s.hidden ? 'Show' : 'Hide' });
     hide.addEventListener('click', () => whileBusy(hide, '…', async () => { try { await saveService(userId, shop.id, s.id, { hidden: !s.hidden }); refresh(); } catch (e) { message.show(errorText(e)); } }));
     const del = el('button', { type: 'button', class: 'text-button text-button--danger', text: 'Remove' });
     del.addEventListener('click', () => whileBusy(del, '…', async () => { try { await removeService(userId, shop.id, s.id); refresh(); } catch (e) { message.show(errorText(e)); } }));
     return el('div', { class: 'svc' }, [el('div', { class: 'svc__body' }, [
       el('b', { class: 'svc__name', text: s.name }),
-      el('span', { class: 'line__meta', text: `${s.category} · ${durationText(s.minutes)} · ${formatRand(s.price_cents)}${s.hidden ? ' · Hidden' : ''}` }),
+      el('span', { class: 'line__meta', text: [s.category, timeLabel(s), priceLabel(s), s.options?.length ? `${s.options.length} options` : '', s.addons?.length ? `${s.addons.length} add-ons` : '', s.bookable === false ? 'Not bookable online' : '', s.hidden ? 'Hidden' : ''].filter(Boolean).join(' · ') }),
       el('div', { class: 'appt__acts' }, [edit, hide, del]),
     ])]);
   });
@@ -499,12 +584,12 @@ export async function renderSalonSetup({ session, navigate }) {
 
   return [
     bar,
-    back('#/sell', 'My shop'),
-    el('h1', { class: 'title', text: 'Salon set-up' }),
+    back('#/sell', 'My salon'),
+    el('h1', { class: 'title', text: 'Services, stylists and hours' }),
     message.node,
     el('h2', { class: 'section-title', text: `Services (${services.length})` }),
     ...(services.length ? serviceRows : [el('p', { class: 'lead', text: 'Add the services clients can book.' })]),
-    el('div', { class: 'card-box' }, [formBox]),
+    el('a', { href: '#/sell/service/new', class: 'button button--primary', text: 'Add a product or service' }),
     el('h2', { class: 'section-title', text: `Stylists (${stylists.length})` }),
     ...(stylists.length ? [el('div', { class: 'chip-list' }, stylistChips)] : []),
     el('div', { class: 'form-row form-row--end' }, [newStylist.node, addSt]),
@@ -512,7 +597,7 @@ export async function renderSalonSetup({ session, navigate }) {
     el('div', { class: 'stack' }, hourRows),
     hoursMsg,
     saveHours,
-    el('div', { class: 'link-row' }, [el('a', { href: '#/sell/bookings', class: 'button button--quiet', text: 'Bookings' }), el('a', { href: '#/sell/plan', class: 'button button--quiet', text: 'Advert plan' }), el('a', { href: `#/shop/${shop.id}`, class: 'button button--quiet', text: shop.status === 'approved' ? 'See your salon page' : 'Preview your salon page' })]),
+    el('div', { class: 'link-row' }, [el('a', { href: '#/sell/bookings', class: 'button button--quiet', text: 'Bookings' }), el('a', { href: '#/sell/details', class: 'button button--quiet', text: 'Salon details' }), el('a', { href: `#/shop/${shop.id}`, class: 'button button--quiet', text: shop.status === 'approved' ? 'See your salon page' : 'Preview your salon page' })]),
     tabBar('sell'),
   ];
 }

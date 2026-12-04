@@ -201,8 +201,8 @@ export async function renderProduct({ session, route, navigate }) {
     el('a', { class: 'shop-box shop-box--link', href: `#/shop/${product.shop_id}` }, [
       el('span', { class: 'shop-box__name', text: product.shop?.name ?? '' }),
       rating,
-      el('span', { class: 'shop-box__city', text: `Sends from ${product.shop?.city ?? ''}` }),
-      el('span', { class: 'shop-box__city', text: DELIVERY_NOTE }),
+      el('span', { class: 'shop-box__city', text: product.shop?.kind === 'salon' ? `Salon in ${product.shop?.city ?? ''}` : `Sends from ${product.shop?.city ?? ''}` }),
+      el('span', { class: 'shop-box__city', text: product.shop?.kind === 'salon' ? 'Collect at the salon: nothing is delivered.' : DELIVERY_NOTE }),
       el('span', { class: 'shop-box__more', text: 'See the shop and its reviews' }),
     ]),
     tabBar('search'),

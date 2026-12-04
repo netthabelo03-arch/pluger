@@ -34,10 +34,13 @@ export async function renderCheckout({ session }) {
     ])];
   }
 
+  // Salon products are collected at the salon: when the whole bag is from salons, no address is needed.
+  const collectOnly = bag.groups.every((g) => g.shop.kind === 'salon');
+  const anyCollect = bag.groups.some((g) => g.shop.kind === 'salon');
   const start = saved ?? { name: profile?.full_name ?? '', phone: profile?.phone ?? '' };
   const fields = {
-    name: input({ id: 'd-name', label: 'Name of the person receiving it', autocomplete: 'name', value: start.name ?? '' }),
-    phone: input({ id: 'd-phone', label: 'Cell number for the courier', type: 'tel', autocomplete: 'tel', value: start.phone ? showPhone(start.phone) : '' }),
+    name: input({ id: 'd-name', label: collectOnly ? 'Name of the person collecting it' : 'Name of the person receiving it', autocomplete: 'name', value: start.name ?? '' }),
+    phone: input({ id: 'd-phone', label: collectOnly ? 'Your cell number' : 'Cell number for the courier', type: 'tel', autocomplete: 'tel', value: start.phone ? showPhone(start.phone) : '' }),
     street: input({ id: 'd-street', label: 'Street address', autocomplete: 'address-line1', value: start.street ?? '', hint: 'House or unit number and street, e.g. 12 Vilakazi St' }),
     suburb: input({ id: 'd-suburb', label: 'Suburb or township', autocomplete: 'address-level3', value: start.suburb ?? '' }),
     city: input({ id: 'd-city', label: 'Town or city', autocomplete: 'address-level2', value: start.city ?? '' }),
@@ -61,8 +64,9 @@ export async function renderCheckout({ session }) {
   const pay = el('button', { type: 'submit', class: 'button button--primary', text: `Pay ${formatRand(bag.total)}` });
   pay.disabled = !method;
   const form = el('form', { class: 'form', novalidate: '' }, [
-    ...(saved ? [el('p', { class: 'message message--success', text: 'Your last delivery details are filled in. Change anything that is different.' })] : []),
-    ...Object.values(fields).map((f) => f.node),
+    ...(saved && !collectOnly ? [el('p', { class: 'message message--success', text: 'Your last delivery details are filled in. Change anything that is different.' })] : []),
+    ...(collectOnly ? [el('p', { class: 'notice', text: 'You collect this at the salon, so there is no delivery address. The salon will message you when it is ready.' })] : anyCollect ? [el('p', { class: 'notice', text: 'Items from a salon are collected at the salon. The address is for the other shops.' })] : []),
+    ...Object.entries(fields).filter(([k]) => !collectOnly || ['name', 'phone'].includes(k)).map(([, f]) => f.node),
     el('h2', { class: 'section-title', text: 'How do you want to pay?' }),
     methods.length ? el('div', { class: 'role-options', role: 'group', 'aria-label': 'How to pay' }, methodButtons) : el('p', { class: 'message message--warning', text: 'Paying is not switched on yet. Please try again later.' }),
     message.node,
@@ -75,12 +79,19 @@ export async function renderCheckout({ session }) {
     event.preventDefault();
     message.clear();
     const values = Object.fromEntries(Object.entries(fields).map(([k, f]) => [k, f.input.value]));
-    const { ok, errors, value } = checkDelivery(values);
+    let { ok, errors, value } = checkDelivery(values);
+    if (collectOnly) {
+      errors = Object.fromEntries(Object.entries(errors).filter(([k]) => ['name', 'phone'].includes(k)));
+      if (errors.name) errors.name = 'Enter the name of the person collecting it.';
+      if (errors.phone) errors.phone = 'Enter a South African cell number, like 082 123 4567.';
+      ok = Object.keys(errors).length === 0;
+      value = { name: value.name, phone: value.phone, street: 'Collect at the salon', suburb: '', city: '', postal_code: '', province: '', collect: true };
+    }
     showErrors(fields, errors);
     if (!ok || !method) return;
     await whileBusy(pay, 'Placing your order…', async () => {
       try {
-        await saveDelivery(userId, value).catch(() => {});
+        if (!collectOnly) await saveDelivery(userId, value).catch(() => {});
         const lines = bag.groups.flatMap((g) => g.lines.map((l) => ({ productId: l.product.id, qty: l.qty, ...(l.choice ? { choice: l.choice } : {}) })));
         const orderId = await placeOrder(userId, lines, value, method, session.user.email);
         writeBag([]); // the stock is held for this order now
@@ -113,7 +124,7 @@ export async function renderCheckout({ session }) {
     el('h2', { class: 'section-title', text: 'Your order' }),
     summary,
     el('a', { href: '#/bag', class: 'text-link', text: 'Change your bag' }),
-    el('h2', { class: 'section-title', text: 'Delivery details' }),
+    el('h2', { class: 'section-title', text: collectOnly ? 'Your details' : 'Delivery details' }),
     form,
   ];
 }
