@@ -22,6 +22,7 @@ import { friendlyAuthError } from '../auth/errors.js';
 import { tabBar } from '../shell.js';
 import { el, whileBusy, messageBox } from '../dom.js';
 
+const MIN_RUN_SECONDS = 10;
 const DRAFT_KEY = 'pluger.run.draft';
 const day = (iso) => new Date(iso).toLocaleDateString('en-ZA', { weekday: 'short', day: 'numeric', month: 'short' });
 const monthName = (iso) => new Date(iso).toLocaleDateString('en-ZA', { month: 'long', year: 'numeric' });
@@ -247,22 +248,26 @@ export async function renderRecord({ session, navigate }) {
     if (!armedDiscard) { armedDiscard = true; discard.textContent = 'Tap again to throw this run away'; setTimeout(() => { armedDiscard = false; if (discard.isConnected) discard.textContent = 'Discard this run'; }, 4000); return; }
     stop(); stopSharing(); clearDraft(); navigate('#/run/activity');
   });
+  const say = (text) => { message.show(text); message.node.scrollIntoView({ block: 'center', behavior: 'smooth' }); };
   finish.addEventListener('click', () => {
     const total = Math.round(seconds());
-    if (total < 10) { message.show('Run for a little longer before you finish, or discard it.'); return; }
+    if (total < MIN_RUN_SECONDS) { say(`Keep going: a run has to be at least ${MIN_RUN_SECONDS} seconds (you're at ${total}). Or discard it.`); return; }
     state.moving = total; state.resumedAt = null; save(); paint();
     whileBusy(finish, 'Saving…', async () => {
       try {
+        // Distance needs at least two GPS points; without them it is 0, so a
+        // weak-GPS run still saves instead of being refused.
+        const route = thinPath(state.path);
         const id = await saveRun({
           started_at: state.startedAt,
           duration_s: total,
-          distance_m: Math.round(state.metres),
-          path: thinPath(state.path),
-          splits: kmSplits(state.marks),
+          distance_m: route.length >= 2 ? Math.round(state.metres) : 0,
+          path: route,
+          splits: route.length >= 2 ? kmSplits(state.marks) : [],
           source: 'gps',
         }, userId);
         stop(); await stopSharing(); clearDraft(); navigate(`#/run/activity/${id}`);
-      } catch (e) { message.show(`${friendlyAuthError(e)} Your run is kept on this phone; press Finish again when you are online.`); }
+      } catch (e) { say(`${friendlyAuthError(e)} Your run is kept on this phone; press Finish again when you are online.`); }
     });
   });
 
@@ -291,9 +296,9 @@ export async function renderRecord({ session, navigate }) {
       ]),
       gps,
       el('div', { class: 'rec__buttons' }, [start, pause, finish]),
+      message.node,
       sos,
       shareBox,
-      message.node,
       discard,
     ]),
     el('p', { class: 'field__hint', text: 'Keep this screen open while you run: phones stop GPS for closed screens. Your route stays private to you. When you share your location, your buddy sees you only until you finish or stop sharing.' }),

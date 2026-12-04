@@ -32,3 +32,5 @@
 | MA-28 | Share my location | Location off | Turn Location off on the phone (or block it for Pluger), then press Start sharing, or Share my location while I run | No link is made; the screen says what to switch on ("Your phone’s location is switched off…" or "Location is blocked for Pluger…"). | |
 | MA-29 | Share my location | Location on | Turn Location on and press Start sharing again | The private link appears and the first location is sent straight away. | |
 | MA-30 | SOS | Location off | Location off, two taps on SOS | Sharing does not start; "SOS couldn’t start: …" with how to turn on Location, and the emergency numbers to call. | |
+| MA-31 | Record | Finish too soon | Press Start, then Finish after a few seconds | Right under the buttons: "Keep going: a run has to be at least 10 seconds (you're at 3). Or discard it." The screen scrolls to it, so it is never hidden below SOS. | |
+| MA-32 | Record | Finish saves | Run for more than 10 seconds, press Finish | The run saves and opens; on a phone with weak GPS (no route yet) it still saves, with 0.00 km. | |
