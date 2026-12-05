@@ -3,7 +3,7 @@
 
 import { loadViewer } from '../viewer.js';
 import { topBar, tabBar, demoStrip, displayName } from '../shell.js';
-import { greeting as greetingFor, nextTurn } from '../greetings.js';
+import { greeting as greetingFor, nextTurn, GREETING_EVERY_MS } from '../greetings.js';
 import { el, icon } from '../dom.js';
 import { listProducts } from '../market/api.js';
 import { CATEGORIES } from '../market/catalog.js';
@@ -66,13 +66,31 @@ export async function renderHome({ session }) {
   ])));
 
   const empty = emptyState(session, profile);
-  // A greeting in one of South Africa's languages, for the time of day; the next language next time.
-  const hello = greetingFor({ name: session ? displayName(profile, session) : '', turn: nextTurn() });
-  // One line. Only the Tshivenḓa greeting is signed: "Ndi matsheloni from 👶 Masigwena".
-  const helloBox = el('p', { class: hello.signed ? 'greet greet--signed' : 'greet', title: [hello.language, hello.meaning].filter(Boolean).join(' · ') }, [
-    el('span', { class: 'greet__line', text: hello.signed ? hello.line.replace(/\.$/, '') : hello.line }),
-    ...(hello.signed ? [' ', el('span', { class: 'greet__from' }, ['from ', el('span', { class: 'greet__baby', 'aria-hidden': 'true', text: '👶' }), ' Masigwena'])] : []),
-  ]);
+  // A greeting in one of South Africa's languages, for the time of day, on one line. It starts
+  // with the next language each visit, then moves through the whole list, one every 3 seconds.
+  // Only the Tshivenḓa greeting is signed: "Ndi matsheloni from 🪵 Masigwena".
+  const who = session ? displayName(profile, session) : '';
+  const helloBox = el('p', { class: 'greet', 'aria-live': 'off' });
+  const showHello = (turn) => {
+    const hello = greetingFor({ name: who, turn });
+    helloBox.className = hello.signed ? 'greet greet--signed' : 'greet';
+    helloBox.title = [hello.language, hello.meaning].filter(Boolean).join(' · ');
+    helloBox.replaceChildren(
+      el('span', { class: 'greet__line', text: hello.signed ? hello.line.replace(/\.$/, '') : hello.line }),
+      ...(hello.signed ? [' ', el('span', { class: 'greet__from' }, ['from ', el('span', { class: 'greet__stick', 'aria-hidden': 'true', text: '🪵' }), ' Masigwena'])] : []),
+    );
+  };
+  let helloTurn = nextTurn();
+  showHello(helloTurn);
+  let helloSeen = false;
+  const helloTimer = setInterval(() => {
+    // Stop once Home has been left (the line is no longer on the page).
+    if (helloBox.isConnected) helloSeen = true;
+    else if (helloSeen) return clearInterval(helloTimer);
+    else return;
+    helloTurn += 1;
+    showHello(helloTurn);
+  }, GREETING_EVERY_MS);
   const greeting = session ? helloBox : el('div', { class: 'stack' }, [el('h1', { class: 'hero', text: 'Local brands. Your streets.' }), helloBox]);
 
   return [

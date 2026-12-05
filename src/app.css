@@ -1203,10 +1203,10 @@ a.appt__name:hover { text-decoration: underline; }
 @media (max-width: 759px) { .shop-feature { display: none; } }
 
 /* Home: the greeting in South Africa's languages, on one line */
-.greet { margin: 0; line-height: 1.15; }
+.greet { margin: 0; line-height: 1.15; min-height: calc(clamp(24px, 6.5vw, 34px) * 1.2); display: flex; flex-wrap: wrap; align-items: center; column-gap: 6px; }
 .greet__line { font-family: var(--font-heading); font-weight: 900; font-stretch: 110%; font-size: clamp(24px, 6.5vw, 34px); letter-spacing: -0.3px; overflow-wrap: anywhere; }
 .greet__from { white-space: nowrap; font-family: "Segoe Script", "Snell Roundhand", "Brush Script MT", "Dancing Script", cursive; font-size: clamp(17px, 4.6vw, 22px); color: var(--color-text-soft); }
-.greet__baby { font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; }
+.greet__stick { font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; }
 /* The signed line is longer, so it is set smaller to stay on one line on a phone */
 .greet--signed .greet__line { font-size: clamp(17px, 4.7vw, 34px); letter-spacing: -0.2px; }
 .greet--signed .greet__from { font-size: clamp(14px, 3.9vw, 22px); }

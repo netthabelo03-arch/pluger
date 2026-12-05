@@ -22,6 +22,9 @@ export const LANGUAGES = [
   { id: 'en', name: 'English', hello: 'Hello', greet: { morning: 'Good morning', afternoon: 'Good afternoon', evening: 'Good evening' }, time: { morning: 'morning', afternoon: 'afternoon', evening: 'evening' } },
 ];
 
+/** Home moves to the next language this often. */
+export const GREETING_EVERY_MS = 3000;
+
 const ENGLISH = { morning: 'Good morning', afternoon: 'Good afternoon', evening: 'Good evening' };
 
 /** Morning from 05:00, afternoon from 12:00, evening and night from 18:00 (South African time, always UTC+2). */
