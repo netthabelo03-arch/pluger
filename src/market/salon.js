@@ -316,10 +316,13 @@ export function sortSalons(shops) {
 /** Clients may cancel online until 24 hours before. */
 export const canClientCancel = (booking, now = new Date()) => booking.status === 'requested' || booking.status === 'booked' && new Date(booking.starts_at).getTime() - now.getTime() >= 24 * HOUR;
 
-/** Two no-shows at a salon in 90 days: no booking there until 30 days after the last. Returns that date, or null. */
+/** How many missed bookings at one salon, in 90 days, block a client from booking there. */
+export const NO_SHOW_LIMIT = 4;
+
+/** That many no-shows at a salon in 90 days: no booking there until 30 days after the last. Returns that date, or null. */
 export function blockedUntil(clientBookings, now = new Date()) {
   const missed = clientBookings.filter((b) => b.status === 'no_show' && new Date(b.starts_at).getTime() > now.getTime() - 90 * DAY);
-  if (missed.length < 2) return null;
+  if (missed.length < NO_SHOW_LIMIT) return null;
   const last = Math.max(...missed.map((b) => new Date(b.starts_at).getTime()));
   return last + 30 * DAY > now.getTime() ? new Date(last + 30 * DAY) : null;
 }
@@ -479,7 +482,7 @@ export function createDemoSalon(store = globalThis.localStorage, { clock = () =>
       if (!startTimes(hoursOf(shop), local.date, q.minutes).includes(local.time)) fail('The salon is closed then. Choose one of the times shown');
       const mine = d.bookings.filter((b) => b.client_id === userId);
       const until = blockedUntil(mine.filter((b) => b.shop_id === shop.id), now);
-      if (until) fail(`You missed 2 bookings at this salon without cancelling, so you can book here again from ${sast(until).d} ${MONTHS[sast(until).m]}`);
+      if (until) fail(`You missed ${NO_SHOW_LIMIT} bookings at this salon without cancelling, so you can book here again from ${sast(until).d} ${MONTHS[sast(until).m]}`);
       const coming = mine.filter((b) => ['booked', 'requested'].includes(b.status) && new Date(b.starts_at) > now);
       if (coming.length >= 10) fail('You have 10 bookings coming up. Wait for one to pass first');
       if (coming.filter((b) => b.shop_id === shop.id).length >= 3) fail('You have 3 bookings coming up at this salon already');

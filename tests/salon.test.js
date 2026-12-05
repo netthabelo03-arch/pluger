@@ -65,8 +65,10 @@ test('plans, order of salons, cancelling and missed bookings', () => {
   assert.equal(canClientCancel({ status: 'booked', starts_at: new Date(NOW.getTime() + 23 * H).toISOString() }, NOW), false);
   const missed = (days) => ({ status: 'no_show', starts_at: new Date(NOW.getTime() - days * 24 * H).toISOString() });
   assert.equal(blockedUntil([missed(5)], NOW), null);
-  assert.equal(blockedUntil([missed(5), missed(40)], NOW).toISOString(), new Date(NOW.getTime() + 25 * 24 * H).toISOString());
-  assert.equal(blockedUntil([missed(35), missed(40)], NOW), null, '30 days after the last have passed');
+  assert.equal(blockedUntil([missed(5), missed(40), missed(50)], NOW), null, 'three missed bookings do not block');
+  assert.equal(blockedUntil([missed(5), missed(40), missed(50), missed(60)], NOW).toISOString(), new Date(NOW.getTime() + 25 * 24 * H).toISOString());
+  assert.equal(blockedUntil([missed(5), missed(40), missed(50), missed(95)], NOW), null, 'only the last 90 days count');
+  assert.equal(blockedUntil([missed(35), missed(40), missed(50), missed(60)], NOW), null, '30 days after the last have passed');
   const tomorrow = { status: 'booked', starts_at: sastMoment('2026-12-10', '09:00').toISOString() };
   assert.equal(nextReminder([tomorrow, { ...tomorrow, starts_at: sastMoment('2026-12-12', '09:00').toISOString() }], NOW), tomorrow);
 });
@@ -136,11 +138,16 @@ test('demo: booking, double booking, cancelling, no-shows and blocks', async () 
   await api.markBooking('nandi', ids[0], 'arrived');
   await api.markBooking('nandi', ids[1], 'no_show');
   await assert.rejects(api.markBooking('c1', ids[0], 'booked'), { message: /Not your salon/ });
-  // A second no-show: no bookings at this salon for 30 days.
+  // A second and a third no-show still leave the client free to book; the fourth blocks them for 30 days.
   const late = await api.book('c2', { serviceId: 'svc-cornrows', startsAt: at('2026-12-11', '10:00'), name: 'Client c2' });
-  now = new Date(sastMoment('2026-12-11', '10:30').getTime());
+  const third = await api.book('c2', { serviceId: 'svc-cornrows', startsAt: at('2026-12-12', '09:00'), name: 'Client c2' });
+  now = new Date(sastMoment('2026-12-12', '09:30').getTime());
   await api.markBooking('nandi', late, 'no_show');
-  await assert.rejects(api.book('c2', { serviceId: 'svc-cornrows', startsAt: at('2026-12-15', '10:00'), name: 'Client c2' }), { message: /book here again from 10 Jan/ });
+  await api.markBooking('nandi', third, 'no_show');
+  const fourth = await api.book('c2', { serviceId: 'svc-cornrows', startsAt: at('2026-12-12', '13:00'), name: 'Client c2' });
+  now = new Date(sastMoment('2026-12-12', '13:30').getTime());
+  await api.markBooking('nandi', fourth, 'no_show');
+  await assert.rejects(api.book('c2', { serviceId: 'svc-cornrows', startsAt: at('2026-12-15', '10:00'), name: 'Client c2' }), { message: /missed 4 bookings.*book here again from 11 Jan/ });
   // Blocks: a whole-salon break.
   await api.blockTime('nandi', { startsAt: at('2026-12-15', '12:00'), minutes: 60 });
   assert.equal((await api.freeTimes('svc-gel', '2026-12-15')).find((t) => t.slot === '12:00').isFree, false);
