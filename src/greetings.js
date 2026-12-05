@@ -32,7 +32,7 @@ export function partOfDay(now = new Date()) {
 
 /**
  * @param {{ name?: string, turn?: number, now?: Date }} options `turn` picks the language (it wraps round)
- * @returns {{ language: string, line: string, time: string, meaning: string, part: string }}
+ * @returns {{ language: string, line: string, time: string, meaning: string, part: string, signed: boolean }} `signed`: the Tshivenḓa line carries the signature
  */
 export function greeting({ name = '', turn = 0, now = new Date() } = {}) {
   const lang = LANGUAGES[((Math.trunc(turn) % LANGUAGES.length) + LANGUAGES.length) % LANGUAGES.length];
@@ -45,6 +45,7 @@ export function greeting({ name = '', turn = 0, now = new Date() } = {}) {
     time: lang.time[part],
     meaning: lang.id === 'en' ? '' : ENGLISH[part],
     part,
+    signed: lang.id === 've',
   };
 }
 

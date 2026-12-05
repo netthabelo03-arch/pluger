@@ -68,13 +68,10 @@ export async function renderHome({ session }) {
   const empty = emptyState(session, profile);
   // A greeting in one of South Africa's languages, for the time of day; the next language next time.
   const hello = greetingFor({ name: session ? displayName(profile, session) : '', turn: nextTurn() });
-  const helloBox = el('div', { class: 'greet' }, [
-    el('p', { class: 'greet__line', lang: 'x-za', text: hello.line }),
-    el('p', { class: 'greet__more' }, [
-      ...(hello.meaning ? [el('span', { class: 'greet__time', text: hello.time }), ` · ${hello.meaning} · `] : []),
-      el('span', { class: 'greet__lang', text: hello.language }),
-    ]),
-    el('p', { class: 'greet__from' }, ['from ', el('span', { class: 'greet__baby', 'aria-hidden': 'true', text: '👶' }), ' Masigwena']),
+  // One line. Only the Tshivenḓa greeting is signed: "Ndi matsheloni from 👶 Masigwena".
+  const helloBox = el('p', { class: hello.signed ? 'greet greet--signed' : 'greet', title: [hello.language, hello.meaning].filter(Boolean).join(' · ') }, [
+    el('span', { class: 'greet__line', text: hello.signed ? hello.line.replace(/\.$/, '') : hello.line }),
+    ...(hello.signed ? [' ', el('span', { class: 'greet__from' }, ['from ', el('span', { class: 'greet__baby', 'aria-hidden': 'true', text: '👶' }), ' Masigwena'])] : []),
   ]);
   const greeting = session ? helloBox : el('div', { class: 'stack' }, [el('h1', { class: 'hero', text: 'Local brands. Your streets.' }), helloBox]);
 

@@ -1202,11 +1202,11 @@ a.appt__name:hover { text-decoration: underline; }
 /* The shop's feature picture or video shows on bigger screens only, not on phones */
 @media (max-width: 759px) { .shop-feature { display: none; } }
 
-/* Home: the greeting in South Africa's languages */
-.greet { display: flex; flex-direction: column; gap: 2px; }
-.greet__line { margin: 0; font-family: var(--font-heading); font-weight: 900; font-stretch: 110%; font-size: clamp(26px, 7vw, 34px); line-height: 1.1; letter-spacing: -0.3px; overflow-wrap: anywhere; }
-.greet__more { margin: 0; font-size: 14px; color: var(--color-text-muted); }
-.greet__time { font-weight: 700; color: var(--color-accent-text, #7A5F10); }
-.greet__lang { font-weight: 600; }
-.greet__from { margin: 4px 0 0; font-family: "Segoe Script", "Snell Roundhand", "Brush Script MT", "Dancing Script", cursive; font-size: 20px; color: var(--color-text-soft); }
+/* Home: the greeting in South Africa's languages, on one line */
+.greet { margin: 0; line-height: 1.15; }
+.greet__line { font-family: var(--font-heading); font-weight: 900; font-stretch: 110%; font-size: clamp(24px, 6.5vw, 34px); letter-spacing: -0.3px; overflow-wrap: anywhere; }
+.greet__from { white-space: nowrap; font-family: "Segoe Script", "Snell Roundhand", "Brush Script MT", "Dancing Script", cursive; font-size: clamp(17px, 4.6vw, 22px); color: var(--color-text-soft); }
 .greet__baby { font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; }
+/* The signed line is longer, so it is set smaller to stay on one line on a phone */
+.greet--signed .greet__line { font-size: clamp(17px, 4.7vw, 34px); letter-spacing: -0.2px; }
+.greet--signed .greet__from { font-size: clamp(14px, 3.9vw, 22px); }
