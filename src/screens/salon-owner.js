@@ -6,6 +6,7 @@
 
 import {
   salonDetails, saveService, getSalonAddress, saveSalonDetails, checkService, checkSalonDetails, cleanPin, durationText, priceLabel, timeLabel,
+  BLOCK_DAYS, blockDaysOf, NO_SHOW_LIMIT,
   SERVICE_CATEGORIES, PRICE_TYPES, AFTER_MINUTES, SERVICE_MINUTES, ADDON_MINUTES, MAX_EXTRAS, MAX_SERVICE_PHOTOS, PAY_METHODS, SALON_EXTRAS, PRIVATE_WHERE, todayHoursText,
 } from '../market/salon.js';
 import { myShop, uploadPhoto, photoUrl } from '../market/api.js';
@@ -337,6 +338,7 @@ export async function renderSalonDetails({ session, navigate }) {
     landmark: input({ id: 'd-land', label: 'How to find you (optional)', value: address?.landmark ?? '', hint: 'Like "Blue gate, next to the spaza shop".' }),
     private_areas: input({ id: 'd-areas', label: 'Areas you travel to', value: shop.private_areas ?? '', hint: 'Like "Soweto, Lenasia, Joburg South".' }),
     private_fee: input({ id: 'd-fee', label: 'Extra fee (optional)', value: shop.private_fee_cents ? centsToInput(shop.private_fee_cents) : '', inputmode: 'decimal', prefix: 'R' }),
+    no_show_block_days: select({ id: 'd-block', label: `After ${NO_SHOW_LIMIT} missed bookings in 90 days, block the client for`, options: BLOCK_DAYS.map((d) => ({ id: String(d), name: d === 0 ? 'Don’t block' : `${d} days` })), value: String(blockDaysOf(shop)), placeholder: 'Choose' }),
     private_notice_days: select({ id: 'd-notice', label: 'Notice needed', options: [0, 1, 2, 3, 5, 7].map((d) => ({ id: String(d), name: d === 0 ? 'Same day' : d === 1 ? '1 day' : `${d} days` })), value: String(shop.private_notice_days ?? 2) }),
   };
   let serveSalon = shop.serve_salon !== false;
@@ -392,7 +394,7 @@ export async function renderSalonDetails({ session, navigate }) {
       area: f.area.input.value, whatsapp: f.whatsapp.input.value, street: f.street.input.value, landmark: f.landmark.input.value,
       lat: pinBox.value()?.lat ?? null, lng: pinBox.value()?.lng ?? null,
       serve_salon: serveSalon, private_on: privateOn, private_where: where, private_areas: f.private_areas.input.value,
-      private_fee: f.private_fee.input.value, private_notice_days: Number(f.private_notice_days.input.value), pay_methods: pays.value, extras: extras.value,
+      private_fee: f.private_fee.input.value, private_notice_days: Number(f.private_notice_days.input.value), no_show_block_days: f.no_show_block_days.input.value === '' ? NaN : Number(f.no_show_block_days.input.value), pay_methods: pays.value, extras: extras.value,
     });
     if (needsAddress && !serveSalon && checked.address.street.length < 5) checked.errors.street = 'Enter the salon’s street address, for clients who come for a private session.';
     if (needsAddress && !serveSalon && !pinBox.value()) checked.errors.pin = 'Mark where your salon is on the map, so clients get the right directions.';
@@ -425,6 +427,9 @@ export async function renderSalonDetails({ session, navigate }) {
     step('At your salon'),
     el('div', { class: 'field' }, [el('span', { class: 'field__label', text: 'Clients can pay with' }), pays.node, payError]),
     el('div', { class: 'field' }, [el('span', { class: 'field__label', text: 'Good to know' }), extras.node]),
+    step('Missed bookings'),
+    f.no_show_block_days.node,
+    el('p', { class: 'field__hint', text: 'You mark a missed booking with “Didn’t come”. The block counts from the client’s last missed booking, and applies at your salon only.' }),
     el('a', { href: '#/sell/salon', class: 'line line--link' }, [el('div', { class: 'line__body' }, [el('b', { class: 'line__title', text: 'Opening hours' }), el('span', { class: 'line__meta', text: `${todayHoursText(shop)} · change your hours and stylists` })])]),
     message.node,
     save,

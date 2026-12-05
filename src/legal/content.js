@@ -76,7 +76,7 @@ export function terms(c = COMPANY) {
       { heading: 'Salons', points: [
         'A salon’s services are supplied by the salon, not by Pluger. You book through Pluger and pay the salon directly.',
         'Pluger is not a party to that service and does not handle that payment. Any problem with a booking or a service (finding the salon, a salon that was closed, the price, the result, a missed booking) is sorted out between you and the salon, outside Pluger. Pluger does not decide these disputes and does not refund services.',
-        'Missing 4 bookings at a salon in 90 days blocks you from booking at that salon for 30 days. The salon marks a missed booking; if you think a mark is wrong, ask the salon to undo it.',
+        'Missing 4 bookings at a salon in 90 days blocks you from booking at that salon for as long as that salon has set, up to 90 days from the last one. The salon marks a missed booking; if you think a mark is wrong, ask the salon to undo it.',
       ] },
       { heading: 'Studio', points: [
         'Only submit designs that are your own work. Designs are checked before members can vote.',

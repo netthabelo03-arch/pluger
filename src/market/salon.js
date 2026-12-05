@@ -260,6 +260,7 @@ export function checkSalonDetails(v) {
     area: text(v.area), whatsapp: text(v.whatsapp).replace(/[^\d+]/g, ''), serve_salon: !!v.serve_salon, private_on: !!v.private_on,
     private_where: v.private_where === 'closed' ? 'closed' : 'client', private_areas: text(v.private_areas),
     private_fee_cents: 0, private_notice_days: Number(v.private_notice_days ?? 2),
+    no_show_block_days: v.no_show_block_days === undefined || v.no_show_block_days === null ? 30 : Number(v.no_show_block_days),
     pay_methods: PAY_METHODS.map((m) => m.id).filter((id) => (v.pay_methods ?? []).includes(id)),
     extras: SALON_EXTRAS.map((m) => m.id).filter((id) => (v.extras ?? []).includes(id)),
   };
@@ -282,6 +283,7 @@ export function checkSalonDetails(v) {
     if (out.private_where === 'client' && (out.private_areas.length < 3 || out.private_areas.length > 140)) errors.private_areas = 'Say which areas you travel to.';
     if (!Number.isInteger(out.private_notice_days) || out.private_notice_days < 0 || out.private_notice_days > 14) errors.private_notice_days = 'Choose how much notice you need.';
   } else out.private_notice_days = Number.isInteger(out.private_notice_days) ? out.private_notice_days : 2;
+  if (!BLOCK_DAYS.includes(out.no_show_block_days)) errors.no_show_block_days = 'Choose how long the block lasts.';
   if (!out.pay_methods.length) errors.pay_methods = 'Choose at least one way clients can pay you.';
   return { ok: !Object.keys(errors).length, errors, value: out, address };
 }
@@ -318,13 +320,17 @@ export const canClientCancel = (booking, now = new Date()) => booking.status ===
 
 /** How many missed bookings at one salon, in 90 days, block a client from booking there. */
 export const NO_SHOW_LIMIT = 4;
+/** How long the block can last, in days: each salon chooses one (0 = never block). */
+export const BLOCK_DAYS = [0, 7, 14, 30, 60, 90];
+export const blockDaysOf = (shop) => (BLOCK_DAYS.includes(shop?.no_show_block_days) ? shop.no_show_block_days : 30);
 
-/** That many no-shows at a salon in 90 days: no booking there until 30 days after the last. Returns that date, or null. */
-export function blockedUntil(clientBookings, now = new Date()) {
+/** That many no-shows at a salon in 90 days: no booking there until `days` after the last (the salon's choice). Returns that date, or null. */
+export function blockedUntil(clientBookings, now = new Date(), days = 30) {
+  if (!days) return null; // this salon never blocks
   const missed = clientBookings.filter((b) => b.status === 'no_show' && new Date(b.starts_at).getTime() > now.getTime() - 90 * DAY);
   if (missed.length < NO_SHOW_LIMIT) return null;
   const last = Math.max(...missed.map((b) => new Date(b.starts_at).getTime()));
-  return last + 30 * DAY > now.getTime() ? new Date(last + 30 * DAY) : null;
+  return last + days * DAY > now.getTime() ? new Date(last + days * DAY) : null;
 }
 
 /** A booking today or tomorrow, for the reminder on Home and in My bookings. */
@@ -481,7 +487,7 @@ export function createDemoSalon(store = globalThis.localStorage, { clock = () =>
       const local = sast(start);
       if (!startTimes(hoursOf(shop), local.date, q.minutes).includes(local.time)) fail('The salon is closed then. Choose one of the times shown');
       const mine = d.bookings.filter((b) => b.client_id === userId);
-      const until = blockedUntil(mine.filter((b) => b.shop_id === shop.id), now);
+      const until = blockedUntil(mine.filter((b) => b.shop_id === shop.id), now, blockDaysOf(shop));
       if (until) fail(`You missed ${NO_SHOW_LIMIT} bookings at this salon without cancelling, so you can book here again from ${sast(until).d} ${MONTHS[sast(until).m]}`);
       const coming = mine.filter((b) => ['booked', 'requested'].includes(b.status) && new Date(b.starts_at) > now);
       if (coming.length >= 10) fail('You have 10 bookings coming up. Wait for one to pass first');
@@ -708,7 +714,7 @@ export function createDemoSalon(store = globalThis.localStorage, { clock = () =>
 // ---------------------------------------------------------------- Supabase
 
 const BOOKING_COLUMNS = 'id, shop_id, service_id, stylist_id, client_id, client_name, service_name, stylist_name, minutes, price_cents, starts_at, ends_at, busy_until, note, status, option_name, addon_names, kind, place, fee_cents, cancelled_by, created_at';
-const SALON_SHOP = 'id, owner_id, name, about, city, phone, status, demo, logo_path, kind, hours, plan, plan_requested, plan_until, plan_price_cents, offer_text, offer_at, area, whatsapp, serve_salon, private_on, private_where, private_areas, private_fee_cents, private_notice_days, pay_methods, extras, created_at';
+const SALON_SHOP = 'id, owner_id, name, about, city, phone, status, demo, logo_path, kind, hours, plan, plan_requested, plan_until, plan_price_cents, offer_text, offer_at, area, whatsapp, serve_salon, private_on, private_where, private_areas, private_fee_cents, private_notice_days, no_show_block_days, pay_methods, extras, created_at';
 const rpc = async (name, args) => {
   const client = await getClient();
   const { data, error } = await client.rpc(name, args);

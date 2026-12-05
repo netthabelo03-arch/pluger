@@ -69,6 +69,12 @@ test('plans, order of salons, cancelling and missed bookings', () => {
   assert.equal(blockedUntil([missed(5), missed(40), missed(50), missed(60)], NOW).toISOString(), new Date(NOW.getTime() + 25 * 24 * H).toISOString());
   assert.equal(blockedUntil([missed(5), missed(40), missed(50), missed(95)], NOW), null, 'only the last 90 days count');
   assert.equal(blockedUntil([missed(35), missed(40), missed(50), missed(60)], NOW), null, '30 days after the last have passed');
+  // The salon chooses how long the block lasts; 0 means it never blocks.
+  const four = [missed(35), missed(40), missed(50), missed(60)];
+  assert.equal(blockedUntil(four, NOW, 60).toISOString(), new Date(NOW.getTime() + 25 * 24 * H).toISOString());
+  assert.equal(blockedUntil(four, NOW, 14), null);
+  assert.equal(blockedUntil([missed(1), missed(2), missed(3), missed(4)], NOW, 0), null);
+  assert.equal(blockedUntil([missed(1), missed(2), missed(3), missed(4)], NOW, 7).toISOString(), new Date(NOW.getTime() + 6 * 24 * H).toISOString());
   const tomorrow = { status: 'booked', starts_at: sastMoment('2026-12-10', '09:00').toISOString() };
   assert.equal(nextReminder([tomorrow, { ...tomorrow, starts_at: sastMoment('2026-12-12', '09:00').toISOString() }], NOW), tomorrow);
 });
