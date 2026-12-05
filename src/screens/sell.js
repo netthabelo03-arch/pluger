@@ -2,6 +2,7 @@
 // manage products. Also the shop details form (#/sell/shop).
 
 import { specialsOn } from '../market/specials.js';
+import { advertsOn } from '../market/advert.js';
 import { myShop, openShop, updateShop, shopProducts, setHidden, submitChecks, getChecks, uploadPhoto, uploadVideo, photoUrl, checkShopVideo, VIDEO_TYPES } from '../market/api.js';
 import { shopInitials } from '../market/shop-page.js';
 import { cropPhoto } from '../market/cropper.js';
@@ -213,7 +214,7 @@ export async function renderSell({ session, navigate, route }) {
     const address = await getSalonAddress(shop.id, session.user.id).catch(() => undefined);
     needsPin = address !== undefined && !cleanPin(address?.lat, address?.lng);
   }
-  const specialsOpen = await specialsOn();
+  const [specialsOpen, advertsOpen] = await Promise.all([specialsOn(), advertsOn()]);
   const menuCard = (href, title, about, wide = false) => el('a', { href, class: `feature-card${wide ? ' feature-card--wide' : ''}` }, [el('b', { class: 'feature-card__title', text: title }), el('span', { class: 'feature-card__about', text: about })]);
 
   if (shop.status === 'pending' && !checks) {
@@ -303,6 +304,7 @@ export async function renderSell({ session, navigate, route }) {
       ['#/sell/salon?hours', 'Opening hours', 'When you open'],
       ['#/sell/plan', 'Advert plan', 'Your plan and how to pay'],
       ...(specialsOpen ? [['#/sell/special', 'Weekly special', 'Take a percentage off for a week']] : []),
+      ...(advertsOpen ? [['#/sell/advert', 'Make an advert', 'A picture to post on social media']] : []),
       ['#/sell/shop', 'Salon page look', 'Logo, and a picture or video'],
       ['#/sell/products', 'Products I sell', `${products.length} product${products.length === 1 ? '' : 's'}`],
       ['#/sell/orders', 'Orders to send', 'Add tracking numbers'],
@@ -323,6 +325,7 @@ export async function renderSell({ session, navigate, route }) {
       menuCard('#/sell/shop', 'Shop page look', 'Logo, and a picture or video', true),
       menuCard('#/sell/plan', 'Boost your shop', 'A paid advert on Home for a month'),
       ...(specialsOpen ? [menuCard('#/sell/special', 'Weekly special', 'Take a percentage off for a week')] : []),
+      ...(advertsOpen ? [menuCard('#/sell/advert', 'Make an advert', 'A picture to post on social media')] : []),
     ])] : [el('a', { href: '#/sell/shop', class: 'text-link', text: 'Add your logo, and a picture or video' })]),
     ...(shop.status === 'suspended' || salon ? [] : room.ok
       ? [el('a', { href: '#/sell/new', class: 'button button--primary', text: 'Add a product' })]

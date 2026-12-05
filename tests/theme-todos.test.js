@@ -58,7 +58,7 @@ test('the bottom bar fills the width on phones and computers', () => {
 test('admin to-dos: add, tick, untick, delete; open ones first', async () => {
   const todos = createDemoTodos(memory());
   const start = await todos.list();
-  assert.equal(start.length, 5);
+  assert.equal(start.length, 6);
   await todos.add('  Call   the klop shop  ');
   await assert.rejects(todos.add('x'), { message: /3 characters/ });
   let list = await todos.list();
@@ -66,10 +66,10 @@ test('admin to-dos: add, tick, untick, delete; open ones first', async () => {
   await todos.setDone(list[0].id, true);
   list = await todos.list();
   assert.equal(list.at(-1).done, true, 'done items sink to the bottom');
-  assert.equal(list.filter((t) => !t.done).length, 5);
+  assert.equal(list.filter((t) => !t.done).length, 6);
   await todos.setDone(list.at(-1).id, false);
   await todos.remove(list[0].id);
-  assert.equal((await todos.list()).length, 5);
+  assert.equal((await todos.list()).length, 6);
 });
 
 test('to-do text checks and order', () => {

@@ -68,6 +68,7 @@ export const SCREENS = {
   'sell-salon': ['salon', 'renderSalonSetup'],
   'sell-plan': ['salon', 'renderSalonPlan'],
   'sell-special': ['special', 'renderSpecial'],
+  'sell-advert': ['advert', 'renderAdvert'],
   'sell-service': ['salon-owner', 'renderSalonService'],
   'sell-details': ['salon-owner', 'renderSalonDetails'],
 };

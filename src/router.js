@@ -46,6 +46,7 @@
 //   #/booking/<id>         one salon booking
 //   #/bookings             my salon bookings
 //   #/sell/service/new|<id> add or change a salon service; #/sell/details salon details
+//   #/sell/advert          make an advert picture to post on social media
 //   #/sell/special         this week's special: percent off, poster (shops and salons)
 //   #/sell/bookings        my salon's bookings; #/sell/salon services, stylists, hours; #/sell/plan advert plan
 //   #/signup #/signin #/forgot #/new-password #/profile #/terms #/seller-terms
@@ -59,7 +60,7 @@ const SINGLE_SCREENS = ['signup', 'signin', 'forgot', 'new-password', 'profile',
 const ID = /^[\w-]{1,64}$/;
 
 /** Screens that only a signed-in person may open. */
-export const PROTECTED_SCREENS = ['profile', 'new-password', 'checkout', 'sell', 'sell-shop', 'sell-new', 'sell-edit', 'admin', 'admin-products', 'admin-designs', 'admin-reports', 'admin-money', 'admin-finance', 'admin-launch', 'admin-people', 'orders', 'order', 'sell-orders', 'sell-wallet', 'studio-new', 'run-live', 'run-crew', 'run-route', 'run-contacts', 'run-activity', 'run-record', 'run-activity-one', 'circle', 'invite', 'saved', 'bookings', 'booking', 'sell-bookings', 'sell-salon', 'sell-plan', 'sell-details', 'sell-service', 'sell-products', 'sell-special'];
+export const PROTECTED_SCREENS = ['profile', 'new-password', 'checkout', 'sell', 'sell-shop', 'sell-new', 'sell-edit', 'admin', 'admin-products', 'admin-designs', 'admin-reports', 'admin-money', 'admin-finance', 'admin-launch', 'admin-people', 'orders', 'order', 'sell-orders', 'sell-wallet', 'studio-new', 'run-live', 'run-crew', 'run-route', 'run-contacts', 'run-activity', 'run-record', 'run-activity-one', 'circle', 'invite', 'saved', 'bookings', 'booking', 'sell-bookings', 'sell-salon', 'sell-plan', 'sell-details', 'sell-service', 'sell-products', 'sell-special', 'sell-advert'];
 
 /** Screens that make no sense once signed in. */
 export const GUEST_SCREENS = ['signup', 'signin', 'forgot'];
@@ -74,7 +75,7 @@ export function parseRoute(hash) {
   if (parts.length === 2 && first === 'product' && ID.test(second)) return { screen: 'product', id: second };
   if (parts.length === 2 && first === 'shop' && ID.test(second)) return { screen: 'shop', id: second };
   if (parts.length === 2 && first === 'sell' && second === 'shop') return { screen: 'sell-shop' };
-  if (parts.length === 2 && first === 'sell' && ['orders', 'wallet', 'bookings', 'salon', 'plan', 'details', 'products', 'special'].includes(second)) return { screen: `sell-${second}` };
+  if (parts.length === 2 && first === 'sell' && ['orders', 'wallet', 'bookings', 'salon', 'plan', 'details', 'products', 'special', 'advert'].includes(second)) return { screen: `sell-${second}` };
   if (parts.length === 3 && first === 'sell' && second === 'service' && (third === 'new' || ID.test(third))) return { screen: 'sell-service', id: third === 'new' ? null : third };
   if (parts.length === 3 && first === 'book' && ID.test(second) && ID.test(third)) return { screen: 'book', shop: second, id: third };
   if (parts.length === 2 && first === 'booking' && ID.test(second)) return { screen: 'booking', id: second };

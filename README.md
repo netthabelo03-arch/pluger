@@ -247,3 +247,11 @@ Before every upload: `npm test`, then `npm run stamp` if any file in `src/` chan
 - **Guard.** `tests/speed.test.js` fails if the first visit goes over its budget or a screen is imported by the app itself.
 - **Not covered by this:** the database and photos. Those depend on the Supabase plan (see Usage on Admin › Launch) and on the buyer's network.
 
+## Sprint 15: adverts for social media (merged 5 Dec)
+
+- **What:** an approved shop or salon makes an advert picture in Pluger and posts it on WhatsApp, Instagram, Facebook or TikTok. Free and unlimited. My shop / My salon › Make an advert (`#/sell/advert`).
+- **Choices:** what it is for (the shop, one product or service, the weekly special), three looks (Studio, Black and gold, Bold), two shapes (square 1080 × 1080, story 1080 × 1920), and up to 20 letters of the owner's own words.
+- **How:** drawn on the phone with a canvas (`src/market/advert.js`); nothing is uploaded or stored. Save picture downloads a PNG; Share opens the phone's share sheet with the picture and the words, which carry the clean link to the shop.
+- **Admin switch:** Admin › Launch › "Put adverts online". Offline until it is pressed.
+- **Database:** `supabase/053_adverts.sql` (the switch, and a to-do for a short web address to print on adverts).
+

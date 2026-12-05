@@ -11,6 +11,7 @@ const STARTER = [
   'Add the 4 PayFast sandbox secrets in Supabase, then switch PayFast on and test an order.',
   'Replace the demo company details with the real ones.',
   'Invite 2 or 3 trusted sellers.',
+  'Get a short Pluger web address (a domain) to print on shop adverts. Until then adverts say: Search “shop name” on Pluger.',
 ];
 
 export function checkTodo(text) {
