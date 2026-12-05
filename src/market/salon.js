@@ -37,6 +37,10 @@ export const BOOSTS = [
 ];
 /** The plans a shop of this kind can have. */
 export const plansFor = (shop) => (shop?.kind === 'salon' ? PLANS : BOOSTS);
+/** The monthly prices this kind of shop pays: salons have plan prices, shops their own boost prices. */
+export const pricesFor = (prices, shop) => (shop?.kind === 'salon'
+  ? { basic: prices?.basic ?? null, featured: prices?.featured ?? null, premium: prices?.premium ?? null }
+  : { featured: prices?.boost_featured ?? null, premium: prices?.boost_premium ?? null });
 const PLAN_RANK = { premium: 0, featured: 1, basic: 2 };
 export const planName = (id) => PLANS.find((p) => p.id === id)?.name ?? '';
 
@@ -367,14 +371,15 @@ export function createDemoSalon(store = globalThis.localStorage, { clock = () =>
   const load = () => {
     try { const d = JSON.parse(store.getItem(SALON_KEY) ?? 'null'); if (d?.services) return d; } catch { /* start again */ }
     return { services: structuredClone(SEED.services), stylists: structuredClone(SEED.stylists), bookings: [], payments: [], addresses: { 'shop-nandi': { street: '1123 Vilakazi Street', landmark: 'Blue gate, next to the spaza shop' } },
-      prices: { basic: 19900, featured: 39900, premium: 79900, featured_spots: 10, premium_spots: 3, test_payments: true, changed_at: null } };
+      prices: { basic: 19900, featured: 39900, premium: 79900, boost_featured: 14900, boost_premium: 29900, boost_changed_at: null, featured_spots: 10, premium_spots: 3, test_payments: true, changed_at: null } };
   };
   const save = (d) => store.setItem(SALON_KEY, JSON.stringify(d));
   const id = (p) => `${p}-${crypto.randomUUID()}`;
   const nowIso = () => clock().toISOString();
   const ownShop = async (userId) => { const s = await market.myShop(userId); return s; };
   const mustOwn = async (userId, shopId) => { const s = await market.getShop(shopId); if (!s || s.owner_id !== userId) fail('Not your salon', '42501'); return s; };
-  const priceOf = (d, plan) => d.prices[plan] ?? null;
+  const priceOf = (d, plan, shop) => pricesFor(d.prices, shop)[plan] ?? null;
+  const changedAt = (d, shop) => (shop?.kind === 'salon' ? d.prices.changed_at : d.prices.boost_changed_at);
 
   const api = {
     async salonDetails(shopId, viewerId = null) {
@@ -578,7 +583,7 @@ export function createDemoSalon(store = globalThis.localStorage, { clock = () =>
       if (!salon && shop.status !== 'approved') fail('Approve the shop first, then boost it');
       if (!plansFor(shop).some((p) => p.id === plan)) fail(salon ? 'Choose Basic, Featured or Premium' : 'A shop boost is Featured or Premium');
       const d = load();
-      if (priceOf(d, plan) == null) fail(`Set a price for ${planName(plan)} first`);
+      if (priceOf(d, plan, shop) == null) fail(`Set a price for ${planName(plan)} first`);
       if (plan !== 'basic') {
         const spots = d.prices[`${plan}_spots`];
         const taken = (await market.allShops()).filter((s) => s.id !== shop.id && (s.kind === 'salon') === salon && s.city.trim().toLowerCase() === shop.city.trim().toLowerCase() && (s.plan_requested === plan || (s.plan === plan && planStatus(s, clock()) === 'active'))).length;
@@ -595,7 +600,7 @@ export function createDemoSalon(store = globalThis.localStorage, { clock = () =>
       if (!salon && shop.status !== 'approved') fail('You can boost your shop once it is approved');
       if (!plansFor(shop).some((p) => p.id === plan)) fail(salon ? 'Choose Basic, Featured or Premium' : 'Choose Featured or Premium');
       const d = load();
-      if (priceOf(d, plan) == null) fail('Pluger hasn\'t set a price for this plan yet');
+      if (priceOf(d, plan, shop) == null) fail('Pluger hasn\'t set a price for this plan yet');
       if (plan !== 'basic') {
         const spots = d.prices[`${plan}_spots`];
         const taken = (await market.allShops()).filter((x) => x.id !== shop.id && (x.kind === 'salon') === salon && x.city.trim().toLowerCase() === shop.city.trim().toLowerCase() && (x.plan_requested === plan || (x.plan === plan && planStatus(x, clock()) === 'active'))).length;
@@ -612,10 +617,10 @@ export function createDemoSalon(store = globalThis.localStorage, { clock = () =>
       const shop = await market.getShop(shopId);
       const plan = shop.plan_requested ?? shop.plan;
       if (!plan) fail('This salon hasn\'t chosen a plan');
-      let price = priceOf(d, plan);
+      let price = priceOf(d, plan, shop);
       if (price == null) fail('Set a price for this plan first');
       const now = clock();
-      if (shop.plan === plan && shop.plan_price_cents != null && planStatus(shop, now) !== 'paused' && d.prices.changed_at && new Date(d.prices.changed_at).getTime() > now.getTime() - 30 * DAY) price = shop.plan_price_cents;
+      if (shop.plan === plan && shop.plan_price_cents != null && planStatus(shop, now) !== 'paused' && changedAt(d, shop) && new Date(changedAt(d, shop)).getTime() > now.getTime() - 30 * DAY) price = shop.plan_price_cents;
       const from = Math.max(shop.plan_until ? new Date(shop.plan_until).getTime() : 0, now.getTime());
       const f = new Date(from);
       const until = new Date(Date.UTC(f.getUTCFullYear(), f.getUTCMonth() + 1, f.getUTCDate(), f.getUTCHours(), f.getUTCMinutes())).toISOString();
@@ -656,6 +661,12 @@ export function createDemoSalon(store = globalThis.localStorage, { clock = () =>
       const d = load();
       const changed = [basic, featured, premium].join() !== [d.prices.basic, d.prices.featured, d.prices.premium].join();
       Object.assign(d.prices, { basic, featured, premium, featured_spots, premium_spots, changed_at: changed ? nowIso() : d.prices.changed_at });
+      save(d);
+    },
+    async setBoostPrices({ featured, premium }) {
+      const d = load();
+      const changed = [featured, premium].join() !== [d.prices.boost_featured, d.prices.boost_premium].join();
+      Object.assign(d.prices, { boost_featured: featured, boost_premium: premium, boost_changed_at: changed ? nowIso() : d.prices.boost_changed_at });
       save(d);
     },
     async markPlanPaid(shopId) { return api.paid(shopId, 'admin'); },
@@ -807,6 +818,7 @@ const supabaseSalon = {
     if (e2) throw e2;
     return shops.map((s) => ({ ...s, last_payment: pays.find((p) => p.shop_id === s.id) ?? null }));
   },
+  async setBoostPrices({ featured, premium }) { await rpc('set_boost_prices', { featured, premium }); },
   async setPlanPrices({ basic, featured, premium, featured_spots, premium_spots }) {
     await rpc('set_salon_plan_prices', { basic, featured, premium, featured_spots, premium_spots });
   },
@@ -847,6 +859,8 @@ export const planPayments = (userId, shopId) => use().planPayments(userId, shopI
 export const setOffer = (userId, text) => use().setOffer(userId, text);
 export const adminSalons = () => use().adminSalons();
 export const setPlanPrices = (prices) => use().setPlanPrices(prices);
+/** Admin: the monthly prices of a shop boost (Featured, Premium); null = not offered yet. */
+export const setBoostPrices = (prices) => use().setBoostPrices(prices);
 export const markPlanPaid = (shopId) => use().markPlanPaid(shopId);
 
 /** Numbers for the salon owner's menu and dashboard. */

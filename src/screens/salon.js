@@ -13,7 +13,7 @@ import {
   PLANS, SERVICE_CATEGORIES, DAY_NAMES, DEFAULT_HOURS, bookingDays, durationText, whenText, hoursOf, todayHoursText, checkHours,
   checkClientName, canClientCancel, nextReminder, planStatus, planName, takesBookings, sast, sastMoment, startTimes,
   priceLabel, timeLabel, quoteService, answerRequest, PAY_METHODS, SALON_EXTRAS,
-  plansFor, isBoosted, choosePlan,
+  plansFor, pricesFor, isBoosted, choosePlan,
 } from '../market/salon.js';
 import { getShop, myShop, photoUrl } from '../market/api.js';
 import { formatRand, centsToInput } from '../market/money.js';
@@ -621,7 +621,8 @@ export async function renderSalonPlan({ session, navigate }) {
   const status = planStatus(shop);
   const message = messageBox();
   const chosen = shop.plan_requested ?? shop.plan ?? null;
-  const priceText = (id) => (prices[id] == null ? 'Price coming soon' : `${formatRand(prices[id])} / month`);
+  const mine = pricesFor(prices, shop); // a salon's plan prices, or a shop's own boost prices
+  const priceText = (id) => (mine[id] == null ? 'Price coming soon' : `${formatRand(mine[id])} / month`);
   const until = shop.plan_until ? new Date(shop.plan_until).toLocaleDateString('en-ZA', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Africa/Johannesburg' }) : '';
   const live = shop.status === 'approved';
 
@@ -630,7 +631,7 @@ export async function renderSalonPlan({ session, navigate }) {
     const running = shop.plan === p.id && status === 'active' && !shop.plan_requested;
     const waitingFor = shop.plan_requested === p.id;
     const button = el('button', { type: 'button', class: `button ${p.id === 'premium' ? 'button--primary' : 'button--quiet'} plan-card__choose`, text: running ? 'Your plan now' : waitingFor ? 'Chosen: waiting for payment' : `Choose ${p.name}` });
-    button.disabled = running || waitingFor || prices[p.id] == null;
+    button.disabled = running || waitingFor || mine[p.id] == null;
     button.addEventListener('click', () => whileBusy(button, 'Choosing…', async () => {
       message.clear();
       try { await choosePlan(userId, p.id); navigate('#/sell/plan'); } catch (e) { message.show(errorText(e)); message.node.scrollIntoView({ block: 'center' }); }
@@ -767,7 +768,7 @@ export function salonRow(salons, title = 'Salons near you') {
 
 /** Admin, Money: prices for the three plans, spots per city, and salons to mark paid. */
 export async function adminSalonPlans() {
-  const { adminSalons, setPlanPrices, markPlanPaid, adminSetPlan } = await import('../market/salon.js');
+  const { adminSalons, setPlanPrices, setBoostPrices, markPlanPaid, adminSetPlan } = await import('../market/salon.js');
   const { parseRand } = await import('../market/money.js');
   const box = el('section', { class: 'stack', 'aria-label': 'Salon plans' });
   async function draw() {
@@ -775,8 +776,8 @@ export async function adminSalonPlans() {
     const message = messageBox();
     const money = (id, label) => input({ id: `sp-${id}`, label, value: prices[id] == null ? '' : centsToInput(prices[id]), inputmode: 'decimal', prefix: 'R', hint: prices[id] == null ? 'Not set: salons can’t choose this plan yet.' : '' });
     const f = { basic: money('basic', 'Basic, per month'), featured: money('featured', 'Featured, per month'), premium: money('premium', 'Premium, per month') };
-    const fSpots = input({ id: 'sp-fs', label: 'Featured salons per city', value: String(prices.featured_spots ?? 10), inputmode: 'numeric' });
-    const pSpots = input({ id: 'sp-ps', label: 'Premium salons per city', value: String(prices.premium_spots ?? 3), inputmode: 'numeric' });
+    const fSpots = input({ id: 'sp-fs', label: 'Featured spots per city', value: String(prices.featured_spots ?? 10), inputmode: 'numeric' });
+    const pSpots = input({ id: 'sp-ps', label: 'Premium spots per city', value: String(prices.premium_spots ?? 3), inputmode: 'numeric' });
     const save = el('button', { type: 'button', class: 'button button--primary', text: 'Save prices' });
     save.addEventListener('click', () => {
       const cents = Object.fromEntries(Object.entries(f).map(([k, x]) => [k, x.input.value.trim() === '' ? null : parseRand(x.input.value)]));
@@ -786,10 +787,23 @@ export async function adminSalonPlans() {
         try { await setPlanPrices({ ...cents, featured_spots: Number(fSpots.input.value), premium_spots: Number(pSpots.input.value) }); await draw(); } catch (e) { message.show(errorText(e)); }
       });
     });
+    // Shop boosts have their own prices: shops already pay commission on what they sell.
+    const boostMoney = (id, label) => input({ id: `bp-${id}`, label, value: prices[`boost_${id}`] == null ? '' : centsToInput(prices[`boost_${id}`]), inputmode: 'decimal', prefix: 'R', hint: prices[`boost_${id}`] == null ? 'Not set: shops can’t choose this boost yet.' : '' });
+    const bf = { featured: boostMoney('featured', 'Featured boost, per month'), premium: boostMoney('premium', 'Premium boost, per month') };
+    const boostMessage = messageBox();
+    const saveBoost = el('button', { type: 'button', class: 'button button--primary', text: 'Save boost prices' });
+    saveBoost.addEventListener('click', () => {
+      const cents = Object.fromEntries(Object.entries(bf).map(([k, x]) => [k, x.input.value.trim() === '' ? null : parseRand(x.input.value)]));
+      const bad = Object.entries(bf).find(([k, x]) => x.input.value.trim() !== '' && cents[k] === null);
+      if (bad) { bad[1].setError('Enter an amount in rand, like 149.'); return; }
+      whileBusy(saveBoost, 'Saving…', async () => {
+        try { await setBoostPrices(cents); await draw(); } catch (e) { boostMessage.show(errorText(e)); }
+      });
+    });
     const count = (id) => salons.filter((s) => s.plan === id && planStatus(s) !== 'paused').length;
     const rows = salons.map((s) => {
       const st = planStatus(s);
-      const pick = el('select', { class: 'input input--small', 'aria-label': `Plan for ${s.name}` }, [el('option', { value: '', text: 'Choose plan' }), ...plansFor(s).map((p) => el('option', { value: p.id, text: `${p.name}${prices[p.id] == null ? ' (no price)' : ` · ${formatRand(prices[p.id])}`}` }))]);
+      const pick = el('select', { class: 'input input--small', 'aria-label': `Plan for ${s.name}` }, [el('option', { value: '', text: 'Choose plan' }), ...plansFor(s).map((p) => el('option', { value: p.id, text: `${p.name}${pricesFor(prices, s)[p.id] == null ? ' (no price)' : ` · ${formatRand(pricesFor(prices, s)[p.id])}`}` }))]);
       pick.value = s.plan_requested ?? s.plan ?? '';
       const setPlan = el('button', { type: 'button', class: 'button button--quiet button--small', text: 'Set plan' });
       setPlan.addEventListener('click', () => { if (!pick.value) return; whileBusy(setPlan, '…', async () => { try { await adminSetPlan(s.id, pick.value); await draw(); } catch (e) { message.show(errorText(e)); } }); });
@@ -811,8 +825,9 @@ export async function adminSalonPlans() {
     box.replaceChildren(
       el('h2', { class: 'section-title', text: 'Adverts: salon plans and shop boosts' }),
       el('div', { class: 'mini-stats' }, PLANS.map((p) => el('div', {}, [el('b', { text: String(count(p.id)) }), el('span', { text: p.name })]))),
-      el('p', { class: 'field__hint', text: 'Salons pay monthly to advertise; Pluger takes no cut on services. Choose each salon’s plan (its fee); when its payment arrives, mark it paid (that adds a month). A new salon can only be approved once it has paid. Salons already paying keep their price for 30 days after a price change. A shop that sells products is listed free and can pay for a boost: set it to Featured or Premium below (same prices), then mark it paid.' }),
-      el('div', { class: 'card-box stack' }, [f.basic.node, f.featured.node, f.premium.node, el('div', { class: 'form-row' }, [fSpots.node, pSpots.node]), save]),
+      el('p', { class: 'field__hint', text: 'Salons pay monthly to advertise; Pluger takes no cut on services. Choose each salon’s plan (its fee); when its payment arrives, mark it paid (that adds a month). A new salon can only be approved once it has paid. Salons already paying keep their price for 30 days after a price change. A shop that sells products is listed free and can pay for a boost (Featured or Premium), at its own prices below.' }),
+      el('div', { class: 'card-box stack' }, [el('b', { text: 'Salon plan prices' }), f.basic.node, f.featured.node, f.premium.node, el('div', { class: 'form-row' }, [fSpots.node, pSpots.node]), save]),
+      el('div', { class: 'card-box stack' }, [el('b', { text: 'Shop boost prices' }), el('p', { class: 'field__hint', text: 'For shops that sell products. They already pay 14% on sales, so a boost has its own price. The spots per city above apply to shops too, counted apart from salons.' }), bf.featured.node, bf.premium.node, boostMessage.node, saveBoost]),
       message.node,
       ...(rows.length ? rows : [el('p', { class: 'lead', text: 'No salons or approved shops yet.' })]),
     );

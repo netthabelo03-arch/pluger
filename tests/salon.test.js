@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {
   createDemoSalon, freeTimes, startTimes, pickStylist, durationText, checkService, checkHours, planStatus, takesBookings,
   sortSalons, canClientCancel, blockedUntil, nextReminder, sast, sastMoment, bookingDays, whenText, DEFAULT_HOURS,
+  pricesFor,
 } from '../src/market/salon.js';
 
 function memory() {
@@ -281,7 +282,7 @@ test('a salon owner gets the salon menu, a shop owner the shop menu', async () =
 });
 
 test('shops can be boosted: Featured or Premium only, once approved, and show apart from salons', async () => {
-  const { createDemoSalon, isBoosted, plansFor, BOOSTS } = await import('../src/market/salon.js');
+  const { isBoosted, plansFor, BOOSTS } = await import('../src/market/salon.js');
   assert.deepEqual(BOOSTS.map((b) => b.id), ['featured', 'premium']);
   assert.deepEqual(plansFor({ kind: 'shop' }).map((p) => p.id), ['featured', 'premium']);
   assert.deepEqual(plansFor({ kind: 'salon' }).map((p) => p.id), ['basic', 'featured', 'premium']);
@@ -302,7 +303,11 @@ test('a salon chooses its own plan; a shop its boost; spots and prices still app
   kasi.owner_id = 'owner-1';
   store.setItem('hamba.market.v1', JSON.stringify({ shops, products: [], delivery: {} }));
   await assert.rejects(api.choosePlan('nobody', 'basic'), { message: /Open a shop first/ });
-  await api.setPlanPrices({ basic: 19900, featured: null, premium: 79900, featured_spots: 10, premium_spots: 1 });
+  await api.setPlanPrices({ basic: 19900, featured: 39900, premium: 79900, featured_spots: 10, premium_spots: 1 });
+  // Shops have their own boost prices, apart from the salon plan prices.
+  await api.setBoostPrices({ featured: null, premium: 25000 });
+  assert.deepEqual(pricesFor(await api.planPrices(), { kind: 'shop' }), { featured: null, premium: 25000 });
+  assert.deepEqual(pricesFor(await api.planPrices(), { kind: 'salon' }), { basic: 19900, featured: 39900, premium: 79900 });
 
   // As a shop that sells products: Featured or Premium only.
   await assert.rejects(api.choosePlan('owner-1', 'basic'), { message: /Featured or Premium/ });
@@ -312,6 +317,7 @@ test('a salon chooses its own plan; a shop its boost; spots and prices still app
   assert.equal((await api.listBoosted()).length, 0, 'a choice shows nothing until it is paid');
   await api.markPlanPaid('shop-kasi');
   assert.deepEqual((await api.listBoosted()).map((s) => s.id), ['shop-kasi']);
+  assert.equal((await api.listBoosted())[0].plan_price_cents, 25000, 'paid at the boost price, not the salon Premium price');
   await api.choosePlan('owner-1', 'premium');
   assert.equal((await api.adminSalons()).find((s) => s.id === 'shop-kasi').plan_requested, null, 'choosing the running plan asks for nothing new');
 
