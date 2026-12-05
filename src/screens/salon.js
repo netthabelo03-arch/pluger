@@ -62,7 +62,9 @@ export async function salonPanels(shop, { userId, own }) {
         el('b', { class: 'svc__name', text: s.name }),
         el('span', { class: 'line__meta', text: [timeLabel(s), s.options?.length ? `${s.options.length} options` : '', s.note, s.hidden ? 'Hidden' : ''].filter(Boolean).join(' · ') }),
         ...(s.description ? [el('span', { class: 'svc__about', text: s.description })] : []),
-        el('b', { class: 'svc__price', text: priceLabel(s) }),
+        s.special_pct
+          ? el('b', { class: 'svc__price' }, [el('span', { class: 'special-price', text: priceLabel(s) }), ' ', el('s', { class: 'was-price', text: priceLabel({ ...s, special_pct: 0 }).replace(/^From /, '') }), ' ', el('span', { class: 'tag tag--special', text: `−${s.special_pct}% this week` })])
+          : el('b', { class: 'svc__price', text: priceLabel(s) }),
       ]),
       own ? el('a', { href: `#/sell/service/${s.id}`, class: 'text-link', text: 'Change' })
         : open && !s.hidden && s.bookable !== false ? el('a', { href: `#/book/${shop.id}/${s.id}`, class: 'button button--primary svc__book', text: 'Book' })
@@ -88,7 +90,7 @@ export async function salonPanels(shop, { userId, own }) {
     ...(own ? [el('div', { class: 'link-row' }, [el('a', { href: '#/sell/service/new', class: 'button button--primary', text: 'Add a product or service' }), el('a', { href: '#/sell', class: 'button button--quiet', text: 'My salon' })])] : []),
   ]);
   const place = [shop.area, shop.city].filter(Boolean).join(', ');
-  return { panel, count: services.filter((x) => !x.hidden).length, line: `Salon · ${place} · ${todayHoursText(shop)}`, ways };
+  return { panel, services, count: services.filter((x) => !x.hidden).length, line: `Salon · ${place} · ${todayHoursText(shop)}`, ways };
 }
 
 // ---------------------------------------------------------------- booking a time

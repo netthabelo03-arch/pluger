@@ -1,6 +1,7 @@
 // Home, as in the Pluger screens. In Sprint 0 there are no shops yet, so it
 // shows what is coming and invites people to join (or, for sellers, to get ready).
 
+import { specialsRow } from './special.js';
 import { loadViewer } from '../viewer.js';
 import { topBar, tabBar, demoStrip, displayName } from '../shell.js';
 import { greeting as greetingFor, nextTurn, GREETING_EVERY_MS } from '../greetings.js';
@@ -66,6 +67,7 @@ export async function renderHome({ session }) {
   ])));
 
   const empty = emptyState(session, profile);
+  const specials = await specialsRow().catch(() => []);
   // A greeting in one of South Africa's languages, for the time of day, on one line. It starts
   // with the next language each visit, then moves through the whole list, one every 3 seconds.
   // Only the Tshivenḓa greeting is signed: "Ndi matsheloni @ (stick) Masigwena".
@@ -103,6 +105,7 @@ export async function renderHome({ session }) {
     chips,
     ...[premiumBanner([...salons, ...boosted])].filter(Boolean),
     cards,
+    ...specials,
     ...boostRow(boosted),
     ...salonRow(salons),
     el('div', { class: 'section-head' }, [el('h2', { class: 'section-title', text: 'Popular now' }), ...(latest.length ? [el('a', { href: '#/search', class: 'see-all', text: 'See all' })] : [])]),

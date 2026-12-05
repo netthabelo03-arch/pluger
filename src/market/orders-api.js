@@ -1,6 +1,7 @@
 // Orders, payments, wallets and payouts for the screens. Supabase once
 // config.js is filled in; demo data in this browser until then.
 
+import { runningSpecials, withSpecialPrice } from './specials.js';
 import { getClient } from '../auth/client.js';
 import { isConfigured, SUPABASE_URL } from '../config.js';
 import { splitShopOrder, isEstablished, withinSalesLimit, maskAccount } from './orders.js';
@@ -244,6 +245,7 @@ export function createDemoOrders(store = pickStore(), isAdminUser = () => false)
       if (method !== 'test') throw { code: '22023', message: 'Only test payments work in demo mode.' };
       const m = market();
       const d = load();
+      const specials = await runningSpecials();
       const byShop = new Map();
       for (const item of items) {
         const product = m.products.find((p) => p.id === item.productId);
@@ -254,7 +256,7 @@ export function createDemoOrders(store = pickStore(), isAdminUser = () => false)
         const wanted = items.filter((i) => i.productId === product.id && (i.choice ?? null) === (item.choice ?? null)).reduce((n, i) => n + i.qty, 0);
         if (hasChoiceStock(product) && choiceStock(product, item.choice) < wanted) throw { code: '22023', message: `Only ${choiceStock(product, item.choice)} of ${product.title} left in ${product.options.label.toLowerCase()} ${item.choice}.` };
         if (!byShop.has(shop.id)) byShop.set(shop.id, []);
-        byShop.get(shop.id).push({ id: `l-${crypto.randomUUID()}`, product_id: product.id, title: product.title, photo: product.photos?.[0] ?? null, price_cents: product.price_cents, qty: item.qty, design_id: product.design_id ?? null, choice: product.options ? `${product.options.label}: ${item.choice}` : null });
+        byShop.get(shop.id).push({ id: `l-${crypto.randomUUID()}`, product_id: product.id, title: product.title, photo: product.photos?.[0] ?? null, price_cents: withSpecialPrice(product, specials).price_cents, qty: item.qty, design_id: product.design_id ?? null, choice: product.options ? `${product.options.label}: ${item.choice}` : null });
       }
       for (const [shopId, lines] of byShop) {
         const parts = shopParts(d, shopId);

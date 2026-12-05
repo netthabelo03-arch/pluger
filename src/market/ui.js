@@ -40,7 +40,10 @@ export function productCard(product) {
     productPhoto(product.photos?.[0], product.title),
     el('span', { class: 'card__title', text: product.title }),
     el('span', { class: 'card__shop', text: `${product.shop?.name ?? ''} · ${product.shop?.city ?? ''}` }),
-    el('span', { class: 'card__price' }, [formatRand(product.price_cents), ...(soldOut ? [el('span', { class: 'tag tag--muted', text: 'Sold out' })] : [])]),
+    el('span', { class: 'card__price' }, [
+      ...(product.special_pct ? [el('span', { class: 'special-price', text: formatRand(product.price_cents) }), el('s', { class: 'was-price', text: formatRand(product.was_cents) }), el('span', { class: 'tag tag--special', text: `−${product.special_pct}%` })] : [formatRand(product.price_cents)]),
+      ...(soldOut ? [el('span', { class: 'tag tag--muted', text: 'Sold out' })] : []),
+    ]),
   ]);
 }
 

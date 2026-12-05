@@ -1,6 +1,7 @@
 // Admin: check and approve shops (ID, selfie, stock photo, a phone call with
 // notes), and review products before shoppers see them.
 
+import { adminSpecials } from './special.js';
 import { allShops, setShopStatus, getChecks, saveCheckProgress, decideShop, productsToReview, reviewProduct, clearShopLook, photoUrl, videoUrl } from '../market/api.js';
 import { SHOP_CHECKLIST, CALL_GUIDE, checklistComplete, brandsMentioned } from '../market/review.js';
 import { categoryLabel, AUDIENCES } from '../market/catalog.js';
@@ -586,6 +587,7 @@ export async function renderAdminLaunch({ session }) {
     tabs('admin-launch'),
     await todoSection(),
     goLiveSection(status, checks),
+    await adminSpecials(),
     await usageSection(),
     el('h2', { class: 'section-title', text: 'Launch checklist' }),
     el('p', { class: 'lead', text: `Ready for the pilot: ${done} of ${checks.length}. Read live from the database each time you open this page.` }),

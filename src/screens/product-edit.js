@@ -3,7 +3,7 @@
 // (with what the seller keeps) and stock. New products, and changes to what
 // shoppers read or see, wait for an admin's review.
 
-import { myShop, getProduct, saveProduct, uploadPhoto, photoUrl, shopProducts } from '../market/api.js';
+import { myShop, getProductRaw as getProduct, saveProduct, uploadPhoto, photoUrl, shopProducts } from '../market/api.js';
 import { checkProduct, checkPhotoFile, PHOTO_TYPES } from '../market/validate.js';
 import { CATEGORIES, AUDIENCES, OTHER, typesFor } from '../market/catalog.js';
 import { optionKind, checkOptions, splitChoices, readCount, BEAUTY_LABELS, BEAUTY_PRESETS } from '../market/options.js';

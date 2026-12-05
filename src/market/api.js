@@ -10,6 +10,7 @@ import { filterProducts, cleanFilters, isLive, soldOutCutoff, stampSoldOut, popu
 import { needsReview, canAddProduct } from './review.js';
 import { SAMPLE_SHOPS, SAMPLE_PRODUCTS } from './seed.js';
 import { shrinkPhoto, blobToDataUrl } from './photos.js';
+import { runningSpecials, withSpecialPrice } from './specials.js';
 
 const BUCKET = 'product-photos';
 const CHECKS_BUCKET = 'seller-checks';
@@ -457,11 +458,19 @@ function use() {
   return backend;
 }
 
-export const listProducts = (filters, limit) => use().listProducts(filters, limit);
-export const getProduct = (id, viewerId, admin) => use().getProduct(id, viewerId, admin);
+// Buyers see the weekly-special price: the normal price is kept as was_cents (see specials.js).
+async function priced(result) {
+  const [found, specials] = await Promise.all([result, runningSpecials()]);
+  if (!specials.length || !found) return found;
+  return Array.isArray(found) ? found.map((p) => withSpecialPrice(p, specials)) : withSpecialPrice(found, specials);
+}
+export const listProducts = (filters, limit) => priced(use().listProducts(filters, limit));
+export const getProduct = (id, viewerId, admin) => priced(use().getProduct(id, viewerId, admin));
+/** The product at its normal price, for the seller's own edit screen. */
+export const getProductRaw = (id, viewerId, admin) => use().getProduct(id, viewerId, admin);
 export const getShop = (shopId) => use().getShop(shopId);
 export const clearShopLook = (shopId) => use().clearShopLook(shopId);
-export const shopListing = (shopId) => use().shopListing(shopId);
+export const shopListing = (shopId) => priced(use().shopListing(shopId));
 /** Count one view of a product (once a day per person; the shop's owner is not counted). Never throws. */
 export function countView(productId, viewerId = null) {
   let viewer = viewerId;
@@ -475,7 +484,7 @@ export function countView(productId, viewerId = null) {
 }
 /** @returns {Promise<Map<string, object>>} the products by id (missing ones are left out) */
 export async function getProductsById(ids) {
-  const list = await use().getProducts([...new Set(ids)]);
+  const list = await priced(use().getProducts([...new Set(ids)]));
   return new Map(list.map((p) => [p.id, p]));
 }
 export const myShop = (userId) => use().myShop(userId);

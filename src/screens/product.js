@@ -191,7 +191,9 @@ export async function renderProduct({ session, route, navigate }) {
       ...(own && product.status && product.status !== 'approved' ? [el('p', { class: 'notice', text: `${PRODUCT_STATUS[product.status].tag}${product.status === 'rejected' && product.review_note ? `: ${product.review_note}` : ''}. ${PRODUCT_STATUS[product.status].about}` })] : []),
       el('p', { class: 'eyebrow', text: categoryLabel(product) }),
       el('div', { class: 'title-row' }, [el('h1', { class: 'title', text: product.title }), ...(own ? [] : [heart])]),
-      el('p', { class: 'price', text: formatRand(product.price_cents) }),
+      product.special_pct
+        ? el('p', { class: 'price' }, [el('span', { class: 'special-price', text: formatRand(product.price_cents) }), ' ', el('s', { class: 'was-price', text: formatRand(product.was_cents) }), ' ', el('span', { class: 'tag tag--special', text: `−${product.special_pct}% this week` })])
+        : el('p', { class: 'price', text: formatRand(product.price_cents) }),
       productScore,
       el('p', { class: product.stock === 0 ? 'stock stock--out' : product.stock <= 3 ? 'stock stock--low' : 'stock', text: stockText }),
     ]),

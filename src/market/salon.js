@@ -7,6 +7,7 @@
 import { getClient } from '../auth/client.js';
 import { isConfigured } from '../config.js';
 import { createDemoMarket } from './api.js';
+import { runningSpecials, withSpecialService, specialPrice } from './specials.js';
 
 export const SERVICE_CATEGORIES = ['Braids', 'Natural hair', 'Relaxed hair', 'Barber', 'Nails', 'Lashes and brows', 'Makeup', 'Other'];
 export const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -175,7 +176,7 @@ export function priceLabel(service) {
   const prices = (service.options ?? []).map((o) => o.price_cents);
   const low = prices.length ? Math.min(...prices) : service.price_cents;
   const varies = service.price_type === 'from' || new Set(prices).size > 1;
-  return `${varies ? 'From ' : ''}${randText(low)}`;
+  return `${varies ? 'From ' : ''}${randText(specialPrice(low, service.special_pct))}`;
 }
 /** "4 hours" or "4–6 hours" when the options take different times. */
 export function timeLabel(service) {
@@ -206,7 +207,10 @@ export function quoteService(service, optionName = null, addonNames = [], privat
     minutes += a.minutes; price += a.price_cents; addons.push(name);
   }
   if (minutes > 720) fail('That is longer than 12 hours. Choose fewer add-ons');
-  return { minutes, price_cents: price + privateFeeCents, option_name: option, addon_names: addons, fee_cents: privateFeeCents };
+  // On a weekly special the percent comes off the service and its add-ons, not the private-session fee.
+  const special = specialPrice(price, service.special_pct);
+  return { minutes, price_cents: special + privateFeeCents, option_name: option, addon_names: addons, fee_cents: privateFeeCents,
+    ...(special !== price ? { was_cents: price + privateFeeCents, special_pct: service.special_pct } : {}) };
 }
 
 const readRand = (text) => {
@@ -481,7 +485,7 @@ export function createDemoSalon(store = globalThis.localStorage, { clock = () =>
         if (shop.serve_salon === false) fail('This salon only does private sessions');
         where = '';
       }
-      const q = quoteService(sv, option, addons, isPrivate ? (shop.private_fee_cents ?? 0) : 0);
+      const q = quoteService(withSpecialService(sv, await runningSpecials(now), now), option, addons, isPrivate ? (shop.private_fee_cents ?? 0) : 0);
       if (start.getTime() < now.getTime() + HOUR) fail('Choose a time at least 1 hour from now');
       if (start.getTime() > now.getTime() + (BOOK_DAYS + 1) * DAY) fail('You can book up to 14 days ahead');
       const local = sast(start);
@@ -865,7 +869,11 @@ const supabaseSalon = {
 let demo = null;
 const use = () => (isConfigured() ? supabaseSalon : (demo ??= createDemoSalon()));
 
-export const salonDetails = (shopId, viewerId) => use().salonDetails(shopId, viewerId);
+/** A salon's services and stylists. Services on this week's special carry special_pct. */
+export async function salonDetails(shopId, viewerId) {
+  const [details, specials] = await Promise.all([use().salonDetails(shopId, viewerId), runningSpecials()]);
+  return specials.length ? { ...details, services: details.services.map((s) => withSpecialService(s, specials)) } : details;
+}
 export const listSalons = () => use().listSalons();
 /** Product shops with a paid boost, Premium first. */
 export const listBoosted = () => use().listBoosted();
