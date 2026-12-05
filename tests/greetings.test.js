@@ -23,10 +23,10 @@ test('every official written language is there, each with a word for morning, af
 });
 
 test('Tshivenḓa greets by the time of day; isiZulu keeps one greeting and names the time', () => {
-  assert.deepEqual(greeting({ name: 'tf', turn: 0, now: at('08:00') }), { language: 'Tshivenḓa', line: 'Ndi matsheloni, tf.', time: 'matsheloni', meaning: 'Good morning', part: 'morning', signed: true });
+  assert.deepEqual(greeting({ name: 'tf', turn: 0, now: at('08:00') }), { id: 've', language: 'Tshivenḓa', line: 'Ndi matsheloni, tf.', time: 'matsheloni', meaning: 'Good morning', part: 'morning', signed: true });
   assert.equal(greeting({ name: 'tf', turn: 0, now: at('14:00') }).line, 'Ndi masiari, tf.');
   assert.equal(greeting({ name: 'tf', turn: 0, now: at('21:00') }).line, 'Ndi madekwana, tf.');
-  assert.deepEqual(greeting({ name: 'tf', turn: 1, now: at('21:00') }), { language: 'isiZulu', line: 'Sawubona, tf.', time: 'kusihlwa', meaning: 'Good evening', part: 'evening', signed: false });
+  assert.deepEqual(greeting({ name: 'tf', turn: 1, now: at('21:00') }), { id: 'zu', language: 'isiZulu', line: 'Sawubona, tf.', time: 'kusihlwa', meaning: 'Good evening', part: 'evening', signed: false });
   assert.equal(greeting({ turn: 3, now: at('08:00') }).line, 'Goeiemôre.');
   assert.equal(greeting({ name: 'tf', turn: 10, now: at('08:00') }).meaning, '', 'English needs no translation');
 });

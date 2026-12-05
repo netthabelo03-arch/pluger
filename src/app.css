@@ -1202,11 +1202,19 @@ a.appt__name:hover { text-decoration: underline; }
 /* The shop's feature picture or video shows on bigger screens only, not on phones */
 @media (max-width: 759px) { .shop-feature { display: none; } }
 
-/* Home: the greeting in South Africa's languages, on one line */
-.greet { margin: 0; line-height: 1.15; min-height: calc(clamp(24px, 6.5vw, 34px) * 1.2); display: flex; flex-wrap: wrap; align-items: center; column-gap: 6px; }
-.greet__line { font-family: var(--font-heading); font-weight: 900; font-stretch: 110%; font-size: clamp(24px, 6.5vw, 34px); letter-spacing: -0.3px; overflow-wrap: anywhere; }
-.greet__from { white-space: nowrap; font-family: "Segoe Script", "Snell Roundhand", "Brush Script MT", "Dancing Script", cursive; font-size: clamp(17px, 4.6vw, 22px); color: var(--color-text-soft); }
-.greet__stick { font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; }
-/* The signed line is longer, so it is set smaller to stay on one line on a phone */
-.greet--signed .greet__line { font-size: clamp(17px, 4.7vw, 34px); letter-spacing: -0.2px; }
-.greet--signed .greet__from { font-size: clamp(14px, 3.9vw, 22px); }
+/* Home: the greeting in South Africa's languages, on one line. Every language has its own font and size. */
+.greet { margin: 0; line-height: 1.15; min-height: 44px; display: flex; flex-wrap: wrap; align-items: center; column-gap: 6px; }
+.greet__line { font-family: var(--font-heading); font-weight: 900; font-size: clamp(24px, 6.5vw, 34px); letter-spacing: -0.3px; overflow-wrap: anywhere; }
+.greet__from { white-space: nowrap; font-family: "Segoe Script", "Snell Roundhand", "Brush Script MT", "Dancing Script", cursive; font-size: clamp(14px, 3.9vw, 22px); color: var(--color-text-soft); }
+.greet__stick { display: inline-block; width: 1.5em; height: 1.5em; vertical-align: -0.35em; color: var(--color-text); }
+.greet[data-lang="ve"] .greet__line { font-family: var(--font-heading); font-stretch: 110%; font-weight: 900; font-size: clamp(17px, 4.7vw, 32px); letter-spacing: -0.2px; }
+.greet[data-lang="zu"] .greet__line { font-family: Georgia, "Noto Serif", serif; font-weight: 700; font-size: clamp(26px, 7vw, 36px); letter-spacing: 0; }
+.greet[data-lang="xh"] .greet__line { font-family: "Trebuchet MS", "Lucida Grande", Verdana, sans-serif; font-weight: 700; font-size: clamp(22px, 6vw, 30px); letter-spacing: 0; }
+.greet[data-lang="af"] .greet__line { font-family: "Courier New", Courier, monospace; font-weight: 700; font-size: clamp(21px, 5.6vw, 28px); letter-spacing: -0.5px; }
+.greet[data-lang="nso"] .greet__line { font-family: Impact, "Arial Narrow", sans-serif-condensed, sans-serif; font-weight: 700; font-stretch: condensed; font-size: clamp(28px, 7.6vw, 38px); letter-spacing: 0.3px; }
+.greet[data-lang="tn"] .greet__line { font-family: "Palatino Linotype", Palatino, "Book Antiqua", "Noto Serif", serif; font-style: italic; font-weight: 700; font-size: clamp(25px, 6.7vw, 33px); letter-spacing: 0; }
+.greet[data-lang="st"] .greet__line { font-family: Verdana, Geneva, "DejaVu Sans", sans-serif; font-weight: 400; font-size: clamp(20px, 5.4vw, 27px); letter-spacing: 0; }
+.greet[data-lang="ts"] .greet__line { font-family: "Segoe Script", "Snell Roundhand", "Brush Script MT", "Dancing Script", cursive; font-weight: 700; font-size: clamp(27px, 7.3vw, 37px); letter-spacing: 0; }
+.greet[data-lang="ss"] .greet__line { font-family: "Times New Roman", Times, serif; font-style: italic; font-weight: 400; font-size: clamp(29px, 7.8vw, 39px); letter-spacing: 0; }
+.greet[data-lang="nr"] .greet__line { font-family: "Lucida Console", Monaco, "DejaVu Sans Mono", monospace; font-weight: 400; font-size: clamp(19px, 5.1vw, 26px); letter-spacing: -0.5px; }
+.greet[data-lang="en"] .greet__line { font-family: var(--font-body, Inter), system-ui, sans-serif; font-weight: 300; font-size: clamp(23px, 6.2vw, 31px); letter-spacing: -0.4px; }
