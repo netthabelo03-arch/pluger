@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {
   createDemoSalon, freeTimes, startTimes, pickStylist, durationText, checkService, checkHours, planStatus, takesBookings,
   sortSalons, canClientCancel, blockedUntil, nextReminder, sast, sastMoment, bookingDays, whenText, DEFAULT_HOURS,
-  pricesFor, monthEndAfter,
+  pricesFor, monthEndAfter, cleanPin, directionsUrl,
 } from '../src/market/salon.js';
 
 function memory() {
@@ -218,11 +218,11 @@ test('services: price labels, options, add-ons and checks', async () => {
 
 test('salon details: where clients are seen, private sessions, paying', async () => {
   const { checkSalonDetails } = await import('../src/market/salon.js');
-  const base = { area: 'Orlando West', street: '1123 Vilakazi Street', serve_salon: true, private_on: false, pay_methods: ['cash'], extras: ['parking', 'x'] };
+  const base = { area: 'Orlando West', street: '1123 Vilakazi Street', serve_salon: true, private_on: false, pay_methods: ['cash'], extras: ['parking', 'x'], lat: -26.23837, lng: 27.90826 };
   const ok = checkSalonDetails(base);
   assert.equal(ok.ok, true);
   assert.deepEqual(ok.value.extras, ['parking']);
-  assert.deepEqual(ok.address, { street: '1123 Vilakazi Street', landmark: '' });
+  assert.deepEqual(ok.address, { street: '1123 Vilakazi Street', landmark: '', lat: -26.23837, lng: 27.90826 });
   assert.match(checkSalonDetails({ ...base, serve_salon: false }).errors.ways, /at least one/);
   assert.ok(checkSalonDetails({ ...base, street: '' }).errors.street);
   assert.ok(checkSalonDetails({ ...base, pay_methods: [] }).errors.pay_methods);
@@ -342,4 +342,25 @@ test('plans run to the end of the month and renew at month end', () => {
   assert.equal(end('2027-01-31T21:59:59.000Z'), '2027-02-28T21:59:59.000Z');
   // 00:30 on 1 January in South Africa is still December in UTC: it belongs to January.
   assert.equal(end('2027-01-01T00:30:00+02:00'), '2027-01-31T21:59:59.000Z');
+});
+
+test('a salon must mark its spot on the map, and Directions goes there', async () => {
+  const { checkSalonDetails } = await import('../src/market/salon.js');
+  const good = { area: 'Orlando West', street: '1123 Vilakazi Street', serve_salon: true, pay_methods: ['cash'], lat: -26.238374, lng: 27.908263 };
+  const ok = checkSalonDetails(good);
+  assert.deepEqual(ok.errors, {});
+  assert.deepEqual([ok.address.lat, ok.address.lng], [-26.23837, 27.90826]);
+  assert.match(checkSalonDetails({ ...good, lat: null, lng: null }).errors.pin, /on the map/);
+  assert.match(checkSalonDetails({ ...good, lat: 51.5, lng: -0.12 }).errors.pin, /on the map/, 'London is not in South Africa');
+  // Private sessions at the client's place only: no pin needed.
+  assert.equal(checkSalonDetails({ ...good, serve_salon: false, private_on: true, private_where: 'client', private_areas: 'Soweto', lat: null, lng: null }).errors.pin, undefined);
+  assert.equal(cleanPin('', ''), null);
+  assert.equal(cleanPin(-26.2, 'x'), null);
+  const shop = { name: 'Nandi’s', area: 'Orlando West', city: 'Soweto' };
+  assert.equal(directionsUrl({ address: ok.address, shop }), 'https://www.google.com/maps/dir/?api=1&destination=-26.23837,27.90826');
+  assert.match(directionsUrl({ address: { street: '1123 Vilakazi Street' }, shop }), /maps\/search\/\?api=1&query=1123%20Vilakazi%20Street%2C%20Orlando%20West%2C%20Soweto$/);
+  const { project, unproject } = await import('../src/community/runmap.js');
+  const p = project(-26.23837, 27.90826, 17);
+  const back = unproject(p.x, p.y, 17);
+  assert.ok(Math.abs(back.lat + 26.23837) < 1e-6 && Math.abs(back.lng - 27.90826) < 1e-6);
 });

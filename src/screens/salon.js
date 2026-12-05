@@ -13,7 +13,7 @@ import {
   PLANS, SERVICE_CATEGORIES, DAY_NAMES, DEFAULT_HOURS, bookingDays, durationText, whenText, hoursOf, todayHoursText, checkHours,
   checkClientName, canClientCancel, nextReminder, planStatus, planName, takesBookings, sast, sastMoment, startTimes,
   priceLabel, timeLabel, quoteService, answerRequest, PAY_METHODS, SALON_EXTRAS,
-  plansFor, pricesFor, isBoosted, choosePlan, monthEndAfter,
+  plansFor, pricesFor, isBoosted, choosePlan, monthEndAfter, directionsUrl,
 } from '../market/salon.js';
 import { getShop, myShop, photoUrl } from '../market/api.js';
 import { formatRand, centsToInput } from '../market/money.js';
@@ -295,7 +295,7 @@ export async function renderBooking({ session, route, navigate }) {
   const isPrivate = b.kind === 'private';
   const street = b.address?.street ?? '';
   const whereSalon = [street, b.shop?.area, b.shop?.city].filter(Boolean).join(', ');
-  const maps = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(street ? whereSalon : `${b.shop?.name ?? ''} ${b.shop?.city ?? ''}`)}`;
+  const maps = directionsUrl({ address: b.address, shop: b.shop }); // the salon's map pin when it has one
   const recent = Date.now() - new Date(b.created_at).getTime() < 10 * 60000 && !salonSide;
   const fresh = b.status === 'booked' && recent && !isPrivate;
   const asked = b.status === 'requested';

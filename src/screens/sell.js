@@ -205,6 +205,13 @@ export async function renderSell({ session, navigate, route }) {
   const status = STATUS_TEXT[shop.status] ?? STATUS_TEXT.pending;
   const room = canAddProduct(products);
   const salon = shop.kind === 'salon';
+  // A salon that takes clients at the salon must have its spot on the map, for Directions.
+  let needsPin = false;
+  if (salon && shop.status !== 'suspended' && shop.serve_salon !== false) {
+    const { getSalonAddress, cleanPin } = await import('../market/salon.js');
+    const address = await getSalonAddress(shop.id, session.user.id).catch(() => undefined);
+    needsPin = address !== undefined && !cleanPin(address?.lat, address?.lng);
+  }
   const menuCard = (href, title, about, wide = false) => el('a', { href, class: `feature-card${wide ? ' feature-card--wide' : ''}` }, [el('b', { class: 'feature-card__title', text: title }), el('span', { class: 'feature-card__about', text: about })]);
 
   if (shop.status === 'pending' && !checks) {
@@ -284,6 +291,7 @@ export async function renderSell({ session, navigate, route }) {
       ]),
     ]),
     ...(salon && shop.status === 'pending' ? [el('p', { class: 'message message--warning', text: 'Your salon goes live once its advert fee is paid and Pluger approves it. Choose your plan under Advert fee. Meanwhile, add your services and preview your page.' })] : []),
+    ...(needsPin ? [el('a', { href: '#/sell/details', class: 'message message--warning', text: 'Mark where your salon is on the map (Salon details), so booked clients get the right directions. ›' })] : []),
     ...(salon && shop.status !== 'suspended' ? [el('div', { class: 'feature-cards' }, (shop.status === 'approved' ? [
       ['#/sell/bookings', 'Bookings', 'Today, arrivals, private requests'],
       ['#/sell/service/new', 'Add a product or service', 'With photos, options and add-ons'],

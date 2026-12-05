@@ -16,6 +16,30 @@ export function project(lat, lng, zoom) {
   return { x: ((lng + 180) / 360) * scale, y: (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * scale };
 }
 
+/** The opposite of project(): the place at a world pixel position. */
+export function unproject(x, y, zoom) {
+  const scale = TILE * 2 ** zoom;
+  const lng = (x / scale) * 360 - 180;
+  const lat = (Math.atan(Math.sinh(Math.PI * (1 - (2 * y) / scale))) * 180) / Math.PI;
+  return { lat, lng };
+}
+
+/** The street tiles that cover a width × height box centred on a place, with their screen positions. */
+export function tilesAround(lat, lng, zoom, width, height) {
+  const c = project(lat, lng, zoom);
+  const left = c.x - width / 2;
+  const top = c.y - height / 2;
+  const max = 2 ** zoom;
+  const tiles = [];
+  for (let tx = Math.floor(left / TILE); tx <= Math.floor((left + width) / TILE); tx += 1) {
+    for (let ty = Math.floor(top / TILE); ty <= Math.floor((top + height) / TILE); ty += 1) {
+      if (ty < 0 || ty >= max) continue;
+      tiles.push({ url: `${TILE_URL}/${zoom}/${((tx % max) + max) % max}/${ty}.png`, x: Math.round(tx * TILE - left), y: Math.round(ty * TILE - top) });
+    }
+  }
+  return { tiles, left, top };
+}
+
 /** The highest zoom (up to 17) at which the whole route fits the box with some room around it. */
 export function fitZoom(path, width, height, pad = 32) {
   for (let z = 17; z >= 2; z -= 1) {

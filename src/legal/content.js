@@ -253,6 +253,7 @@ export function privacyPolicy(c = COMPANY) {
         'Studio and Run safe: designs, votes, crews, routes and safety ratings. Who voted or rated is never shown; only totals. When you ask to join a crew, its starter sees your name, any note you add and how many other crews you are in; other runners only see the number of members.',
         'Live location: only while you share a run, only with the buddy link you send. It is deleted when you stop, or after 4 hours at the latest.',
         'Bookings: the salon, service, time, the name you give and any note, and whether you arrived.',
+        'Salons: the salon’s street address and its spot on the map. Only clients with a booking there can see them, to get directions.',
         'On your phone only: your bag, your sign-in and Low-data mode. Pluger uses no advertising or tracking cookies.',
         'Pluger does not ask for or record your religion, race, health or political views. Please do not put them in notes or messages.',
       ] },

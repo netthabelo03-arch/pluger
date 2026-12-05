@@ -5,7 +5,7 @@
 // Adding a product for a salon stays on #/sell/new, with the same switch on top.
 
 import {
-  salonDetails, saveService, getSalonAddress, saveSalonDetails, checkService, checkSalonDetails, durationText, priceLabel, timeLabel,
+  salonDetails, saveService, getSalonAddress, saveSalonDetails, checkService, checkSalonDetails, cleanPin, durationText, priceLabel, timeLabel,
   SERVICE_CATEGORIES, PRICE_TYPES, AFTER_MINUTES, SERVICE_MINUTES, ADDON_MINUTES, MAX_EXTRAS, MAX_SERVICE_PHOTOS, PAY_METHODS, SALON_EXTRAS, PRIVATE_WHERE, todayHoursText,
 } from '../market/salon.js';
 import { myShop, uploadPhoto, photoUrl } from '../market/api.js';
@@ -14,6 +14,8 @@ import { checkPhotoFile, PHOTO_TYPES } from '../market/validate.js';
 import { centsToInput } from '../market/money.js';
 import { input, select, textArea, showErrors } from '../market/ui.js';
 import { friendlyAuthError } from '../auth/errors.js';
+import { locateOnce } from '../community/locate.js';
+import { project, unproject, tilesAround, ATTRIBUTION } from '../community/runmap.js';
 import { loadViewer } from '../viewer.js';
 import { topBar, tabBar } from '../shell.js';
 import { el, messageBox, whileBusy } from '../dom.js';
@@ -246,6 +248,80 @@ export async function renderSalonService({ session, route, navigate }) {
 
 // ---------------------------------------------------------------- salon details
 
+/**
+ * "Where is your salon?": a pin on a street map. The owner starts from where they are now
+ * (or from a map of South Africa), then taps the map to move the pin and zooms in until it
+ * sits on the salon. The pin is always the middle of the map.
+ * @returns {{ node: HTMLElement, value: () => ({ lat: number, lng: number } | null), setError: (text: string | null) => void }}
+ */
+function pinPicker(start) {
+  const W = 640;
+  const H = 400;
+  let pin = cleanPin(start?.lat, start?.lng);
+  let centre = pin ?? { lat: -28.6, lng: 24.7 }; // the middle of South Africa, until a pin is set
+  let zoom = pin ? 17 : 5;
+  const map = el('div', { class: 'run-map pin-map', role: 'application', 'aria-label': 'Map: tap where your salon is' });
+  map.style.aspectRatio = `${W} / ${H}`;
+  const status = el('p', { class: 'field__hint', role: 'status' });
+  const error = el('p', { class: 'field__error', role: 'alert' });
+  error.hidden = true;
+  const here = el('button', { type: 'button', class: 'button button--quiet', text: 'Use where I am now' });
+  const zoomIn = el('button', { type: 'button', class: 'button button--quiet button--small', text: '+ Closer', 'aria-label': 'Zoom in' });
+  const zoomOut = el('button', { type: 'button', class: 'button button--quiet button--small', text: '− Further', 'aria-label': 'Zoom out' });
+
+  function draw() {
+    const { tiles } = tilesAround(centre.lat, centre.lng, zoom, W, H);
+    const layer = el('div', { class: 'run-map__tiles' }, tiles.map((t) => {
+      const img = el('img', { src: t.url, alt: '', draggable: 'false', style: `left:${(t.x / W) * 100}%;top:${(t.y / H) * 100}%;width:${(256 / W) * 100}%;height:${(256 / H) * 100}%` });
+      img.addEventListener('error', () => { img.style.visibility = 'hidden'; });
+      return img;
+    }));
+    map.replaceChildren(layer, ...(pin ? [el('span', { class: 'pin-map__pin', 'aria-hidden': 'true' })] : []), el('span', { class: 'run-map__credit', text: ATTRIBUTION }));
+    zoomIn.disabled = zoom >= 19;
+    zoomOut.disabled = zoom <= 5;
+    status.textContent = !pin ? 'No pin yet. Press “Use where I am now” while you are at the salon, or tap the map and zoom in until the pin is on your salon.'
+      : zoom < 16 ? 'Pin set, but the map is far out. Press “+ Closer” and tap again to put it exactly on your salon.'
+        : 'Pin set. Tap the map to move it if it is not exactly on your salon.';
+  }
+  // A tap moves the pin there, and the map re-centres on it.
+  map.addEventListener('click', (event) => {
+    const box = map.getBoundingClientRect();
+    const c = project(centre.lat, centre.lng, zoom);
+    const spot = unproject(c.x + ((event.clientX - box.left) / box.width - 0.5) * W, c.y + ((event.clientY - box.top) / box.height - 0.5) * H, zoom);
+    const next = cleanPin(spot.lat, spot.lng);
+    if (!next) { error.textContent = 'That is outside South Africa. Tap inside the country.'; error.hidden = false; return; }
+    pin = next; centre = next; error.hidden = true;
+    if (zoom < 17) zoom = Math.min(17, zoom + 3); // each tap also brings the map closer
+    draw();
+  });
+  zoomIn.addEventListener('click', () => { zoom = Math.min(19, zoom + 1); draw(); });
+  zoomOut.addEventListener('click', () => { zoom = Math.max(5, zoom - 1); draw(); });
+  here.addEventListener('click', () => whileBusy(here, 'Finding you…', async () => {
+    error.hidden = true;
+    try {
+      const coords = await locateOnce();
+      const next = cleanPin(coords.latitude, coords.longitude);
+      if (!next) { error.textContent = 'Your location is outside South Africa. Tap the map instead.'; error.hidden = false; return; }
+      pin = next; centre = next; zoom = 17;
+      draw();
+    } catch (e) {
+      error.textContent = e?.message ?? 'Could not find your location. Tap the map instead.';
+      error.hidden = false;
+    }
+  }));
+  draw();
+  const node = el('div', { class: 'field', id: 'd-pin' }, [
+    el('span', { class: 'field__label', text: 'Where is your salon? (on the map)' }),
+    el('p', { class: 'field__hint', text: 'Booked clients get directions to this exact spot. Like your street address, nobody sees it before they book.' }),
+    here,
+    map,
+    el('div', { class: 'pin-map__zoom' }, [zoomOut, zoomIn]),
+    status,
+    error,
+  ]);
+  return { node, value: () => pin, setError(text) { error.textContent = text ?? ''; error.hidden = !text; if (text) node.scrollIntoView({ block: 'center' }); } };
+}
+
 export async function renderSalonDetails({ session, navigate }) {
   const userId = session.user.id;
   const [{ profile }, shop] = await Promise.all([loadViewer(session), myShop(userId).catch(() => null)]);
@@ -272,7 +348,8 @@ export async function renderSalonDetails({ session, navigate }) {
   payError.hidden = true;
   const waysBox = el('div', { class: 'pick-list', role: 'group', 'aria-label': 'How clients see you' });
   const whereRow = el('div', { class: 'size-chips', role: 'group', 'aria-label': 'Where private sessions happen' });
-  const salonBox = el('div', { class: 'stack' }, [el('span', { class: 'form-step', text: 'Where the salon is' }), f.street.node, f.area.node, f.landmark.node]);
+  const pinBox = pinPicker(address);
+  const salonBox = el('div', { class: 'stack' }, [el('span', { class: 'form-step', text: 'Where the salon is' }), f.street.node, f.area.node, f.landmark.node, pinBox.node]);
   const privateBox = el('div', { class: 'card-box card-box--soft stack' }, [
     el('span', { class: 'form-step', text: 'Private sessions' }),
     el('p', { class: 'field__hint', text: 'A client asks for a private session; you say yes or no before it’s booked.' }),
@@ -313,10 +390,13 @@ export async function renderSalonDetails({ session, navigate }) {
     const needsAddress = serveSalon || (privateOn && where === 'closed');
     const checked = checkSalonDetails({
       area: f.area.input.value, whatsapp: f.whatsapp.input.value, street: f.street.input.value, landmark: f.landmark.input.value,
+      lat: pinBox.value()?.lat ?? null, lng: pinBox.value()?.lng ?? null,
       serve_salon: serveSalon, private_on: privateOn, private_where: where, private_areas: f.private_areas.input.value,
       private_fee: f.private_fee.input.value, private_notice_days: Number(f.private_notice_days.input.value), pay_methods: pays.value, extras: extras.value,
     });
     if (needsAddress && !serveSalon && checked.address.street.length < 5) checked.errors.street = 'Enter the salon’s street address, for clients who come for a private session.';
+    if (needsAddress && !serveSalon && !pinBox.value()) checked.errors.pin = 'Mark where your salon is on the map, so clients get the right directions.';
+    pinBox.setError(checked.errors.pin ?? null);
     showErrors(f, checked.errors);
     waysError.textContent = checked.errors.ways ?? ''; waysError.hidden = !checked.errors.ways;
     payError.textContent = checked.errors.pay_methods ?? ''; payError.hidden = !checked.errors.pay_methods;

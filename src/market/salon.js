@@ -235,6 +235,24 @@ export function checkExtras(list, { what, minMinutes }) {
 }
 
 /** Checks the salon's details. */
+/** A map pin inside southern Africa, rounded to about a metre, or null. */
+export function cleanPin(lat, lng) {
+  const a = Number(lat);
+  const b = Number(lng);
+  if (lat === null || lng === null || lat === '' || lng === '' || !Number.isFinite(a) || !Number.isFinite(b)) return null;
+  if (a < -35.5 || a > -21.5 || b < 15.5 || b > 33.5) return null;
+  return { lat: Math.round(a * 1e5) / 1e5, lng: Math.round(b * 1e5) / 1e5 };
+}
+
+/** Where the Directions button goes: the salon's pin when it has one, else a search for its address. */
+export function directionsUrl({ address, shop }) {
+  const pin = cleanPin(address?.lat, address?.lng);
+  if (pin) return `https://www.google.com/maps/dir/?api=1&destination=${pin.lat},${pin.lng}`;
+  const street = address?.street ?? '';
+  const words = street ? [street, shop?.area, shop?.city].filter(Boolean).join(', ') : `${shop?.name ?? ''} ${shop?.city ?? ''}`;
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(words.trim())}`;
+}
+
 export function checkSalonDetails(v) {
   const errors = {};
   const text = (x) => String(x ?? '').trim().replace(/\s+/g, ' ');
@@ -245,13 +263,16 @@ export function checkSalonDetails(v) {
     pay_methods: PAY_METHODS.map((m) => m.id).filter((id) => (v.pay_methods ?? []).includes(id)),
     extras: SALON_EXTRAS.map((m) => m.id).filter((id) => (v.extras ?? []).includes(id)),
   };
-  const address = { street: text(v.street), landmark: text(v.landmark) };
+  const pin = cleanPin(v.lat, v.lng);
+  const address = { street: text(v.street), landmark: text(v.landmark), lat: pin?.lat ?? null, lng: pin?.lng ?? null };
   if (!out.serve_salon && !out.private_on) errors.ways = 'Choose at least one: clients come to the salon, or private sessions.';
   if (out.area.length > 60) errors.area = 'Keep the area under 60 characters.';
   if (out.whatsapp && !/^\+?\d{9,15}$/.test(out.whatsapp)) errors.whatsapp = 'Enter a WhatsApp number, like 082 123 4567.';
   if (out.serve_salon) {
     if (address.street.length < 5 || address.street.length > 120) errors.street = 'Enter the salon’s street address, so booked clients can find you.';
     if (!out.area) errors.area = 'Enter the area, like Orlando West.';
+    // Clients who book get directions to this exact spot.
+    if (!pin) errors.pin = 'Mark where your salon is on the map, so clients get the right directions.';
   }
   if (address.landmark.length > 120) errors.landmark = 'Keep it under 120 characters.';
   if (out.private_on) {
@@ -379,7 +400,7 @@ export function createDemoSalon(store = globalThis.localStorage, { clock = () =>
   const market = createDemoMarket(store);
   const load = () => {
     try { const d = JSON.parse(store.getItem(SALON_KEY) ?? 'null'); if (d?.services) return d; } catch { /* start again */ }
-    return { services: structuredClone(SEED.services), stylists: structuredClone(SEED.stylists), bookings: [], payments: [], addresses: { 'shop-nandi': { street: '1123 Vilakazi Street', landmark: 'Blue gate, next to the spaza shop' } },
+    return { services: structuredClone(SEED.services), stylists: structuredClone(SEED.stylists), bookings: [], payments: [], addresses: { 'shop-nandi': { street: '1123 Vilakazi Street', landmark: 'Blue gate, next to the spaza shop', lat: -26.23837, lng: 27.90826 } },
       prices: { basic: 19900, featured: 39900, premium: 79900, boost_featured: 14900, boost_premium: 29900, boost_changed_at: null, featured_spots: 10, premium_spots: 3, test_payments: true, changed_at: null } };
   };
   const save = (d) => store.setItem(SALON_KEY, JSON.stringify(d));
@@ -737,15 +758,15 @@ const supabaseSalon = {
   async answerRequest(_userId, bookingId, accept) { await rpc('answer_salon_request', { booking: bookingId, accept }); },
   async getAddress(shopId) {
     const client = await getClient();
-    const { data } = await client.from('salon_addresses').select('street, landmark').eq('shop_id', shopId).maybeSingle();
+    const { data } = await client.from('salon_addresses').select('street, landmark, lat, lng').eq('shop_id', shopId).maybeSingle();
     return data ?? null;
   },
   async saveDetails(_userId, shopId, fields, address) {
     const client = await getClient();
     const { data: had } = await client.from('salon_addresses').select('shop_id').eq('shop_id', shopId).maybeSingle();
     const { error: e1 } = had
-      ? await client.from('salon_addresses').update({ street: address.street, landmark: address.landmark }).eq('shop_id', shopId)
-      : await client.from('salon_addresses').insert({ shop_id: shopId, street: address.street, landmark: address.landmark });
+      ? await client.from('salon_addresses').update({ street: address.street, landmark: address.landmark, lat: address.lat ?? null, lng: address.lng ?? null }).eq('shop_id', shopId)
+      : await client.from('salon_addresses').insert({ shop_id: shopId, street: address.street, landmark: address.landmark, lat: address.lat ?? null, lng: address.lng ?? null });
     if (e1) throw e1;
     const { data, error } = await client.from('shops').update(fields).eq('id', shopId).select(SALON_SHOP).single();
     if (error) throw error;
