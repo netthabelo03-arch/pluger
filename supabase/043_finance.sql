@@ -37,7 +37,7 @@ begin
         'delivered_at', so.delivered_at, 'refunded_at', so.refunded_at))
       from public.shop_orders so join public.orders o on o.id = so.order_id join public.shops s on s.id = so.shop_id
       where so.status in ('paid', 'shipped', 'delivered', 'refunded')), '[]'::jsonb),
-    'plans', coalesce((select jsonb_agg(jsonb_build_object('id', p.id, 'shop', s.name, 'plan', p.plan, 'amount_cents', p.amount_cents, 'method', p.method, 'created_at', p.created_at))
+    'plans', coalesce((select jsonb_agg(jsonb_build_object('id', p.id, 'shop', s.name, 'kind', s.kind, 'plan', p.plan, 'amount_cents', p.amount_cents, 'method', p.method, 'created_at', p.created_at))
       from public.salon_plan_payments p join public.shops s on s.id = p.shop_id), '[]'::jsonb),
     'rounds', coalesce((select jsonb_agg(jsonb_build_object('month', r.month, 'title', r.title, 'prize_cents', r.prize_cents, 'closed_at', r.closed_at))
       from public.studio_rounds r where r.prize_cents > 0), '[]'::jsonb),
@@ -87,7 +87,7 @@ begin
   if least(payfast_bp, payfast_fixed, paystack_bp, paystack_fixed) < 0 or greatest(payfast_bp, paystack_bp) > 2000 or greatest(payfast_fixed, paystack_fixed) > 10000 then
     raise exception 'Use a percentage up to 20%% and a fixed fee up to R100.' using errcode = '22023';
   end if;
-  update public.app_settings set payfast_fee_bp = payfast_bp, payfast_fee_fixed_cents = payfast_fixed, paystack_fee_bp = paystack_bp, paystack_fee_fixed_cents = paystack_fixed;
+  update public.app_settings set payfast_fee_bp = payfast_bp, payfast_fee_fixed_cents = payfast_fixed, paystack_fee_bp = paystack_bp, paystack_fee_fixed_cents = paystack_fixed where id;
 end;
 $$;
 revoke all on function public.admin_set_fee_rates(integer, integer, integer, integer) from public, anon;

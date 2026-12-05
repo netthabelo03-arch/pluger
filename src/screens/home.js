@@ -8,8 +8,8 @@ import { listProducts } from '../market/api.js';
 import { CATEGORIES } from '../market/catalog.js';
 import { productGrid, sampleNote } from '../market/ui.js';
 import { isDemo } from '../auth/api.js';
-import { listSalons, myBookings } from '../market/salon.js';
-import { salonRow, premiumBanner, reminderBox } from './salon.js';
+import { listSalons, listBoosted, myBookings } from '../market/salon.js';
+import { salonRow, boostRow, premiumBanner, reminderBox } from './salon.js';
 
 const SEARCH_ICON = '<circle cx="11" cy="11" r="7"></circle><path d="M20 20l-4-4"></path>';
 
@@ -45,10 +45,11 @@ export function emptyState(session, profile) {
 }
 
 export async function renderHome({ session }) {
-  const [{ profile }, latest, salons, bookings] = await Promise.all([
+  const [{ profile }, latest, salons, boosted, bookings] = await Promise.all([
     loadViewer(session),
     listProducts({ sort: 'popular' }, 4).catch(() => []),
     listSalons().catch(() => []),
+    listBoosted().catch(() => []),
     session ? myBookings(session.user.id).catch(() => []) : [],
   ]);
 
@@ -75,8 +76,9 @@ export async function renderHome({ session }) {
     ...[reminderBox(bookings)].filter(Boolean),
     search,
     chips,
-    ...[premiumBanner(salons)].filter(Boolean),
+    ...[premiumBanner([...salons, ...boosted])].filter(Boolean),
     cards,
+    ...boostRow(boosted),
     ...salonRow(salons),
     el('div', { class: 'section-head' }, [el('h2', { class: 'section-title', text: 'Popular now' }), ...(latest.length ? [el('a', { href: '#/search', class: 'see-all', text: 'See all' })] : [])]),
     ...(latest.length ? [productGrid(latest), ...sampleNote(isDemo())] : [el('div', { class: 'empty' }, [

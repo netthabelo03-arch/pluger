@@ -13,7 +13,7 @@ import { loadViewer } from '../viewer.js';
 import { topBar, tabBar } from '../shell.js';
 import { el } from '../dom.js';
 import { saveNext } from '../next.js';
-import { salonPanels } from './salon.js';
+import { salonPanels, boostBadges } from './salon.js';
 
 const CHECK = '<svg viewBox="0 0 16 16" aria-hidden="true" width="14" height="14"><path d="M3 8.5l3 3 7-7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const SHARE = '<svg viewBox="0 0 24 24" aria-hidden="true" width="20" height="20"><path d="M12 3v12M7 8l5-5 5 5M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -250,6 +250,7 @@ export async function renderShop({ session, route, navigate }) {
         ]),
         el('p', { class: 'line__meta', text: salon ? salon.line : `${shop.city}${stats?.since ? ` · On Pluger since ${monthYear(stats.since)}` : ''}` }),
         ...(salon && ['featured', 'premium'].includes(shop.plan) ? [el('span', { class: 'badge-featured', text: shop.plan === 'premium' ? 'Premium salon' : 'Featured salon' })] : []),
+        ...boostBadges(shop),
         ...(shop.demo ? [el('p', { class: 'notice', text: 'Demo shop for trying Pluger, not a real seller.' })] : []),
         ...(shop.status !== 'approved' ? [el('p', { class: 'notice', text: 'Only you can see this page until Pluger approves your shop.' })] : []),
         el('div', { class: 'shop-actions' }, [

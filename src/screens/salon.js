@@ -13,6 +13,7 @@ import {
   PLANS, SERVICE_CATEGORIES, DAY_NAMES, DEFAULT_HOURS, bookingDays, durationText, whenText, hoursOf, todayHoursText, checkHours,
   checkClientName, canClientCancel, nextReminder, planStatus, planName, takesBookings, sast, sastMoment, startTimes,
   priceLabel, timeLabel, quoteService, answerRequest, PAY_METHODS, SALON_EXTRAS,
+  plansFor, isBoosted,
 } from '../market/salon.js';
 import { getShop, myShop, photoUrl } from '../market/api.js';
 import { formatRand, centsToInput } from '../market/money.js';
@@ -613,7 +614,9 @@ export async function renderSalonPlan({ session, navigate }) {
   const userId = session.user.id;
   const [{ profile }, shop, prices] = await Promise.all([loadViewer(session), ownSalon(session), planPrices().catch(() => ({}))]);
   const bar = topBar({ profile, session });
-  if (shop?.kind !== 'salon') return notSalon(bar);
+  const salon = shop?.kind === 'salon';
+  // A salon pays for its advert plan; a shop that sells products can pay for a boost once it is approved.
+  if (!shop || (!salon && shop.status !== 'approved')) return notSalon(bar);
   const payments = await planPayments(userId, shop.id).catch(() => []);
   const status = planStatus(shop);
   const message = messageBox();
@@ -623,9 +626,9 @@ export async function renderSalonPlan({ session, navigate }) {
   const live = shop.status === 'approved';
 
   // The plans, for reference. Pluger chooses which one (and so the fee) each salon pays.
-  const cards = el('div', { class: 'plan-cards' }, PLANS.map((p) => el('div', { class: `plan-card${p.id === 'premium' ? ' plan-card--dark' : ''}`, 'aria-current': String(chosen === p.id) }, [
+  const cards = el('div', { class: 'plan-cards' }, plansFor(shop).map((p) => el('div', { class: `plan-card${p.id === 'premium' ? ' plan-card--dark' : ''}`, 'aria-current': String(chosen === p.id) }, [
     el('span', { class: 'plan-card__head' }, [el('b', { class: 'plan-card__name', text: p.name }),
-      ...(p.tag ? [el('span', { class: 'plan-card__tag', text: p.id === 'featured' ? `${prices.featured_spots ?? 10} per city` : p.id === 'premium' ? `${prices.premium_spots ?? 3} per city` : p.tag })] : []),
+      ...(p.tag || !salon ? [el('span', { class: 'plan-card__tag', text: p.id === 'featured' ? `${prices.featured_spots ?? 10} per city` : p.id === 'premium' ? `${prices.premium_spots ?? 3} per city` : p.tag })] : []),
       ...(chosen === p.id ? [el('span', { class: 'plan-card__tag plan-card__tag--now', text: shop.plan === p.id && status === 'active' && !shop.plan_requested ? 'Your plan' : 'Chosen for you' })] : [])]),
     el('span', { class: 'plan-card__about', text: p.about }),
     el('b', { class: 'plan-card__price', text: priceText(p.id) }),
@@ -636,10 +639,10 @@ export async function renderSalonPlan({ session, navigate }) {
   payTest.addEventListener('click', () => whileBusy(payTest, 'Paying…', async () => { try { await payPlanTest(userId); navigate('#/sell/plan'); } catch (e) { message.show(errorText(e)); } }));
 
   const statusCard = el('div', { class: 'booking-card' }, [
-    el('div', { class: 'booking-card__top' }, [el('span', { class: 'booking-card__ref', text: 'YOUR ADVERT PLAN' }),
+    el('div', { class: 'booking-card__top' }, [el('span', { class: 'booking-card__ref', text: salon ? 'YOUR ADVERT PLAN' : 'YOUR BOOST' }),
       el('span', { class: `status status--${status === 'active' ? 'success' : status === 'none' ? 'muted' : 'danger'}`, text: { active: 'Active', grace: 'Unpaid', paused: 'Paused', none: 'Not started' }[status] })]),
-    el('b', { class: 'booking-card__when', text: shop.plan ? `${planName(shop.plan)}${shop.plan_price_cents != null ? ` · ${formatRand(shop.plan_price_cents)} / month` : ''}` : 'No plan yet' }),
-    el('span', { class: 'booking-card__where', text: status === 'active' ? `Paid until ${until}. Plans don’t renew by themselves: pay each month to keep showing.` : status === 'grace' ? `It ran out on ${until}. Clients can still book for a few days: pay to keep showing.` : status === 'paused' ? 'Your advert and Book buttons are paused. Your page, reviews and bookings already made stay.' : chosen ? `Pluger chose ${planName(chosen)} for your salon. Pay it to go live.` : 'Pluger checks your salon first, then chooses your plan. You’ll see it here.' }),
+    el('b', { class: 'booking-card__when', text: shop.plan ? `${planName(shop.plan)}${shop.plan_price_cents != null ? ` · ${formatRand(shop.plan_price_cents)} / month` : ''}` : salon ? 'No plan yet' : 'No boost yet' }),
+    el('span', { class: 'booking-card__where', text: status === 'active' ? `Paid until ${until}. Plans don’t renew by themselves: pay each month to keep showing.` : status === 'grace' ? (salon ? `It ran out on ${until}. Clients can still book for a few days: pay to keep showing.` : `It ran out on ${until}. Your boost shows for a few more days: pay to keep it.`) : status === 'paused' ? (salon ? 'Your advert and Book buttons are paused. Your page, reviews and bookings already made stay.' : 'Your boost has ended. Your shop and products stay on Pluger as before.') : chosen ? (salon ? `Pluger chose ${planName(chosen)} for your salon. Pay it to go live.` : `Pluger set up a ${planName(chosen)} boost for your shop. Pay it to start.`) : salon ? 'Pluger checks your salon first, then chooses your plan. You’ll see it here.' : 'Your shop is listed free. Ask Pluger for a boost and it will show here.' }),
   ]);
 
   const due = shop.plan_requested || (shop.plan && status !== 'active') ? chosen : null;
@@ -661,13 +664,14 @@ export async function renderSalonPlan({ session, navigate }) {
 
   return [
     bar,
-    back('#/sell/bookings', 'Bookings'),
-    el('h1', { class: 'title', text: 'Advert plans' }),
-    el('p', { class: 'lead', text: live ? 'Your salon shows on Pluger while your monthly advert fee is paid. Clients book free and pay you at the salon: Pluger takes no cut on your services.' : 'Your salon goes live once its advert fee is paid and Pluger approves it. Meanwhile, add your services and preview your page.' }),
+    back(salon ? '#/sell/bookings' : '#/sell', salon ? 'Bookings' : 'My shop'),
+    el('h1', { class: 'title', text: salon ? 'Advert plans' : 'Boost your shop' }),
+    ...(salon ? [] : [el('p', { class: 'lead', text: 'Your shop is already on Pluger for free. A boost is a paid advert for a month: it puts your shop in front of more shoppers. To get one, contact Pluger: we set it up and tell you how to pay.' })]),
+    ...(salon ? [el('p', { class: 'lead', text: live ? 'Your salon shows on Pluger while your monthly advert fee is paid. Clients book free and pay you at the salon: Pluger takes no cut on your services.' : 'Your salon goes live once its advert fee is paid and Pluger approves it. Meanwhile, add your services and preview your page.' })] : []),
     statusCard,
     ...[waiting].filter(Boolean),
     message.node,
-    el('h2', { class: 'section-title', text: 'The plans' }),
+    el('h2', { class: 'section-title', text: salon ? 'The plans' : 'The boosts' }),
     cards,
     el('p', { class: 'field__hint', text: 'Pluger chooses your plan and sets the prices. If you’re already paying, you keep your price for 30 days after a change. Featured and Premium have limited spots in each city. To change plan, ask Pluger.' }),
     ...offerParts,
@@ -697,18 +701,45 @@ export function salonCard(shop) {
 }
 
 /** Premium salons take turns in the big banner: a different one each day. */
-export function premiumBanner(salons, now = new Date()) {
-  const premium = salons.filter((s) => s.plan === 'premium');
+export function premiumBanner(adverts, now = new Date()) {
+  const premium = adverts.filter((s) => s.plan === 'premium');
   if (!premium.length) return null;
   const day = Math.floor((now.getTime() + 2 * 3600000) / 86400000);
   const shop = premium[day % premium.length];
+  const salon = shop.kind === 'salon';
   return el('a', { href: `#/shop/${shop.id}`, class: 'salon-banner' }, [
-    el('span', { class: 'salon-banner__tag', text: 'Advert · Salon' }),
+    el('span', { class: 'salon-banner__tag', text: salon ? 'Advert · Salon' : 'Advert · Shop' }),
     el('b', { class: 'salon-banner__name', text: shop.name }),
     el('span', { class: 'salon-banner__offer', text: shop.offer_text || shop.about }),
-    el('span', { class: 'salon-banner__meta', text: `${shop.city} · ${todayHoursText(shop, now)}` }),
-    el('span', { class: 'salon-banner__go', text: 'Book a time' }),
+    el('span', { class: 'salon-banner__meta', text: salon ? `${shop.city} · ${todayHoursText(shop, now)}` : shop.city }),
+    el('span', { class: 'salon-banner__go', text: salon ? 'Book a time' : 'Shop now' }),
   ]);
+}
+
+/** "Featured shops": product shops with a paid boost, Premium first. */
+export function boostRow(shops, title = 'Featured shops') {
+  if (!shops.length) return [];
+  return [
+    el('div', { class: 'section-head' }, [el('h2', { class: 'section-title', text: title })]),
+    el('div', { class: 'salon-row' }, shops.slice(0, 12).map((shop) => el('a', { href: `#/shop/${shop.id}`, class: 'salon-card' }, [
+      el('span', { class: 'salon-card__top' }, [
+        el('span', { class: 'salon-card__logo', 'aria-hidden': 'true', text: initials(shop.name) }),
+        el('span', { class: 'salon-card__badge', text: 'Featured' }),
+      ]),
+      el('b', { class: 'salon-card__name', text: shop.name }),
+      el('span', { class: 'line__meta', text: shop.offer_text && shop.plan === 'premium' ? shop.offer_text : shop.city }),
+      el('span', { class: 'salon-card__go', text: 'See the shop ›' }),
+    ]))),
+  ];
+}
+
+/** What a boosted shop's page shows under its name: the badge, and a Premium shop's weekly offer. */
+export function boostBadges(shop) {
+  if (!isBoosted(shop)) return [];
+  return [
+    el('span', { class: 'badge-featured', text: shop.plan === 'premium' ? 'Premium shop' : 'Featured shop' }),
+    ...(shop.offer_text && shop.plan === 'premium' ? [el('p', { class: 'salon-offer' }, [el('b', { text: 'This week: ' }), shop.offer_text])] : []),
+  ];
 }
 
 /** "Salons near you": Premium and Featured first. */
@@ -746,7 +777,7 @@ export async function adminSalonPlans() {
     const count = (id) => salons.filter((s) => s.plan === id && planStatus(s) !== 'paused').length;
     const rows = salons.map((s) => {
       const st = planStatus(s);
-      const pick = el('select', { class: 'input input--small', 'aria-label': `Plan for ${s.name}` }, [el('option', { value: '', text: 'Choose plan' }), ...PLANS.map((p) => el('option', { value: p.id, text: `${p.name}${prices[p.id] == null ? ' (no price)' : ` · ${formatRand(prices[p.id])}`}` }))]);
+      const pick = el('select', { class: 'input input--small', 'aria-label': `Plan for ${s.name}` }, [el('option', { value: '', text: 'Choose plan' }), ...plansFor(s).map((p) => el('option', { value: p.id, text: `${p.name}${prices[p.id] == null ? ' (no price)' : ` · ${formatRand(prices[p.id])}`}` }))]);
       pick.value = s.plan_requested ?? s.plan ?? '';
       const setPlan = el('button', { type: 'button', class: 'button button--quiet button--small', text: 'Set plan' });
       setPlan.addEventListener('click', () => { if (!pick.value) return; whileBusy(setPlan, '…', async () => { try { await adminSetPlan(s.id, pick.value); await draw(); } catch (e) { message.show(errorText(e)); } }); });
@@ -755,23 +786,23 @@ export async function adminSalonPlans() {
       paid.addEventListener('click', () => whileBusy(paid, '…', async () => { try { await markPlanPaid(s.id); await draw(); } catch (e) { message.show(errorText(e)); } }));
       const until = s.plan_until ? new Date(s.plan_until).toLocaleDateString('en-ZA', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Africa/Johannesburg' }) : '';
       return el('div', { class: 'admin-shop' }, [
-        el('b', { class: 'admin-shop__name', text: `${s.name} · ${s.city}` }),
+        el('b', { class: 'admin-shop__name', text: `${s.name} · ${s.city} · ${s.kind === 'salon' ? 'Salon' : 'Shop (boost)'}` }),
         el('span', { class: 'line__meta', text: [
-          s.plan ? `${planName(s.plan)} · ${{ active: `paid until ${until}`, grace: `unpaid since ${until}`, paused: `paused since ${until}`, none: '' }[st]}` : 'No plan yet',
+          s.plan ? `${planName(s.plan)} · ${{ active: `paid until ${until}`, grace: `unpaid since ${until}`, paused: `paused since ${until}`, none: '' }[st]}`   : s.kind === 'salon' ? 'No plan yet' : 'No boost',
           s.plan_requested ? `${planName(s.plan_requested)} chosen: waiting for payment` : '',
-          s.status !== 'approved' ? (st === 'active' ? 'paid: approve it in Shops to go live' : 'not live yet: set its plan, then mark paid when it pays') : '',
+          s.kind === 'salon' && s.status !== 'approved' ? (st === 'active' ? 'paid: approve it in Shops to go live' : 'not live yet: set its plan, then mark paid when it pays') : '',
           s.last_payment ? `last paid ${formatRand(s.last_payment.amount_cents)}${s.last_payment.method === 'test' ? ' (test)' : ''}` : '',
         ].filter(Boolean).join(' · ') }),
         el('div', { class: 'prize-row' }, [pick, setPlan, paid]),
       ]);
     });
     box.replaceChildren(
-      el('h2', { class: 'section-title', text: 'Salon plans' }),
+      el('h2', { class: 'section-title', text: 'Adverts: salon plans and shop boosts' }),
       el('div', { class: 'mini-stats' }, PLANS.map((p) => el('div', {}, [el('b', { text: String(count(p.id)) }), el('span', { text: p.name })]))),
-      el('p', { class: 'field__hint', text: 'Salons pay monthly to advertise; Pluger takes no cut on services. Choose each salon’s plan (its fee); when its payment arrives, mark it paid (that adds a month). A new salon can only be approved once it has paid. Salons already paying keep their price for 30 days after a price change.' }),
+      el('p', { class: 'field__hint', text: 'Salons pay monthly to advertise; Pluger takes no cut on services. Choose each salon’s plan (its fee); when its payment arrives, mark it paid (that adds a month). A new salon can only be approved once it has paid. Salons already paying keep their price for 30 days after a price change. A shop that sells products is listed free and can pay for a boost: set it to Featured or Premium below (same prices), then mark it paid.' }),
       el('div', { class: 'card-box stack' }, [f.basic.node, f.featured.node, f.premium.node, el('div', { class: 'form-row' }, [fSpots.node, pSpots.node]), save]),
       message.node,
-      ...(rows.length ? rows : [el('p', { class: 'lead', text: 'No salons yet. A shop becomes a salon in Sell, Salon set-up.' })]),
+      ...(rows.length ? rows : [el('p', { class: 'lead', text: 'No salons or approved shops yet.' })]),
     );
   }
   await draw();

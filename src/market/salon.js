@@ -28,6 +28,15 @@ export const PLANS = [
   { id: 'premium', name: 'Premium', about: 'The biggest spot on Home.', tag: 'Few per city',
     perks: ['Everything in Featured', 'Your salon in the big Home banner (takes turns with other Premium salons)', 'Top of Search for salon words, like "braids"', 'Post one offer a week, shown on your page and in the banner'] },
 ];
+/** A shop that sells products is listed free; it can pay for a boost: Featured or Premium, at the same prices. */
+export const BOOSTS = [
+  { id: 'featured', name: 'Featured', about: 'Get your shop seen first.', tag: '',
+    perks: ['Your shop in "Featured shops" on Home', 'Gold "Featured" badge on your shop page', 'Limited spots per city'] },
+  { id: 'premium', name: 'Premium', about: 'The biggest spot on Home.', tag: '',
+    perks: ['Everything in Featured, shown before Featured shops', 'Your shop in the big Home banner (takes turns with other Premium adverts)', 'Post one offer a week, shown on your page and in the banner'] },
+];
+/** The plans a shop of this kind can have. */
+export const plansFor = (shop) => (shop?.kind === 'salon' ? PLANS : BOOSTS);
 const PLAN_RANK = { premium: 0, featured: 1, basic: 2 };
 export const planName = (id) => PLANS.find((p) => p.id === id)?.name ?? '';
 
@@ -261,6 +270,8 @@ export function planStatus(shop, now = new Date()) {
   if (until > now.getTime()) return 'active';
   return until > now.getTime() - GRACE_DAYS * DAY ? 'grace' : 'paused';
 }
+/** A product shop whose boost is paid (or within the 3 days' grace). */
+export const isBoosted = (shop, now = new Date()) => shop?.kind !== 'salon' && shop?.status === 'approved' && ['featured', 'premium'].includes(shop.plan) && ['active', 'grace'].includes(planStatus(shop, now));
 export const takesBookings = (shop, now = new Date()) => shop?.kind === 'salon' && shop.status === 'approved' && ['active', 'grace'].includes(planStatus(shop, now));
 
 /** Salons in the order they advertise: Premium, Featured, Basic, then by name. */
@@ -377,6 +388,9 @@ export function createDemoSalon(store = globalThis.localStorage, { clock = () =>
     },
     async listSalons() {
       return sortSalons((await market.allShops()).filter((s) => takesBookings(s, clock())));
+    },
+    async listBoosted() {
+      return sortSalons((await market.allShops()).filter((s) => isBoosted(s, clock())));
     },
     async searchSalons(q) {
       const words = String(q ?? '').trim().toLowerCase();
@@ -559,14 +573,16 @@ export function createDemoSalon(store = globalThis.localStorage, { clock = () =>
     async planPrices() { return { ...load().prices }; },
     async adminSetPlan(shopId, plan) {
       const shop = await market.getShop(shopId);
-      if (shop?.kind !== 'salon') fail('This shop is not a salon');
-      if (!PLAN_RANK.hasOwnProperty(plan)) fail('Choose Basic, Featured or Premium');
+      if (!shop) fail('Shop not found');
+      const salon = shop.kind === 'salon';
+      if (!salon && shop.status !== 'approved') fail('Approve the shop first, then boost it');
+      if (!plansFor(shop).some((p) => p.id === plan)) fail(salon ? 'Choose Basic, Featured or Premium' : 'A shop boost is Featured or Premium');
       const d = load();
       if (priceOf(d, plan) == null) fail(`Set a price for ${planName(plan)} first`);
       if (plan !== 'basic') {
         const spots = d.prices[`${plan}_spots`];
-        const taken = (await market.allShops()).filter((s) => s.id !== shop.id && s.kind === 'salon' && s.city.trim().toLowerCase() === shop.city.trim().toLowerCase() && (s.plan_requested === plan || (s.plan === plan && planStatus(s, clock()) === 'active'))).length;
-        if (taken >= spots) fail(`${planName(plan)} is full in ${shop.city} (${spots} salons)`);
+        const taken = (await market.allShops()).filter((s) => s.id !== shop.id && (s.kind === 'salon') === salon && s.city.trim().toLowerCase() === shop.city.trim().toLowerCase() && (s.plan_requested === plan || (s.plan === plan && planStatus(s, clock()) === 'active'))).length;
+        if (taken >= spots) fail(`${planName(plan)} is full in ${shop.city} (${spots} ${salon ? 'salons' : 'shops'})`);
       }
       await market.updateShop(shop.id, { plan_requested: shop.plan === plan && planStatus(shop, clock()) === 'active' ? null : plan });
     },
@@ -594,7 +610,8 @@ export function createDemoSalon(store = globalThis.localStorage, { clock = () =>
     async payPlanTest(userId) {
       if (!load().prices.test_payments) fail('Test payments are off');
       const shop = await ownShop(userId);
-      if (shop?.kind !== 'salon') fail('Turn on salon bookings first');
+      if (!shop) fail('Open a shop first');
+      if (!shop.plan_requested && !shop.plan) fail('Pluger has not chosen a plan for you yet');
       return api.paid(shop.id, 'test');
     },
     async planPayments(userId, shopId) {
@@ -603,10 +620,10 @@ export function createDemoSalon(store = globalThis.localStorage, { clock = () =>
     },
     async setOffer(userId, text) {
       const shop = await ownShop(userId);
-      if (shop?.kind !== 'salon') fail('Turn on salon bookings first');
+      if (!shop) fail('Open a shop first');
       const t = String(text ?? '').trim();
       if (!t) { await market.updateShop(shop.id, { offer_text: '' }); return; }
-      if (!(shop.plan === 'premium' && planStatus(shop, clock()) === 'active')) fail('Offers come with the Premium plan');
+      if (!(shop.plan === 'premium' && planStatus(shop, clock()) === 'active')) fail('Offers come with Premium');
       if (t.length > 140) fail('Keep the offer under 140 characters');
       if (shop.offer_at && new Date(shop.offer_at).getTime() > clock().getTime() - 7 * DAY) {
         const n = sast(new Date(shop.offer_at).getTime() + 7 * DAY);
@@ -616,7 +633,7 @@ export function createDemoSalon(store = globalThis.localStorage, { clock = () =>
     },
     async adminSalons() {
       const d = load();
-      return (await market.allShops()).filter((s) => s.kind === 'salon').map((s) => ({ ...s, last_payment: d.payments.find((p) => p.shop_id === s.id) ?? null }));
+      return (await market.allShops()).filter((s) => s.kind === 'salon' || s.status === 'approved').map((s) => ({ ...s, last_payment: d.payments.find((p) => p.shop_id === s.id) ?? null }));
     },
     async setPlanPrices({ basic, featured, premium, featured_spots, premium_spots }) {
       const d = load();
@@ -657,6 +674,13 @@ const supabaseSalon = {
       .gt('plan_until', new Date(Date.now() - GRACE_DAYS * DAY).toISOString()).limit(60);
     if (error) throw error;
     return sortSalons(data.filter((s) => s.plan));
+  },
+  async listBoosted() {
+    const client = await getClient();
+    const { data, error } = await client.from('shops').select(SALON_SHOP).eq('kind', 'shop').eq('status', 'approved').in('plan', ['featured', 'premium'])
+      .gt('plan_until', new Date(Date.now() - GRACE_DAYS * DAY).toISOString()).limit(60);
+    if (error) throw error;
+    return sortSalons(data);
   },
   async searchSalons(q) {
     const words = String(q ?? '').trim().replace(/[%_,()]/g, ' ').trim();
@@ -758,7 +782,7 @@ const supabaseSalon = {
   async adminSalons() {
     const client = await getClient();
     const [{ data: shops, error }, { data: pays, error: e2 }] = await Promise.all([
-      client.from('shops').select(SALON_SHOP).eq('kind', 'salon').order('name'),
+      client.from('shops').select(SALON_SHOP).or('kind.eq.salon,status.eq.approved').order('name'),
       client.from('salon_plan_payments').select('shop_id, plan, amount_cents, method, paid_until, created_at').order('created_at', { ascending: false }).limit(500),
     ]);
     if (error) throw error;
@@ -776,6 +800,8 @@ const use = () => (isConfigured() ? supabaseSalon : (demo ??= createDemoSalon())
 
 export const salonDetails = (shopId, viewerId) => use().salonDetails(shopId, viewerId);
 export const listSalons = () => use().listSalons();
+/** Product shops with a paid boost, Premium first. */
+export const listBoosted = () => use().listBoosted();
 export const searchSalons = (q) => use().searchSalons(q);
 export const getFreeTimes = (serviceId, day, stylistId, choice) => use().freeTimes(serviceId, day, stylistId, choice);
 export const answerRequest = (userId, bookingId, accept) => use().answerRequest(userId, bookingId, accept);

@@ -64,7 +64,7 @@ function events(rows, includeTest) {
     if (p.status === 'delivered' && p.delivered_at && real(p.method)) list.push({ at: at(p.delivered_at), type: 'in', kind: 'commission', cents: p.commission_cents, sold: p.items_cents, what: `Commission · order from ${p.shop ?? 'a shop'}` });
   }
   for (const p of rows.plans ?? []) {
-    if (real(p.method)) list.push({ at: at(p.created_at), type: 'in', kind: 'salon', cents: p.amount_cents, plan: p.plan, what: `Salon advert fee · ${p.shop ?? 'a salon'} · ${PLAN_NAMES[p.plan] ?? p.plan}` });
+    if (real(p.method)) list.push({ at: at(p.created_at), type: 'in', kind: 'salon', cents: p.amount_cents, plan: p.plan, boost: p.kind === 'shop', what: `${p.kind === 'shop' ? 'Shop boost' : 'Salon advert fee'} · ${p.shop ?? 'a shop'} · ${PLAN_NAMES[p.plan] ?? p.plan}` });
   }
   for (const o of rows.orders ?? []) {
     const fee = paymentFee(o, rows.rates);
@@ -98,7 +98,7 @@ export function financeSummary(rows, { period = 'month', includeTest = false, no
   const of = (kind) => inPeriod.filter((e) => e.kind === kind);
   const commission = of('commission');
   const salon = of('salon');
-  const received = { commission: sum(commission), sold: sum(commission, (e) => e.sold), orders: commission.length, salon: sum(salon), salons: salon.length,
+  const received = { commission: sum(commission), sold: sum(commission, (e) => e.sold), orders: commission.length, salon: sum(salon), salons: salon.length, boosts: salon.filter((e) => e.boost).length,
     plans: Object.fromEntries(Object.keys(PLAN_NAMES).map((k) => [k, salon.filter((e) => e.plan === k).length])) };
   received.total = received.commission + received.salon;
   const used = { fees: sum(of('fees')), prize: sum(of('prize')), costs: sum(of('cost')), costCount: of('cost').length };
@@ -189,7 +189,7 @@ function demoBackend(store = globalThis.localStorage) {
       return {
         orders: paid.map((o) => ({ id: o.id, method: o.method, total_cents: o.total_cents, paid_at: o.paid_at })),
         parts: paid.flatMap((o) => (o.parts ?? []).filter((p) => ['paid', 'shipped', 'delivered', 'refunded'].includes(p.status)).map((p) => ({ ...p, shop: shop(p.shop_id), method: o.method }))),
-        plans: (read('pluger.salon.v1', { payments: [] }).payments ?? []).map((p) => ({ ...p, shop: shop(p.shop_id) })),
+        plans: (read('pluger.salon.v1', { payments: [] }).payments ?? []).map((p) => ({ ...p, shop: shop(p.shop_id), kind: market.shops?.find((x) => x.id === p.shop_id)?.kind ?? 'shop' })),
         rounds: [],
         payouts: (orders.payouts ?? []).filter((p) => p.status === 'paid' && p.shop_id),
         costs: d.costs,

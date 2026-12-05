@@ -310,6 +310,7 @@ export async function renderSell({ session, navigate, route }) {
       menuCard('#/sell/orders', 'Orders to send', 'Add tracking numbers'),
       menuCard('#/sell/wallet', 'Wallet', 'Earnings and payouts'),
       menuCard('#/sell/shop', 'Shop page look', 'Logo, and a picture or video', true),
+      menuCard('#/sell/plan', 'Boost your shop', 'A paid advert on Home for a month'),
     ])] : [el('a', { href: '#/sell/shop', class: 'text-link', text: 'Add your logo, and a picture or video' })]),
     ...(shop.status === 'suspended' || salon ? [] : room.ok
       ? [el('a', { href: '#/sell/new', class: 'button button--primary', text: 'Add a product' })]

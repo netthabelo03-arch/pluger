@@ -219,8 +219,8 @@ export async function renderAdminFinance({ session }) {
         el('div', { class: 'fin-card' }, [
           el('div', { class: 'fin-card__head' }, [el('h2', { class: 'fin-card__title', text: 'Money received' }), el('b', { class: 'fin-card__total fin-card__total--in', text: formatRand(s.received.total) })]),
           line('Commission on products', `14% of ${formatRand(s.received.sold)} sold · ${plural(s.received.orders, 'delivered order')}`, s.received.commission),
-          line('Salon advert fees', `${plural(s.received.salons, 'payment')} · ${plans.basic} Basic, ${plans.featured} Featured, ${plans.premium} Premium`, s.received.salon),
-          el('p', { class: 'fin-card__note', text: 'Counted when an order is delivered, and when a salon’s fee is paid.' }),
+          line('Adverts: salon fees and shop boosts', `${plural(s.received.salons, 'payment')} (${s.received.boosts} from shops) · ${plans.basic} Basic, ${plans.featured} Featured, ${plans.premium} Premium`, s.received.salon),
+          el('p', { class: 'fin-card__note', text: 'Counted when an order is delivered, and when an advert fee or boost is paid.' }),
         ]),
         el('div', { class: 'fin-card' }, [
           el('div', { class: 'fin-card__head' }, [el('h2', { class: 'fin-card__title', text: 'Money used' }), el('b', { class: 'fin-card__total', text: formatRand(s.used.total) })]),

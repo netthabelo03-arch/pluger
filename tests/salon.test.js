@@ -79,11 +79,12 @@ test('demo: plans, prices and spots', async () => {
   const shops = JSON.parse(JSON.stringify((await import('../src/market/seed.js')).SAMPLE_SHOPS));
   shops.find((s) => s.id === 'shop-kasi').owner_id = owner;
   store.setItem('hamba.market.v1', JSON.stringify({ shops, products: [], delivery: {} }));
-  await assert.rejects(api.adminSetPlan('shop-kasi', 'basic'), { message: /not a salon/ });
+  // A shop that sells products can be boosted, but only to Featured or Premium.
+  await assert.rejects(api.adminSetPlan('shop-kasi', 'basic'), { message: /Featured or Premium/ });
   await api.adminSetKind('shop-kasi', 'salon');
   await api.setPlanPrices({ basic: 19900, featured: 39900, premium: 79900, featured_spots: 10, premium_spots: 1 });
   await assert.rejects(api.adminSetPlan('shop-kasi', 'premium'), { message: /Premium is full in Soweto \(1 salons\)/ }, "Nandi's has the one Premium spot");
-  await assert.rejects(api.payPlanTest(owner), { message: /hasn't chosen a plan/ }, 'Pluger chooses the plan first');
+  await assert.rejects(api.payPlanTest(owner), { message: /not chosen a plan/ }, 'Pluger chooses the plan first');
   await api.adminSetPlan('shop-kasi', 'featured');
   assert.equal((await api.listSalons()).some((s) => s.id === 'shop-kasi'), false, 'not shown until paid');
   await api.payPlanTest(owner);
@@ -277,4 +278,18 @@ test('a salon owner gets the salon menu, a shop owner the shop menu', async () =
   assert.equal(salon.includes('My shop'), false);
   const shop = menuLinks({ role: 'seller', shop_kind: 'shop' }, false).map((l) => l.text);
   assert.deepEqual(shop.slice(0, 3), ['Profile', 'My shop', 'Wallet']);
+});
+
+test('shops can be boosted: Featured or Premium only, once approved, and show apart from salons', async () => {
+  const { createDemoSalon, isBoosted, plansFor, BOOSTS } = await import('../src/market/salon.js');
+  assert.deepEqual(BOOSTS.map((b) => b.id), ['featured', 'premium']);
+  assert.deepEqual(plansFor({ kind: 'shop' }).map((p) => p.id), ['featured', 'premium']);
+  assert.deepEqual(plansFor({ kind: 'salon' }).map((p) => p.id), ['basic', 'featured', 'premium']);
+  const soon = new Date(Date.now() + 5 * 86400000).toISOString();
+  const past = new Date(Date.now() - 10 * 86400000).toISOString();
+  assert.equal(isBoosted({ kind: 'shop', status: 'approved', plan: 'featured', plan_until: soon }), true);
+  assert.equal(isBoosted({ kind: 'shop', status: 'approved', plan: 'featured', plan_until: past }), false);
+  assert.equal(isBoosted({ kind: 'shop', status: 'pending', plan: 'featured', plan_until: soon }), false);
+  assert.equal(isBoosted({ kind: 'salon', status: 'approved', plan: 'featured', plan_until: soon }), false);
+  assert.equal(isBoosted({ kind: 'shop', status: 'approved', plan: 'basic', plan_until: soon }), false);
 });
