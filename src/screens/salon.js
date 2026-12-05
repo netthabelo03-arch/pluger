@@ -336,6 +336,7 @@ export async function renderBooking({ session, route, navigate }) {
       ]),
       el('p', { class: 'salon-how', text: canClientCancel(b) ? `You’ll see a reminder on Pluger the day before. Free to cancel until ${freeUntil}.` : 'It’s less than 24 hours before: to cancel or move, call the salon.' }),
       ...(canClientCancel(b) ? [cancel] : []),
+      el('p', { class: 'field__hint', text: 'Can’t find the salon, or a problem with your booking? Call the salon. Bookings and services are sorted out between you and the salon, not by Pluger.' }),
     ] : []),
     ...(asked && !salonSide ? [cancel] : []),
     ...(b.status === 'booked' && salonSide ? [cancel] : []),

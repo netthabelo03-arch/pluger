@@ -75,7 +75,7 @@ export function terms(c = COMPANY) {
       ] },
       { heading: 'Salons', points: [
         'A salon’s services are supplied by the salon, not by Pluger. You book through Pluger and pay the salon directly.',
-        'Pluger is not a party to that service and does not handle that payment. Questions about a service, its price or its result are between you and the salon. You can still report a salon to Pluger.',
+        'Pluger is not a party to that service and does not handle that payment. Any problem with a booking or a service (finding the salon, a salon that was closed, the price, the result, a missed booking) is sorted out between you and the salon, outside Pluger. Pluger does not decide these disputes and does not refund services.',
         'Missing 2 bookings at a salon in 90 days blocks you from booking at that salon for 30 days.',
       ] },
       { heading: 'Studio', points: [
@@ -172,6 +172,7 @@ export function sellerTerms(c = COMPANY) {
         `If Pluger changes a plan’s price, you keep your old price for ${FEE_NOTICE_DAYS} days.`,
         'You supply your services yourself and are fully responsible for them: your staff’s skill, hygiene, safe products and tools, and any licence or permit the law or your municipality requires.',
         'Keep your hours, services and prices on Pluger correct, honour the bookings clients make, and mark arrivals and no-shows honestly.',
+        'A problem with a booking or a service is sorted out between you and your client, outside Pluger. Pluger does not decide these disputes.',
       ] },
       { heading: 'Sending orders', points: [
         `Send every order within ${SHIP_WITHIN_DAYS} business days with a tracked courier, and add the tracking number in Pluger.`,
@@ -227,7 +228,7 @@ export function returnsPolicy(c = COMPANY) {
       { heading: 'Refunds', points: [
         `Refunds go back to the way you paid, within ${REFUND_WITHIN_DAYS} days at the latest. Most take 5 to 10 business days.`,
         'Pluger refunds what was paid through Pluger. A delivery cost you agreed and paid to the seller directly is between you and the seller.',
-        'Salon services are paid at the salon, so a refund for a service is asked from the salon.',
+        'Salon services are paid at the salon, so a refund for a service is asked from the salon. Pluger does not take part in disputes about salon bookings or services.',
         'A refund is not due for damage you caused, for normal wear, or because you used an item in a way it was not made for. Pluger may refuse or reverse a refund based on a false claim, and may close the account.',
         `Questions: ${c.email}. Version ${LEGAL_VERSION}.`,
       ] },
