@@ -5,7 +5,7 @@
 // seller can answer; Pluger refunds or closes it. The same windows are
 // checked again on the server (supabase/006_launch.sql).
 
-import { PROBLEM_DAYS, COOLING_OFF_DAYS, NOT_ARRIVED_AFTER_DAYS } from '../legal/content.js';
+import { PROBLEM_DAYS, COOLING_OFF_DAYS, NOT_ARRIVED_AFTER_DAYS } from '../legal/days.js';
 
 const DAY = 86400000;
 

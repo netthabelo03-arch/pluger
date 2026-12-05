@@ -8,94 +8,79 @@ import { forgetViewer, loadViewer } from './viewer.js';
 import { sideNav } from './shell.js';
 import { isLowData } from './settings.js';
 import { el, brand } from './dom.js';
-import { renderHome } from './screens/home.js';
-import { renderSignUp } from './screens/signup.js';
-import { renderSignIn } from './screens/signin.js';
-import { renderForgot } from './screens/forgot.js';
-import { renderNewPassword } from './screens/newpassword.js';
-import { renderProfile } from './screens/profile.js';
-import { renderTerms, renderSellerTerms, renderReturns, renderPrivacy } from './screens/legal.js';
-import { renderSearch } from './screens/search.js';
-import { renderProduct } from './screens/product.js';
-import { renderBag } from './screens/bag.js';
-import { renderCheckout } from './screens/checkout.js';
-import { renderSell, renderSellShop } from './screens/sell.js';
-import { renderProductEdit } from './screens/product-edit.js';
-import { renderAdminFinance } from './screens/admin-finance.js';
-import { renderAdmin, renderAdminProducts, renderAdminDesigns, renderAdminReports, renderAdminMoney, renderAdminLaunch, renderAdminPeople } from './screens/admin.js';
-import { renderInvite } from './screens/invite.js';
-import { renderShop } from './screens/shop.js';
-import { renderSaved } from './screens/saved.js';
-import { renderOrders, renderOrder } from './screens/orders.js';
-import { renderSellOrders, renderSellWallet } from './screens/sell-money.js';
-import { renderStudio, renderStudioNew } from './screens/studio.js';
-import { renderRun, renderRunCrew, renderRunRoute } from './screens/run.js';
-import { renderRunContacts, renderCircleInvite } from './screens/contacts.js';
-import { renderLive } from './screens/live.js';
-import { renderActivity, renderRecord, renderRunDetail } from './screens/activity.js';
 import { watchForUpdates } from './update.js';
-import { renderBuddy } from './screens/buddy.js';
-import { renderSalonService, renderSalonDetails } from './screens/salon-owner.js';
-import { renderSpecial } from './screens/special.js';
-import { renderBook, renderBooking, renderMyBookings, renderSalonBookings, renderSalonSetup, renderSalonPlan } from './screens/salon.js';
+import { preloadScreen, watchLinks, saveForLater } from './speed.js';
 
-const SCREENS = {
-  home: renderHome,
-  signup: renderSignUp,
-  signin: renderSignIn,
-  forgot: renderForgot,
-  'new-password': renderNewPassword,
-  profile: renderProfile,
-  terms: renderTerms,
-  'seller-terms': renderSellerTerms,
-  returns: renderReturns,
-  privacy: renderPrivacy,
-  search: renderSearch,
-  product: renderProduct,
-  bag: renderBag,
-  checkout: renderCheckout,
-  sell: renderSell,
-  'sell-products': renderSell,
-  'sell-shop': renderSellShop,
-  'sell-new': renderProductEdit,
-  'sell-edit': renderProductEdit,
-  admin: renderAdmin,
-  'admin-products': renderAdminProducts,
-  'admin-designs': renderAdminDesigns,
-  'admin-reports': renderAdminReports,
-  'admin-money': renderAdminMoney,
-  'admin-finance': renderAdminFinance,
-  'admin-launch': renderAdminLaunch,
-  'admin-people': renderAdminPeople,
-  invite: renderInvite,
-  shop: renderShop,
-  saved: renderSaved,
-  orders: renderOrders,
-  order: renderOrder,
-  'sell-orders': renderSellOrders,
-  'sell-wallet': renderSellWallet,
-  studio: renderStudio,
-  'studio-new': renderStudioNew,
-  run: renderRun,
-  'run-live': renderLive,
-  'run-crew': renderRunCrew,
-  'run-route': renderRunRoute,
-  'run-contacts': renderRunContacts,
-  'run-activity': renderActivity,
-  'run-record': renderRecord,
-  'run-activity-one': renderRunDetail,
-  live: renderBuddy,
-  circle: renderCircleInvite,
-  book: renderBook,
-  booking: renderBooking,
-  bookings: renderMyBookings,
-  'sell-bookings': renderSalonBookings,
-  'sell-salon': renderSalonSetup,
-  'sell-plan': renderSalonPlan,
-  'sell-special': renderSpecial,
-  'sell-service': renderSalonService,
-  'sell-details': renderSalonDetails,
+// Each screen's code is fetched the first time that screen is opened, so the first visit
+// only downloads what Home needs. [file in src/screens, the function that draws the screen]
+export const SCREENS = {
+  home: ['home', 'renderHome'],
+  signup: ['signup', 'renderSignUp'],
+  signin: ['signin', 'renderSignIn'],
+  forgot: ['forgot', 'renderForgot'],
+  'new-password': ['newpassword', 'renderNewPassword'],
+  profile: ['profile', 'renderProfile'],
+  terms: ['legal', 'renderTerms'],
+  'seller-terms': ['legal', 'renderSellerTerms'],
+  returns: ['legal', 'renderReturns'],
+  privacy: ['legal', 'renderPrivacy'],
+  search: ['search', 'renderSearch'],
+  product: ['product', 'renderProduct'],
+  bag: ['bag', 'renderBag'],
+  checkout: ['checkout', 'renderCheckout'],
+  sell: ['sell', 'renderSell'],
+  'sell-products': ['sell', 'renderSell'],
+  'sell-shop': ['sell', 'renderSellShop'],
+  'sell-new': ['product-edit', 'renderProductEdit'],
+  'sell-edit': ['product-edit', 'renderProductEdit'],
+  admin: ['admin', 'renderAdmin'],
+  'admin-products': ['admin', 'renderAdminProducts'],
+  'admin-designs': ['admin', 'renderAdminDesigns'],
+  'admin-reports': ['admin', 'renderAdminReports'],
+  'admin-money': ['admin', 'renderAdminMoney'],
+  'admin-finance': ['admin-finance', 'renderAdminFinance'],
+  'admin-launch': ['admin', 'renderAdminLaunch'],
+  'admin-people': ['admin', 'renderAdminPeople'],
+  invite: ['invite', 'renderInvite'],
+  shop: ['shop', 'renderShop'],
+  saved: ['saved', 'renderSaved'],
+  orders: ['orders', 'renderOrders'],
+  order: ['orders', 'renderOrder'],
+  'sell-orders': ['sell-money', 'renderSellOrders'],
+  'sell-wallet': ['sell-money', 'renderSellWallet'],
+  studio: ['studio', 'renderStudio'],
+  'studio-new': ['studio', 'renderStudioNew'],
+  run: ['run', 'renderRun'],
+  'run-live': ['live', 'renderLive'],
+  'run-crew': ['run', 'renderRunCrew'],
+  'run-route': ['run', 'renderRunRoute'],
+  'run-contacts': ['contacts', 'renderRunContacts'],
+  'run-activity': ['activity', 'renderActivity'],
+  'run-record': ['activity', 'renderRecord'],
+  'run-activity-one': ['activity', 'renderRunDetail'],
+  live: ['buddy', 'renderBuddy'],
+  circle: ['contacts', 'renderCircleInvite'],
+  book: ['salon', 'renderBook'],
+  booking: ['salon', 'renderBooking'],
+  bookings: ['salon', 'renderMyBookings'],
+  'sell-bookings': ['salon', 'renderSalonBookings'],
+  'sell-salon': ['salon', 'renderSalonSetup'],
+  'sell-plan': ['salon', 'renderSalonPlan'],
+  'sell-special': ['special', 'renderSpecial'],
+  'sell-service': ['salon-owner', 'renderSalonService'],
+  'sell-details': ['salon-owner', 'renderSalonDetails'],
 };
+
+const loaded = new Map();
+/** The function that draws a screen, loading its file if this is the first time. */
+function screenFor(name) {
+  const [file, fn] = SCREENS[name];
+  if (!loaded.has(file)) {
+    preloadScreen(file);
+    loaded.set(file, import(`./screens/${file}.js`).catch((error) => { loaded.delete(file); throw error; }));
+  }
+  return loaded.get(file).then((module) => module[fn]);
+}
 
 const root = document.getElementById('app');
 let session = null;
@@ -129,8 +114,8 @@ async function show() {
 
   // A slow screen may finish after the person has moved on: only draw the newest.
   const thisRender = ++latestRender;
-  const pending = SCREENS[route.screen]({ session, navigate, route });
-  if (pending instanceof Promise && root.childElementCount === 0) root.replaceChildren(...loadingScreen());
+  const pending = screenFor(route.screen).then((render) => render({ session, navigate, route }));
+  if (root.childElementCount === 0) root.replaceChildren(...loadingScreen());
   let content;
   try {
     content = await pending;
@@ -186,6 +171,8 @@ async function start() {
   }
   window.addEventListener('hashchange', show);
   watchConnection();
+  // A tap or a hover on a link starts fetching that screen's code before the screen is asked for.
+  watchLinks((hash) => { const screen = resolveRoute(parseRoute(hash), session !== null).screen; if (SCREENS[screen]) preloadScreen(SCREENS[screen][0]); });
   show();
 }
 
@@ -209,7 +196,7 @@ try {
 // Offline support only where it can work (not inside a preview frame).
 if ('serviceWorker' in navigator && window.isSecureContext && window.top === window.self) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('sw.js').catch(() => {});
+    navigator.serviceWorker.register('sw.js').then(() => saveForLater({ lowData: isLowData() })).catch(() => {});
   });
   // An open tab picks up a new version of Pluger (on the next screen change).
   watchForUpdates();

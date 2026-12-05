@@ -237,3 +237,13 @@ Before every upload: `npm test`, then `npm run stamp` if any file in `src/` chan
 - **Money:** the order (`place_order`) and the booking (`book_salon`) are charged the special price in the database, and commission is worked out on that price.
 - **Code:** `src/market/specials.js` (rules, demo and live), `src/screens/special.js` (owner screen, poster, Home row, admin button), `tests/specials.test.js`, `docs/sprint-13-test-cases.md`.
 - **Database:** `supabase/052_weekly_special.sql` (applied 5 Dec).
+
+## Sprint 14 (branch `sprint-14-speed`, not merged): speed
+
+- **Screens load when opened.** `src/app.js` no longer imports the screens; `SCREENS` names each screen's file and it is fetched the first time that screen is shown. The first visit loads about 40 files (360 KB before compression) instead of all 86 (920 KB).
+- **Fetched together.** `tools/stamp.mjs` writes `<link rel="modulepreload">` for the app and Home, and a list of every screen's files (`screen-modules`) so they are fetched side by side.
+- **Saved on the phone.** `sw.js` answers versioned files (`?v=`) from the saved copy without touching the network, waits at most 3 seconds for the page itself, and saves the rest of the app when the phone is idle (not in low-data mode). The Supabase library and fonts are served the same way.
+- **Tap ahead.** Pressing or pointing at a link starts loading that screen (`src/speed.js`).
+- **Guard.** `tests/speed.test.js` fails if the first visit goes over its budget or a screen is imported by the app itself.
+- **Not covered by this:** the database and photos. Those depend on the Supabase plan (see Usage on Admin › Launch) and on the buyer's network.
+

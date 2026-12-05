@@ -16,7 +16,7 @@
 // 3 days after shipping). New sellers' money is released only once they have
 // 2 successful orders; from then on it is available right after delivery.
 
-import { AUTO_CONFIRM_AFTER_DAYS } from '../legal/content.js';
+import { AUTO_CONFIRM_AFTER_DAYS } from '../legal/days.js';
 import { COMMISSION_RATE, DELIVERY_FEE_CENTS } from './money.js';
 import { NEW_SELLER } from './review.js';
 

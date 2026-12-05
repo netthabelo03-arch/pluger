@@ -1,0 +1,104 @@
+// Speed guards. These fail when a change would make the first visit heavier or undo the
+// things that keep Pluger quick, so slowness is caught before it reaches a phone.
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, statSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { neededBy } from '../tools/stamp.mjs';
+import { SCREENS_FOR_TEST } from './speed-screens.js';
+import { screenModules, preloadScreen, appFiles, watchLinks, saveForLater } from '../src/speed.js';
+import { PROTECTED_SCREENS, parseRoute } from '../src/router.js';
+
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
+const read = (name) => readFileSync(new URL(`../${name}`, import.meta.url), 'utf8');
+const kb = (paths) => Math.round(paths.reduce((sum, p) => sum + statSync(p).size, 0) / 1024);
+
+// The budget for the first visit (the app itself plus Home). Raise it only on purpose.
+const FIRST_VISIT_FILES = 42;
+const FIRST_VISIT_KB = 400;
+const ONE_SCREEN_KB = 400;
+
+test('the first visit loads only the app and Home, within the budget', () => {
+  const core = neededBy(ROOT, 'src/app.js');
+  const first = [...new Set([...core, ...neededBy(ROOT, 'src/screens/home.js')])];
+  assert.ok(first.length <= FIRST_VISIT_FILES, `first visit needs ${first.length} files (budget ${FIRST_VISIT_FILES})`);
+  assert.ok(kb(first) <= FIRST_VISIT_KB, `first visit is ${kb(first)} KB before compression (budget ${FIRST_VISIT_KB})`);
+  for (const heavy of ['admin', 'admin-finance', 'activity', 'salon-owner', 'studio', 'checkout', 'sell']) {
+    assert.ok(!first.some((p) => p.endsWith(`/screens/${heavy}.js`)), `${heavy} must not load on the first visit`);
+  }
+});
+
+test('the app itself imports no screen: every screen is loaded when it is opened', () => {
+  const app = read('src/app.js');
+  assert.doesNotMatch(app, /^import .* from '\.\/screens\//m);
+  assert.match(app, /import\(`\.\/screens\/\$\{file\}\.js`\)/);
+  const core = neededBy(ROOT, 'src/app.js');
+  assert.ok(!core.some((p) => p.includes('/screens/')), 'nothing the app starts with pulls in a screen');
+  assert.ok(core.length <= 33, `the app starts with ${core.length} files (budget 33)`);
+  assert.ok(kb(core) <= 230, `the app starts with ${kb(core)} KB (budget 230)`);
+  assert.ok(!core.some((p) => p.endsWith('/legal/content.js')), 'the full legal text is not needed to start');
+});
+
+test('every screen has a file and a draw function, and no screen is over the size budget', async () => {
+  for (const [name, [file, fn]] of Object.entries(SCREENS_FOR_TEST)) {
+    const path = `src/screens/${file}.js`;
+    assert.match(read(path), new RegExp(`export (async function|function|const) ${fn}\\b`), `${name}: ${fn} in ${path}`);
+    const extra = neededBy(ROOT, path).filter((p) => !neededBy(ROOT, 'src/app.js').includes(p));
+    assert.ok(kb(extra) <= ONE_SCREEN_KB, `${name} needs ${kb(extra)} KB more (budget ${ONE_SCREEN_KB})`);
+  }
+  for (const screen of PROTECTED_SCREENS) assert.ok(SCREENS_FOR_TEST[screen], `${screen} has a screen`);
+  assert.ok(SCREENS_FOR_TEST[parseRoute('#/').screen]);
+});
+
+test('index.html fetches the first files side by side and lists every screen’s files', () => {
+  const html = read('index.html');
+  const preloads = [...html.matchAll(/<link rel="modulepreload" href="([^"]+)">/g)].map((m) => m[1]);
+  assert.ok(preloads.some((u) => u.startsWith('src/app.js?v=')));
+  assert.ok(preloads.some((u) => u.startsWith('src/screens/home.js?v=')));
+  assert.ok(preloads.every((u) => /^src\/[\w./-]+\.js\?v=[0-9a-f]{10}$/.test(u)), 'versioned addresses, so the saved copies are used');
+  const map = JSON.parse(/<script type="importmap">([\s\S]*?)<\/script>/.exec(html)[1]).imports;
+  for (const u of preloads) assert.equal(map[`./${u.split('?')[0]}`], `./${u}`, 'the same address the app will ask for');
+  const screens = JSON.parse(/<script type="application\/json" id="screen-modules">([\s\S]*?)<\/script>/.exec(html)[1]);
+  for (const [file] of Object.values(SCREENS_FOR_TEST)) assert.ok(Array.isArray(screens[file]) && screens[file].length > 0, `${file} is listed`);
+  for (const host of ['supabase.co', 'cdn.jsdelivr.net', 'fonts.gstatic.com']) assert.match(html, new RegExp(`<link rel="preconnect" href="https://[^"]*${host.replace('.', '\\.')}"`));
+});
+
+test('the service worker answers versioned files from the phone and never waits long for the page', () => {
+  const sw = read('sw.js');
+  assert.match(sw, /if \(url\.searchParams\.has\('v'\)\) event\.respondWith\(savedFirst\(request\)\)/);
+  assert.match(sw, /const PAGE_WAIT_MS = 3000;/);
+  assert.match(sw, /fetch\(request, \{ cache: 'no-cache' \}\)/, 'the page itself is always checked, so updates still arrive');
+  assert.match(sw, /event\.data\?\.type !== 'save-app'/);
+  assert.doesNotMatch(sw, /supabase\.co/, 'the database and photos are never answered from a saved copy');
+  assert.match(sw, /if \(request\.method !== 'GET'\) return;/);
+});
+
+test('speed helpers: a screen’s files are asked for once, links are watched, the app is saved when idle', () => {
+  const made = [];
+  const doc = {
+    head: { append: (link) => made.push(link.href) },
+    createElement: () => ({}),
+    getElementById: () => ({ textContent: '{"shop":["src/a.js?v=1","src/b.js?v=2"]}' }),
+    querySelector: () => ({ textContent: '{"imports":{"./src/a.js":"./src/a.js?v=1"}}' }),
+    querySelectorAll: () => [{ getAttribute: () => 'src/app.css?v=3' }],
+    listeners: {}, addEventListener(type, fn) { this.listeners[type] = fn; },
+  };
+  assert.deepEqual(screenModules(doc).shop, ['src/a.js?v=1', 'src/b.js?v=2']);
+  assert.deepEqual(preloadScreen('shop', doc), ['src/a.js?v=1', 'src/b.js?v=2']);
+  assert.deepEqual(preloadScreen('shop', doc), [], 'only once');
+  assert.deepEqual(made, ['src/a.js?v=1', 'src/b.js?v=2']);
+  assert.deepEqual(appFiles(doc), ['src/a.js?v=1', 'src/app.css?v=3']);
+  const hits = [];
+  watchLinks((hash) => hits.push(hash), doc);
+  const link = { getAttribute: () => '#/shop/1' };
+  doc.listeners.pointerdown({ target: { closest: () => link } });
+  doc.listeners.mouseover({ target: { closest: () => link } });
+  doc.listeners.pointerdown({ target: { closest: () => null } });
+  assert.deepEqual(hits, ['#/shop/1']);
+  const sent = [];
+  const win = (extra = {}) => ({ document: doc, setTimeout: (fn) => fn(), navigator: { serviceWorker: { ready: Promise.resolve({ active: { postMessage: (m) => sent.push(m) } }) }, ...extra } });
+  assert.equal(saveForLater({ lowData: true, win: win() }), false, 'not in low-data mode');
+  assert.equal(saveForLater({ win: win({ connection: { saveData: true } }) }), false, 'not when the phone is saving data');
+  assert.equal(saveForLater({ win: win() }), true);
+});

@@ -26,6 +26,21 @@ export function fileVersion(text) {
   return createHash('sha256').update(text).digest('hex').slice(0, 10);
 }
 
+/** The app files a file needs before it can run: everything it imports, and what those import. Dynamic import() is left out. */
+export function neededBy(root, entry) {
+  const seen = new Set();
+  const visit = (path) => {
+    if (seen.has(path)) return;
+    seen.add(path);
+    const text = readFileSync(path, 'utf8');
+    for (const m of text.matchAll(/(?:^|\n)\s*(?:import|export)\b[^'"`;]*?from\s*['"](\.[^'"]+)['"]|(?:^|\n)\s*import\s*['"](\.[^'"]+)['"]/g)) {
+      visit(join(path, '..', m[1] ?? m[2]));
+    }
+  };
+  visit(join(root, entry));
+  return [...seen].sort();
+}
+
 /** The block that goes between the version markers in index.html. */
 export function versionBlock(root = ROOT) {
   const files = walk(join(root, 'src')).filter((p) => /\.(js|css)$/.test(p)).sort();
@@ -36,11 +51,24 @@ export function versionBlock(root = ROOT) {
   const css = ['src/theme/tokens.css', 'src/app.css']
     .map((name) => `  <link rel="stylesheet" href="${name}?v=${version(join(root, name))}">`);
   const map = JSON.stringify({ imports }, null, 2).split('\n').map((line) => `  ${line}`).join('\n');
+  // Speed: the files the app and Home need are fetched side by side straight away, and each
+  // other screen's files are listed so the app can fetch them together when that screen opens.
+  const served = (path) => `${address(path).slice(2)}?v=${version(path)}`;
+  const core = neededBy(root, 'src/app.js');
+  const first = [...new Set([...core, ...neededBy(root, 'src/screens/home.js')])].sort();
+  const preload = first.map((path) => `  <link rel="modulepreload" href="${served(path)}">`);
+  const screens = {};
+  for (const path of files.filter((p) => /[\\/]screens[\\/][^\\/]+\.js$/.test(p))) {
+    const name = relative(join(root, 'src', 'screens'), path).replace(/\.js$/, '');
+    screens[name] = neededBy(root, relative(root, path)).filter((p) => !core.includes(p)).map(served);
+  }
   return [
     ...css,
     '  <script type="importmap">',
     map,
     '  </script>',
+    ...preload,
+    `  <script type="application/json" id="screen-modules">${JSON.stringify(screens)}</script>`,
   ].join('\n');
 }
 

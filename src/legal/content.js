@@ -8,7 +8,8 @@
 // When the wording changes in a way people must agree to again, change
 // LEGAL_VERSION. Every acceptance is recorded with the version.
 
-export const LEGAL_VERSION = '2026-12-05';
+import { LEGAL_VERSION } from './version.js';
+export { LEGAL_VERSION };
 
 /** Who runs Pluger. ECTA section 43 says these must be shown. Fill in before launch. */
 export const COMPANY = {
@@ -35,16 +36,9 @@ const who = (c) => [
   `Address: ${c.address}. Email: ${c.email}. Phone: ${c.phone}.`,
 ];
 
-export const PROBLEM_DAYS = 14;      // report a problem within 14 days of delivery
-export const COOLING_OFF_DAYS = 7;   // ECTA s44: change your mind within 7 days of receiving
-export const SHIP_WITHIN_DAYS = 3;   // business days for sellers to send an order
-export const NOT_ARRIVED_AFTER_DAYS = 5;
-export const AUTO_CONFIRM_AFTER_DAYS = 3; // same as AUTO_CONFIRM_DAYS in src/market/orders.js
-export const REFUND_WITHIN_DAYS = 30; // ECTA s44(3)
-export const RECORDS_YEARS = 5;       // Tax Administration Act
-export const FEE_NOTICE_DAYS = 30;    // notice before Pluger changes a fee
-export const DEBT_DAYS = 7;           // days a seller has to settle a wallet below zero
-export const HOLD_DAYS = 90;          // longest Pluger holds money while it looks into fraud
+// The numbers in the rules live in ./days.js, so the app can use them without loading this text.
+import { PROBLEM_DAYS, COOLING_OFF_DAYS, SHIP_WITHIN_DAYS, NOT_ARRIVED_AFTER_DAYS, AUTO_CONFIRM_AFTER_DAYS, REFUND_WITHIN_DAYS, RECORDS_YEARS, FEE_NOTICE_DAYS, DEBT_DAYS, HOLD_DAYS } from './days.js';
+export { PROBLEM_DAYS, COOLING_OFF_DAYS, SHIP_WITHIN_DAYS, NOT_ARRIVED_AFTER_DAYS, AUTO_CONFIRM_AFTER_DAYS, REFUND_WITHIN_DAYS, RECORDS_YEARS, FEE_NOTICE_DAYS, DEBT_DAYS, HOLD_DAYS };
 export const BAN_RECORD_YEARS = 5;    // how long a closed-for-breach record is kept
 
 // Sections marked `important: true` limit Pluger's risk or put risk on the user. The

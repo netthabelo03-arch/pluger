@@ -7,7 +7,7 @@ import { getClient } from './client.js';
 import { createDemoBackend } from './demo.js';
 import { cleanEmail, normalizePhone, cleanAnswer } from './validate.js';
 import { isConfigured } from '../config.js';
-import { LEGAL_VERSION } from '../legal/content.js';
+import { LEGAL_VERSION } from '../legal/version.js';
 
 const PROFILE_COLUMNS = 'id, full_name, role, phone, email_notifications';
 

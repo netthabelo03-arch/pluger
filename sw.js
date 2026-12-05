@@ -1,8 +1,19 @@
-// Service worker: makes the app installable and lets it open when offline.
-// It always tries the network first, so people get the newest version,
-// and only falls back to the saved copy when there is no connection.
+// Service worker: makes the app installable, quick on every visit after the first, and
+// able to open when offline.
+//
+// Every app file has a versioned address (?v=<hash of its contents>, written by
+// tools/stamp.mjs). A file at such an address never changes, so:
+//   * versioned files are answered straight from the phone's saved copy (no network at all);
+//   * the page itself (index.html, which lists the versions) is fetched fresh, with the
+//     saved copy as the answer if the network takes longer than 3 seconds or is down;
+//   * icons, the manifest, the Supabase library and the fonts are answered from the saved
+//     copy at once and refreshed in the background.
+// The page can also ask for the whole app to be saved ("save-app"), so screens that have
+// never been opened are already on the phone.
 
-const CACHE = 'hamba-shell-v1';
+const CACHE = 'pluger-shell-v2';
+const PAGE_WAIT_MS = 3000;
+const OUTSIDE = ['https://cdn.jsdelivr.net', 'https://fonts.googleapis.com', 'https://fonts.gstatic.com'];
 
 self.addEventListener('install', () => {
   self.skipWaiting();
@@ -16,33 +27,75 @@ self.addEventListener('activate', (event) => {
   );
 });
 
+/** Save a good answer. For a versioned file, drop the older versions of the same file. */
+async function keep(request, response) {
+  if (!response || !(response.ok || response.type === 'opaque')) return;
+  const cache = await caches.open(CACHE);
+  await cache.put(request, response);
+  const url = new URL(request.url);
+  if (!url.searchParams.has('v')) return;
+  for (const old of await cache.keys()) {
+    const oldUrl = new URL(old.url);
+    if (oldUrl.origin === url.origin && oldUrl.pathname === url.pathname && oldUrl.search !== url.search) await cache.delete(old);
+  }
+}
+
+/** A versioned file: the saved copy if there is one, otherwise the network (then saved). */
+async function savedFirst(request) {
+  const saved = await caches.match(request);
+  if (saved) return saved;
+  const response = await fetch(request);
+  keep(request, response.clone()).catch(() => {});
+  return response;
+}
+
+/** The saved copy at once, refreshed in the background; the network when nothing is saved. */
+async function savedThenRefresh(request, event) {
+  const saved = await caches.match(request);
+  const fresh = fetch(request).then((response) => { keep(request, response.clone()).catch(() => {}); return response; });
+  if (!saved) return fresh;
+  event.waitUntil(fresh.catch(() => {}));
+  return saved;
+}
+
+/** The page: fresh from the network, or the saved copy when the network is slow or down. */
+async function freshFirst(request) {
+  const saved = await caches.match(request, { ignoreSearch: true });
+  const fresh = fetch(request, { cache: 'no-cache' }).then((response) => { keep(request, response.clone()).catch(() => {}); return response; });
+  if (!saved) return fresh;
+  const slow = new Promise((resolve) => { setTimeout(() => resolve(null), PAGE_WAIT_MS); });
+  const first = await Promise.race([fresh.catch(() => null), slow]);
+  if (first && first.ok) return first;
+  fresh.catch(() => {});
+  return saved;
+}
+
 self.addEventListener('fetch', (event) => {
   const request = event.request;
-  if (request.method !== 'GET' || new URL(request.url).origin !== self.location.origin) return;
+  if (request.method !== 'GET') return;
+  const url = new URL(request.url);
+  if (url.origin === self.location.origin) {
+    if (url.searchParams.has('v')) event.respondWith(savedFirst(request));
+    else if (request.mode === 'navigate' || url.pathname.endsWith('/') || url.pathname.endsWith('/index.html')) event.respondWith(freshFirst(request).catch(() => caches.match(request, { ignoreSearch: true }).then((saved) => saved ?? Response.error())));
+    else event.respondWith(savedThenRefresh(request, event).catch(() => Response.error()));
+    return;
+  }
+  // The Supabase library and the fonts. Everything else outside Pluger (the database, photos, maps) is left alone.
+  if (OUTSIDE.includes(url.origin)) event.respondWith(savedThenRefresh(request, event).catch(() => Response.error()));
+});
 
-  event.respondWith(
-    // "no-cache" makes the browser check with the server every time, so a new
-    // version of the app is picked up at once instead of after the browser's
-    // own cache expires (up to 10 minutes on the host).
-    fetch(request, { cache: 'no-cache' })
-      .then((response) => {
-        if (response.ok) {
-          const copy = response.clone();
-          caches.open(CACHE).then(async (cache) => {
-            await cache.put(request, copy);
-            // Files have versioned addresses (?v=...): keep only the newest copy of each.
-            const url = new URL(request.url);
-            if (!url.searchParams.has('v')) return;
-            for (const old of await cache.keys()) {
-              const oldUrl = new URL(old.url);
-              if (oldUrl.pathname === url.pathname && oldUrl.search !== url.search) await cache.delete(old);
-            }
-          });
-        }
-        return response;
-      })
-      .catch(() => caches.match(request).then((saved) => saved ?? Response.error())),
-  );
+// The page asks for the rest of the app to be saved once the first screen is showing.
+self.addEventListener('message', (event) => {
+  if (event.data?.type !== 'save-app' || !Array.isArray(event.data.files)) return;
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE);
+    for (const file of event.data.files.slice(0, 400)) {
+      const url = new URL(file, self.registration.scope);
+      if (url.origin !== self.location.origin || !url.searchParams.has('v')) continue;
+      if (await cache.match(url.href)) continue;
+      try { await keep(new Request(url.href), await fetch(url.href)); } catch { /* try again on the next visit */ }
+    }
+  })());
 });
 
 // ---------------------------------------------------------------- Notifications

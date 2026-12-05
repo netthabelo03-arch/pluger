@@ -47,12 +47,13 @@ export function emptyState(session, profile) {
 }
 
 export async function renderHome({ session }) {
-  const [{ profile }, latest, salons, boosted, bookings] = await Promise.all([
+  const [{ profile }, latest, salons, boosted, bookings, specials] = await Promise.all([
     loadViewer(session),
     listProducts({ sort: 'popular' }, 4).catch(() => []),
     listSalons().catch(() => []),
     listBoosted().catch(() => []),
     session ? myBookings(session.user.id).catch(() => []) : [],
+    specialsRow().catch(() => []),
   ]);
 
   const search = el('a', { href: '#/search', class: 'search search--link' }, [
@@ -67,7 +68,6 @@ export async function renderHome({ session }) {
   ])));
 
   const empty = emptyState(session, profile);
-  const specials = await specialsRow().catch(() => []);
   // A greeting in one of South Africa's languages, for the time of day, on one line. It starts
   // with the next language each visit, then moves through the whole list, one every 3 seconds.
   // Only the Tshivenḓa greeting is signed: "Ndi matsheloni @ (stick) Masigwena".
