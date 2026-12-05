@@ -3,6 +3,7 @@
 
 import { loadViewer } from '../viewer.js';
 import { topBar, tabBar, demoStrip, displayName } from '../shell.js';
+import { greeting as greetingFor, nextTurn } from '../greetings.js';
 import { el, icon } from '../dom.js';
 import { listProducts } from '../market/api.js';
 import { CATEGORIES } from '../market/catalog.js';
@@ -65,9 +66,17 @@ export async function renderHome({ session }) {
   ])));
 
   const empty = emptyState(session, profile);
-  const greeting = session
-    ? el('p', { class: 'lead', text: `Hi ${displayName(profile, session)}.` })
-    : el('h1', { class: 'hero', text: 'Local brands. Your streets.' });
+  // A greeting in one of South Africa's languages, for the time of day; the next language next time.
+  const hello = greetingFor({ name: session ? displayName(profile, session) : '', turn: nextTurn() });
+  const helloBox = el('div', { class: 'greet' }, [
+    el('p', { class: 'greet__line', lang: 'x-za', text: hello.line }),
+    el('p', { class: 'greet__more' }, [
+      ...(hello.meaning ? [el('span', { class: 'greet__time', text: hello.time }), ` · ${hello.meaning} · `] : []),
+      el('span', { class: 'greet__lang', text: hello.language }),
+    ]),
+    el('p', { class: 'greet__from' }, ['from ', el('span', { class: 'greet__baby', 'aria-hidden': 'true', text: '👶' }), ' Masigwena']),
+  ]);
+  const greeting = session ? helloBox : el('div', { class: 'stack' }, [el('h1', { class: 'hero', text: 'Local brands. Your streets.' }), helloBox]);
 
   return [
     topBar({ profile, session }),
