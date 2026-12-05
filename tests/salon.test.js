@@ -293,3 +293,34 @@ test('shops can be boosted: Featured or Premium only, once approved, and show ap
   assert.equal(isBoosted({ kind: 'salon', status: 'approved', plan: 'featured', plan_until: soon }), false);
   assert.equal(isBoosted({ kind: 'shop', status: 'approved', plan: 'basic', plan_until: soon }), false);
 });
+
+test('a salon chooses its own plan; a shop its boost; spots and prices still apply', async () => {
+  const store = memory();
+  const api = createDemoSalon(store, { clock: () => NOW });
+  const shops = JSON.parse(JSON.stringify((await import('../src/market/seed.js')).SAMPLE_SHOPS));
+  const kasi = shops.find((s) => s.id === 'shop-kasi');
+  kasi.owner_id = 'owner-1';
+  store.setItem('hamba.market.v1', JSON.stringify({ shops, products: [], delivery: {} }));
+  await assert.rejects(api.choosePlan('nobody', 'basic'), { message: /Open a shop first/ });
+  await api.setPlanPrices({ basic: 19900, featured: null, premium: 79900, featured_spots: 10, premium_spots: 1 });
+
+  // As a shop that sells products: Featured or Premium only.
+  await assert.rejects(api.choosePlan('owner-1', 'basic'), { message: /Featured or Premium/ });
+  await assert.rejects(api.choosePlan('owner-1', 'featured'), { message: /hasn't set a price/ });
+  await api.choosePlan('owner-1', 'premium');
+  assert.equal((await api.adminSalons()).find((s) => s.id === 'shop-kasi').plan_requested, 'premium');
+  assert.equal((await api.listBoosted()).length, 0, 'a choice shows nothing until it is paid');
+  await api.markPlanPaid('shop-kasi');
+  assert.deepEqual((await api.listBoosted()).map((s) => s.id), ['shop-kasi']);
+  await api.choosePlan('owner-1', 'premium');
+  assert.equal((await api.adminSalons()).find((s) => s.id === 'shop-kasi').plan_requested, null, 'choosing the running plan asks for nothing new');
+
+  // As a salon: all three plans, with the per-city spots (Nandi's already holds the one Premium salon spot).
+  await api.adminSetKind('shop-kasi', 'salon');
+  await assert.rejects(api.choosePlan('owner-1', 'gold'), { message: /Basic, Featured or Premium/ });
+  await api.setPlanPrices({ basic: 19900, featured: 39900, premium: 79900, featured_spots: 10, premium_spots: 1 });
+  const before = (await api.adminSalons()).find((s) => s.id === 'shop-kasi');
+  if (before.plan !== 'premium') await assert.rejects(api.choosePlan('owner-1', 'premium'), { message: /Premium is full in Soweto/ });
+  await api.choosePlan('owner-1', 'basic');
+  assert.equal((await api.adminSalons()).find((s) => s.id === 'shop-kasi').plan_requested, 'basic');
+});

@@ -167,7 +167,7 @@ export function sellerTerms(c = COMPANY) {
         'Sales to buyers who found you on Pluger must go through Pluger. If you take such a sale outside Pluger to avoid the fee, Pluger may charge the fee on it and close your shop. Salon services paid at the salon are not covered by this rule.',
       ] },
       { heading: 'Salons', points: [
-        'Salons pay a monthly advert fee. Pluger chooses your plan and sets the price, and your salon shows only while the fee is paid. Pluger takes no cut on your services.',
+        'Salons pay a monthly advert fee. You choose your plan, Pluger sets the prices, and your salon shows only while the fee is paid. Pluger takes no cut on your services.',
         'An advert fee is for the month it covers and is not refunded once that month has started, including when a salon is suspended for breaking these terms.',
         `If Pluger changes a plan’s price, you keep your old price for ${FEE_NOTICE_DAYS} days.`,
         'You supply your services yourself and are fully responsible for them: your staff’s skill, hygiene, safe products and tools, and any licence or permit the law or your municipality requires.',

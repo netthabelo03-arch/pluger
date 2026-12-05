@@ -586,6 +586,23 @@ export function createDemoSalon(store = globalThis.localStorage, { clock = () =>
       }
       await market.updateShop(shop.id, { plan_requested: shop.plan === plan && planStatus(shop, clock()) === 'active' ? null : plan });
     },
+    /** The owner picks their own plan (a shop: its boost). It waits for payment. */
+    async choosePlan(userId, plan) {
+      const shop = await ownShop(userId);
+      if (!shop) fail('Open a shop first');
+      if (shop.status === 'suspended') fail('Your shop is suspended');
+      const salon = shop.kind === 'salon';
+      if (!salon && shop.status !== 'approved') fail('You can boost your shop once it is approved');
+      if (!plansFor(shop).some((p) => p.id === plan)) fail(salon ? 'Choose Basic, Featured or Premium' : 'Choose Featured or Premium');
+      const d = load();
+      if (priceOf(d, plan) == null) fail('Pluger hasn\'t set a price for this plan yet');
+      if (plan !== 'basic') {
+        const spots = d.prices[`${plan}_spots`];
+        const taken = (await market.allShops()).filter((x) => x.id !== shop.id && (x.kind === 'salon') === salon && x.city.trim().toLowerCase() === shop.city.trim().toLowerCase() && (x.plan_requested === plan || (x.plan === plan && planStatus(x, clock()) === 'active'))).length;
+        if (taken >= spots) fail(`${planName(plan)} is full in ${shop.city} (${spots} ${salon ? 'salons' : 'shops'}). Choose another plan for now`);
+      }
+      await market.updateShop(shop.id, { plan_requested: shop.plan === plan && planStatus(shop, clock()) === 'active' ? null : plan });
+    },
     async adminSetKind(shopId, kind) {
       const shop = await market.getShop(shopId);
       await market.updateShop(shopId, { kind, hours: shop.hours ?? (kind === 'salon' ? DEFAULT_HOURS : null) });
@@ -771,6 +788,7 @@ const supabaseSalon = {
   },
   async adminSetPlan(shopId, plan) { await rpc('admin_set_salon_plan', { shop: shopId, new_plan: plan }); },
   async adminSetKind(shopId, kind) { await rpc('admin_set_shop_kind', { shop: shopId, new_kind: kind }); },
+  async choosePlan(_userId, plan) { await rpc('choose_salon_plan', { new_plan: plan }); },
   async payPlanTest() { return rpc('pay_salon_plan_test', {}); },
   async planPayments(_userId, shopId) {
     const client = await getClient();
@@ -822,6 +840,8 @@ export const setSalon = (userId, shopId, fields) => use().setSalon(userId, shopI
 export const planPrices = () => use().planPrices();
 export const adminSetPlan = (shopId, plan) => use().adminSetPlan(shopId, plan);
 export const adminSetKind = (shopId, kind) => use().adminSetKind(shopId, kind);
+/** The owner chooses their advert plan (a shop: its boost); it waits for payment. */
+export const choosePlan = (userId, plan) => use().choosePlan(userId, plan);
 export const payPlanTest = (userId) => use().payPlanTest(userId);
 export const planPayments = (userId, shopId) => use().planPayments(userId, shopId);
 export const setOffer = (userId, text) => use().setOffer(userId, text);

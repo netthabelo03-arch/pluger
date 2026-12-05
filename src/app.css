@@ -1158,3 +1158,6 @@ summary.fin-card__title { cursor: pointer; }
 .tag-row { display: flex; flex-wrap: wrap; gap: 6px; }
 button.tag-chip { border: 0; font: inherit; font-size: 13px; font-weight: 700; color: var(--color-text); cursor: pointer; }
 button.tag-chip[aria-pressed="true"] { background: var(--color-text); color: var(--color-ground); }
+
+.plan-card__choose { margin-top: 10px; }
+.plan-card--dark .plan-card__choose:disabled { opacity: 0.7; }

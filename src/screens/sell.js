@@ -105,7 +105,7 @@ function shopForm({ shop, profile, session, onSaved, withPhotos }) {
   // Asked when applying: a salon takes bookings and pays a monthly advert fee to go live.
   const kindError = el('p', { class: 'field__error', role: 'alert' });
   kindError.hidden = true;
-  const salonNote = el('p', { class: 'message message--warning', text: 'Salons go live once they pay a monthly advert fee. Pluger checks your salon, chooses your plan and tells you the fee. Meanwhile you can add your services and preview your page. Clients book for free and pay you at the salon; Pluger takes no cut on services.' });
+  const salonNote = el('p', { class: 'message message--warning', text: 'Salons go live once they pay a monthly advert fee. Pluger checks your salon; you choose your advert plan and pay its fee. Meanwhile you can add your services and preview your page. Clients book for free and pay you at the salon; Pluger takes no cut on services.' });
   salonNote.hidden = true;
   const kindOpt = (value, title, about) => {
     const radio = el('input', { type: 'radio', name: 's-kind', value });
@@ -283,7 +283,7 @@ export async function renderSell({ session, navigate, route }) {
         el('a', { href: `#/shop/${shop.id}`, class: 'text-link', text: shop.kind === 'salon' ? 'See your salon page and reviews' : 'See your shop page and reviews' }),
       ]),
     ]),
-    ...(salon && shop.status === 'pending' ? [el('p', { class: 'message message--warning', text: 'Your salon goes live once its advert fee is paid and Pluger approves it. Pluger will choose your plan and tell you the fee. Meanwhile, add your services and preview your page.' })] : []),
+    ...(salon && shop.status === 'pending' ? [el('p', { class: 'message message--warning', text: 'Your salon goes live once its advert fee is paid and Pluger approves it. Choose your plan under Advert fee. Meanwhile, add your services and preview your page.' })] : []),
     ...(salon && shop.status !== 'suspended' ? [el('div', { class: 'feature-cards' }, (shop.status === 'approved' ? [
       ['#/sell/bookings', 'Bookings', 'Today, arrivals, private requests'],
       ['#/sell/service/new', 'Add a product or service', 'With photos, options and add-ons'],
