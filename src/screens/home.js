@@ -68,7 +68,7 @@ export async function renderHome({ session }) {
   const empty = emptyState(session, profile);
   // A greeting in one of South Africa's languages, for the time of day, on one line. It starts
   // with the next language each visit, then moves through the whole list, one every 3 seconds.
-  // Only the Tshivenḓa greeting is signed: "Ndi matsheloni from (stick) Masigwena".
+  // Only the Tshivenḓa greeting is signed: "Ndi matsheloni @ (stick) Masigwena".
   const who = session ? displayName(profile, session) : '';
   const helloBox = el('p', { class: 'greet', 'aria-live': 'off' });
   const showHello = (turn) => {
@@ -78,7 +78,7 @@ export async function renderHome({ session }) {
     helloBox.title = [hello.language, hello.meaning].filter(Boolean).join(' · ');
     helloBox.replaceChildren(
       el('span', { class: 'greet__line', text: hello.signed ? hello.line.replace(/\.$/, '') : hello.line }),
-      ...(hello.signed ? [' ', el('span', { class: 'greet__from' }, ['from ', stickIcon(), ' Masigwena'])] : []),
+      ...(hello.signed ? [' ', el('span', { class: 'greet__from' }, ['@ ', stickIcon(), ' Masigwena'])] : []),
     );
   };
   let helloTurn = nextTurn();
