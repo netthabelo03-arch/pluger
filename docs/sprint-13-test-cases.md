@@ -38,3 +38,6 @@ Branch `sprint-13-weekly-special`. Not merged. Needs `supabase/052_weekly_specia
 | S13-32 | Ends by itself | Sunday night | Leave a special running past Sunday 23:59 | On Monday the poster, the row, the tags and the special prices are gone without anyone doing anything | |
 | S13-33 | Seller’s own screens | Normal prices when editing | With a special running open My products and edit a product | The edit screen shows the normal price, not the special price | |
 | S13-34 | Dark mode | Poster in dark mode | Switch to Dark and open a shop on special | The poster keeps its light studio look; special prices on the page stay readable | |
+| S13-35 | Tidy pages | Weekly special button on the shop page | Open a shop on special | Only a red button shows: “Weekly special · 30% off” with the time left. The poster and the items are not shown yet | |
+| S13-36 | Tidy pages | Open and close | Tap the button, then tap it again | The poster and “On special this week” open under it; the arrow turns down. Tapping again closes them | |
+| S13-37 | Tidy pages | Home button | With shops on special open Home | One button “On special this week · 2 shops · ends Sunday 23:59”. Tapping it shows the small posters; tapping again hides them. With nothing on special there is no button | |

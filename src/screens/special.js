@@ -43,7 +43,29 @@ export function specialPoster(shop, special, { photo = null, count = 0, small = 
   return box;
 }
 
-/** Home: "On special this week", one small poster per shop or salon. Empty when nothing is on special. */
+/**
+ * One button that opens and closes the special, so the page stays tidy until someone asks for it.
+ * @returns {Node[]} the button and the (closed) box holding `content`
+ */
+export function specialButton({ title, about, content, id }) {
+  const box = el('div', { class: 'special-more', id }, content);
+  box.hidden = true;
+  const arrow = el('span', { class: 'special-button__arrow', 'aria-hidden': 'true', text: '›' });
+  const button = el('button', { type: 'button', class: 'special-button', 'aria-expanded': 'false', 'aria-controls': id }, [
+    el('span', { class: 'special-button__tag', text: '%' }),
+    el('span', { class: 'special-button__text' }, [el('b', { text: title }), el('span', { text: about })]),
+    arrow,
+  ]);
+  button.addEventListener('click', () => {
+    const open = box.hidden;
+    box.hidden = !open;
+    button.setAttribute('aria-expanded', String(open));
+    if (open) box.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  });
+  return [button, box];
+}
+
+/** Home: one "On special this week" button that opens a small poster per shop or salon. Empty when nothing is on special. */
 export async function specialsRow() {
   const specials = (await runningSpecials()).slice(0, 8);
   if (!specials.length) return [];
@@ -51,10 +73,11 @@ export async function specialsRow() {
   const posters = specials.map((s, i) => [s, shops[i]]).filter(([, shop]) => shop?.status === 'approved')
     .map(([s, shop]) => specialPoster(shop, s, { small: true, href: `#/shop/${shop.id}` }));
   if (!posters.length) return [];
-  return [
-    el('div', { class: 'section-head' }, [el('h2', { class: 'section-title', text: 'On special this week' }), el('span', { class: 'line__meta', text: 'Ends Sunday 23:59' })]),
-    el('div', { class: 'special-row' }, posters),
-  ];
+  return specialButton({
+    id: 'home-specials', title: 'On special this week',
+    about: `${posters.length} shop${posters.length === 1 ? '' : 's'} · ends Sunday 23:59`,
+    content: [el('div', { class: 'special-row' }, posters)],
+  });
 }
 
 /** Admin › Launch: one button puts weekly specials online for every shop and salon, or takes them offline. */

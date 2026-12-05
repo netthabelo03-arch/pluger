@@ -14,8 +14,8 @@ import { topBar, tabBar } from '../shell.js';
 import { el } from '../dom.js';
 import { saveNext } from '../next.js';
 import { salonPanels, boostBadges } from './salon.js';
-import { runningSpecials } from '../market/specials.js';
-import { specialPoster } from './special.js';
+import { runningSpecials, timeLeft } from '../market/specials.js';
+import { specialPoster, specialButton } from './special.js';
 
 const CHECK = '<svg viewBox="0 0 16 16" aria-hidden="true" width="14" height="14"><path d="M3 8.5l3 3 7-7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const SHARE = '<svg viewBox="0 0 24 24" aria-hidden="true" width="20" height="20"><path d="M12 3v12M7 8l5-5 5 5M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -105,7 +105,7 @@ export async function renderShop({ session, route, navigate }) {
   const onSpecial = special ? products.filter((p) => p.special_pct) : [];
   const servicesOnSpecial = special && salon ? (salon.services ?? []).filter((s) => s.special_pct) : [];
   const posterPhoto = onSpecial.find((p) => p.photos?.[0])?.photos[0] ?? servicesOnSpecial.find((s) => s.photos?.[0])?.photos[0] ?? null;
-  const specialTop = special ? [
+  const specialTop = special ? specialButton({ id: 'shop-special', title: `Weekly special · ${special.percent}% off`, about: `${timeLeft(special)} · ends Sunday 23:59`, content: [
     specialPoster(shop, special, { photo: posterPhoto, count: onSpecial.length + servicesOnSpecial.length }),
     ...(onSpecial.length ? [
       el('div', { class: 'section-head' }, [el('h2', { class: 'section-title special-title' }, ['On special ', el('span', { text: 'this week' })]), el('span', { class: 'line__meta', text: 'Prices go back on Monday' })]),
@@ -113,7 +113,7 @@ export async function renderShop({ session, route, navigate }) {
     ] : []),
     ...(servicesOnSpecial.length ? [el('p', { class: 'message message--success', text: `${servicesOnSpecial.length} service${servicesOnSpecial.length === 1 ? ' is' : 's are'} ${special.percent}% off this week: ${servicesOnSpecial.slice(0, 3).map((s) => s.name).join(', ')}${servicesOnSpecial.length > 3 ? ' and more' : ''}. Book before Sunday 23:59.` })] : []),
     ...(own ? [el('a', { href: '#/sell/special', class: 'text-link', text: 'Change your weekly special' })] : []),
-  ] : [];
+  ] }) : [];
   const checked = shop.status === 'approved' && !shop.demo;
   const reviewCount = Number(stats?.reviews ?? reviews.length);
   const rating = Number(stats?.rating ?? 0);
