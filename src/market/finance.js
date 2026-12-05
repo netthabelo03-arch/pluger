@@ -8,6 +8,7 @@
 
 import { isConfigured } from '../config.js';
 import { getClient } from '../auth/client.js';
+import { excelDay } from './xlsx.js';
 
 export const COST_KINDS = [
   { id: 'hosting', name: 'Hosting' },
@@ -146,6 +147,80 @@ export function financeCsv(summary) {
   lines.push(['', cell('Total'), rand(summary.received.total), rand(summary.used.total)].join(','));
   lines.push(['', cell('Profit'), rand(summary.profit), ''].join(','));
   return lines.join('\n');
+}
+
+const KIND_NAMES = { commission: 'Commission on products', salon: 'Salon advert fee', boost: 'Shop boost', fees: 'Payment fee', prize: 'Studio prize', cost: 'Running cost' };
+
+/**
+ * The same figures as the screen, laid out as a spreadsheet with three sheets: Summary,
+ * Entries and Months. Money is in rand as real numbers (so they can be added up), dates are
+ * real dates, and the totals are formulas over the Entries sheet.
+ * @returns {{ name: string, rows: any[][], widths?: number[], freeze?: number, filter?: object }[]} for buildXlsx()
+ */
+export function financeSheets(summary, { made = Date.now(), includeTest = false } = {}) {
+  const rand = (cents) => Math.round(cents) / 100;
+  const money = (cents, s = 'money') => ({ v: rand(cents), s });
+  const day = (t) => { const d = sastDate(t); return { v: excelDay(d.y, d.m, d.d), s: 'date' }; };
+  const s = summary;
+  const f = s.flow;
+  const n = s.entries.length;
+  const last = n + 1; // entries fill rows 2 … n + 1 of the Entries sheet
+  const sumOf = (col, value) => (n ? { v: rand(value), s: 'moneyBold', f: `SUM(Entries!${col}2:${col}${last})` } : money(value, 'moneyBold'));
+  const kindSum = (kind, value) => (n ? { v: rand(value), s: 'money', f: `SUMIF(Entries!C2:C${last},"${kind}",Entries!E2:E${last})+SUMIF(Entries!C2:C${last},"${kind}",Entries!F2:F${last})` } : money(value));
+  const boostCents = s.entries.filter((e) => e.kind === 'salon' && e.boost).reduce((t, e) => t + e.cents, 0);
+
+  const count = (number, one) => `${number} ${one}${number === 1 ? '' : 's'}`;
+  const summaryRows = [
+    [{ v: 'Pluger finance', s: 'title' }],
+    [{ v: `${s.range.label} · made on ${shortDay(made)} ${sastDate(made).y}${includeTest ? ' · test payments are counted (not real money)' : ''}`, s: 'muted' }],
+    [],
+    [{ v: 'Money received', s: 'head' }, { v: 'Amount', s: 'head' }, { v: '', s: 'head' }, { v: 'Notes', s: 'head' }],
+    ['Commission on products', kindSum(KIND_NAMES.commission, s.received.commission), `14% of R${rand(s.received.sold).toFixed(2)} sold, ${count(s.received.orders, 'delivered order')}`],
+    ['Salon advert fees', kindSum(KIND_NAMES.salon, s.received.salon - boostCents), count(s.received.salons - s.received.boosts, 'payment')],
+    ['Shop boosts', kindSum(KIND_NAMES.boost, boostCents), count(s.received.boosts, 'payment')],
+    [{ v: 'Total received', s: 'bold' }, sumOf('E', s.received.total)],
+    [],
+    [{ v: 'Money used', s: 'head' }, { v: 'Amount', s: 'head' }, { v: '', s: 'head' }, { v: 'Notes', s: 'head' }],
+    ['Payment fees', kindSum(KIND_NAMES.fees, s.used.fees), 'PayFast and Paystack, worked out from your fee rates'],
+    ['Studio prize', kindSum(KIND_NAMES.prize, s.used.prize), '1.5% of commission, to the winning designer'],
+    ['Running costs', kindSum(KIND_NAMES.cost, s.used.costs), `${count(s.used.costCount, 'cost')} you added`],
+    [{ v: 'Total used', s: 'bold' }, sumOf('F', s.used.total)],
+    [],
+    [{ v: s.profit < 0 ? 'Loss' : 'Profit', s: 'bold' }, { v: rand(s.profit), s: 'moneyBold', f: 'B8-B14' }, 'Received minus used'],
+    [],
+    [{ v: 'Sellers’ money (all time, not income)', s: 'head' }, { v: 'Amount', s: 'head' }, { v: '', s: 'head' }, { v: 'Notes', s: 'head' }],
+    ['Buyers paid', money(f.paid), count(f.orders, 'order')],
+    ['Refunded to buyers', money(f.refunded), count(f.refunds, 'refund')],
+    ['Pluger’s commission', money(f.commissionEarned + f.commissionPending), f.commissionPending > 0 ? `R${rand(f.commissionPending).toFixed(2)} of it is on orders not yet delivered` : 'All delivered'],
+    ['Sellers’ share', money(f.sellersShare), '86% of sales'],
+    ['Paid out to sellers', money(f.paidOut), count(f.payouts, 'payout')],
+    [{ v: 'Still held for sellers', s: 'bold' }, { v: rand(f.held), s: 'moneyBold', f: 'B22-B23' }, 'Waiting for delivery or payout'],
+  ];
+
+  // A narrow empty column keeps the notes clear of the right-aligned amounts.
+  const spaced = summaryRows.map((row) => (row.length === 3 ? [row[0], row[1], null, row[2]] : row));
+
+  const entryRows = [
+    ['Date', 'What', 'Kind', 'Type', 'Received', 'Used'].map((v) => ({ v, s: 'head' })),
+    ...s.entries.map((e) => {
+      const kind = e.kind === 'salon' && e.boost ? KIND_NAMES.boost : KIND_NAMES[e.kind] ?? e.kind;
+      return [day(e.at), e.what, kind, e.type === 'in' ? { v: 'Received', s: 'in' } : 'Used', e.type === 'in' ? money(e.cents) : null, e.type === 'out' ? money(e.cents) : null];
+    }),
+    ...(n ? [[null, { v: 'Total', s: 'bold' }, null, null, { v: rand(s.received.total), s: 'moneyBold', f: `SUM(E2:E${last})` }, { v: rand(s.used.total), s: 'moneyBold', f: `SUM(F2:F${last})` }]] : [[null, { v: 'Nothing in this period yet.', s: 'muted' }]]),
+  ];
+
+  const m = s.months.length;
+  const monthRows = [
+    ['Month', 'Received', 'Used', 'Profit'].map((v) => ({ v, s: 'head' })),
+    ...s.months.map((x, i) => [x.label, money(x.received), money(x.used), { v: rand(x.received - x.used), s: 'money', f: `B${i + 2}-C${i + 2}` }]),
+    [{ v: 'Total', s: 'bold' }, ...['B', 'C', 'D'].map((c, i) => ({ v: rand([s.months.reduce((t, x) => t + x.received, 0), s.months.reduce((t, x) => t + x.used, 0), s.months.reduce((t, x) => t + x.received - x.used, 0)][i]), s: 'moneyBold', f: `SUM(${c}2:${c}${m + 1})` }))],
+  ];
+
+  return [
+    { name: 'Summary', widths: [36, 16, 2, 62], rows: spaced },
+    { name: 'Entries', widths: [14, 58, 24, 12, 14, 14], rows: entryRows, freeze: 1, filter: n ? { row: 1, last } : null },
+    { name: 'Months', widths: [12, 14, 14, 14], rows: monthRows, freeze: 1 },
+  ];
 }
 
 /** "5 Dec" for an entry's date. */

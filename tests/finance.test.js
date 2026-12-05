@@ -118,3 +118,42 @@ test('demo: costs and fee rates are kept in this browser', async () => {
   await demo.deleteCost(rows.costs[0].id);
   assert.deepEqual((await demo.rows()).costs, []);
 });
+
+test('the spreadsheet has Summary, Entries and Months, with real numbers, dates and formulas', async () => {
+  const { financeSheets } = await import('../src/market/finance.js');
+  const { buildXlsx, columnName, excelDay } = await import('../src/market/xlsx.js');
+  assert.equal(columnName(0), 'A');
+  assert.equal(columnName(27), 'AB');
+  assert.equal(excelDay(2026, 11, 4), 46360);
+  const s = financeSummary(ROWS, { now: NOW });
+  const sheets = financeSheets(s, { made: NOW });
+  assert.deepEqual(sheets.map((x) => x.name), ['Summary', 'Entries', 'Months']);
+  const [summary, entries, months] = sheets;
+  assert.equal(summary.rows[0][0].v, 'Pluger finance');
+  assert.match(summary.rows[1][0].v, /^Dec 2026 · made on 5 Dec 2026$/);
+  assert.deepEqual(summary.rows[7][1], { v: 939, s: 'moneyBold', f: 'SUM(Entries!E2:E7)' });
+  assert.deepEqual(summary.rows[13][1], { v: 608, s: 'moneyBold', f: 'SUM(Entries!F2:F7)' });
+  assert.deepEqual(summary.rows[15][1], { v: 331, s: 'moneyBold', f: 'B8-B14' });
+  assert.equal(summary.rows[23][1].v, 890);
+  // Entries: a header, 6 entries, a total row; a filter over the entries.
+  assert.equal(entries.rows.length, 8);
+  assert.deepEqual(entries.rows[1].slice(0, 3), [{ v: 46360, s: 'date' }, 'Commission · order from Kasi Kicks', 'Commission on products']);
+  assert.deepEqual(entries.rows[1][4], { v: 140, s: 'money' });
+  assert.equal(entries.rows[1][5], null);
+  assert.deepEqual(entries.filter, { row: 1, last: 7 });
+  assert.equal(entries.rows[7][4].f, 'SUM(E2:E7)');
+  assert.equal(months.rows.length, 8);
+  assert.deepEqual(months.rows[6].slice(0, 3), ['Dec', { v: 939, s: 'money' }, { v: 608, s: 'money' }]);
+
+  const bytes = buildXlsx(sheets);
+  assert.equal(String.fromCharCode(...bytes.slice(0, 2)), 'PK');
+  const text = new TextDecoder().decode(bytes);
+  for (const part of ['[Content_Types].xml', 'xl/workbook.xml', 'xl/styles.xml', 'xl/worksheets/sheet3.xml']) assert.ok(text.includes(part), part);
+  assert.ok(text.includes('<sheet name="Entries" sheetId="2" r:id="rId2"/>'));
+  assert.ok(text.includes('<f>SUM(Entries!E2:E7)</f>'));
+  assert.ok(text.includes('Sellers’ share'));
+  // An empty period still makes a valid file.
+  const empty = financeSheets(financeSummary({ rates: ROWS.rates }, { now: NOW }), { made: NOW });
+  assert.equal(empty[1].filter, null);
+  assert.ok(buildXlsx(empty).length > 1000);
+});

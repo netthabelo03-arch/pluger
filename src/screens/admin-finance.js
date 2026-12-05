@@ -6,7 +6,8 @@ import { topBar, tabBar } from '../shell.js';
 import { tabs, locked } from './admin.js';
 import { friendlyAuthError } from '../auth/errors.js';
 import { formatRand, parseRand, centsToInput } from '../market/money.js';
-import { COST_KINDS, PERIODS, financeRows, financeSummary, financeCsv, testState, shortDay, checkCost, parsePercent, addCost, deleteCost, setFeeRates } from '../market/finance.js';
+import { buildXlsx } from '../market/xlsx.js';
+import { COST_KINDS, PERIODS, financeRows, financeSummary, financeSheets, testState, shortDay, checkCost, parsePercent, addCost, deleteCost, setFeeRates } from '../market/finance.js';
 import { el, field, messageBox, whileBusy } from '../dom.js';
 
 const SVG = 'http://www.w3.org/2000/svg';
@@ -53,8 +54,8 @@ function chart(months) {
   return svg('svg', { viewBox: `0 0 ${12 + months.length * 56} ${H + 26}`, class: 'fin-chart', role: 'img', 'aria-label': `Received and used, last 6 months. ${words}.` }, bars);
 }
 
-function download(text, fileName) {
-  const url = URL.createObjectURL(new Blob([text], { type: 'text/csv' }));
+function download(bytes, fileName) {
+  const url = URL.createObjectURL(new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
   const link = Object.assign(document.createElement('a'), { href: url, download: fileName });
   document.body.append(link);
   link.click();
@@ -160,8 +161,8 @@ export async function renderAdminFinance({ session }) {
       button.addEventListener('click', () => { period = p.id; paint(); });
       return button;
     });
-    const csv = el('button', { type: 'button', class: 'button button--quiet fin-head__csv', text: 'Download (CSV)' });
-    csv.addEventListener('click', () => download(financeCsv(s), `pluger-finance-${s.range.label.toLowerCase().replace(/\s+/g, '-')}.csv`));
+    const csv = el('button', { type: 'button', class: 'button button--quiet fin-head__csv', text: 'Download spreadsheet' });
+    csv.addEventListener('click', () => download(buildXlsx(financeSheets(s, { includeTest })), `Pluger finance ${s.range.label}.xlsx`));
 
     const testBox = el('input', { type: 'checkbox', id: 'fin-test', class: 'check__box' });
     testBox.checked = includeTest;
@@ -250,7 +251,7 @@ export async function renderAdminFinance({ session }) {
             el('tbody', {}, shown.map(entryRow)),
           ])])
           : el('p', { class: 'field__hint', text: 'Nothing in this period yet.' }),
-        ...(s.entries.length > shown.length && filter === 'all' ? [el('p', { class: 'field__hint', text: `Showing the newest ${shown.length} of ${s.entries.length}. Download the CSV for all of them.` })] : []),
+        ...(s.entries.length > shown.length && filter === 'all' ? [el('p', { class: 'field__hint', text: `Showing the newest ${shown.length} of ${s.entries.length}. Download the spreadsheet for all of them.` })] : []),
       ]),
       el('details', { class: 'fin-card' }, [el('summary', { class: 'fin-card__title', text: 'Payment fee rates' }), ratesForm(redraw)]),
     );
