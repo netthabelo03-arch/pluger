@@ -133,3 +133,29 @@ export function passwordChecklist(input, rulesFor) {
   update();
   return list;
 }
+
+/**
+ * A pop-up asking the person to confirm before something that is hard to undo.
+ * @param {{ title: string, text?: string, confirm?: string, cancel?: string }} options
+ * @returns {Promise<boolean>} true when they pressed the confirm button
+ */
+export function confirmDialog({ title, text = '', confirm = 'Yes', cancel = 'Cancel' }) {
+  return new Promise((resolve) => {
+    const yes = el('button', { type: 'button', class: 'button button--primary', text: confirm });
+    const no = el('button', { type: 'button', class: 'button button--quiet', text: cancel });
+    const dialog = el('dialog', { class: 'confirm', 'aria-labelledby': 'confirm-title' }, [
+      el('h2', { class: 'confirm__title', id: 'confirm-title', text: title }),
+      ...(text ? [el('p', { class: 'confirm__text', text })] : []),
+      el('div', { class: 'confirm__buttons' }, [no, yes]),
+    ]);
+    let answer = false;
+    yes.addEventListener('click', () => { answer = true; dialog.close(); });
+    no.addEventListener('click', () => dialog.close());
+    // Escape and the backdrop both mean "no".
+    dialog.addEventListener('click', (event) => { if (event.target === dialog) dialog.close(); });
+    dialog.addEventListener('close', () => { dialog.remove(); resolve(answer); });
+    document.body.append(dialog);
+    if (typeof dialog.showModal === 'function') dialog.showModal(); else dialog.setAttribute('open', '');
+    no.focus();
+  });
+}

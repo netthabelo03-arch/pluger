@@ -1161,3 +1161,10 @@ button.tag-chip[aria-pressed="true"] { background: var(--color-text); color: var
 
 .plan-card__choose { margin-top: 10px; }
 .plan-card--dark .plan-card__choose:disabled { opacity: 0.7; }
+
+/* A pop-up that asks before something hard to undo */
+.confirm { width: calc(100% - 32px); max-width: 420px; padding: 20px; border: 1px solid var(--color-line); border-radius: 20px; background: var(--color-ground); color: var(--color-text); }
+.confirm::backdrop { background: rgba(0, 0, 0, 0.6); }
+.confirm__title { margin: 0 0 8px; font-size: 20px; font-weight: 800; }
+.confirm__text { margin: 0 0 16px; color: var(--color-text-soft); line-height: 1.45; }
+.confirm__buttons { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }

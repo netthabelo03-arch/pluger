@@ -13,7 +13,7 @@ import {
   PLANS, SERVICE_CATEGORIES, DAY_NAMES, DEFAULT_HOURS, bookingDays, durationText, whenText, hoursOf, todayHoursText, checkHours,
   checkClientName, canClientCancel, nextReminder, planStatus, planName, takesBookings, sast, sastMoment, startTimes,
   priceLabel, timeLabel, quoteService, answerRequest, PAY_METHODS, SALON_EXTRAS,
-  plansFor, pricesFor, isBoosted, choosePlan,
+  plansFor, pricesFor, isBoosted, choosePlan, monthEndAfter,
 } from '../market/salon.js';
 import { getShop, myShop, photoUrl } from '../market/api.js';
 import { formatRand, centsToInput } from '../market/money.js';
@@ -21,7 +21,7 @@ import { input, select, showErrors } from '../market/ui.js';
 import { friendlyAuthError } from '../auth/errors.js';
 import { loadViewer } from '../viewer.js';
 import { topBar, tabBar } from '../shell.js';
-import { el, messageBox, whileBusy } from '../dom.js';
+import { el, messageBox, whileBusy, confirmDialog } from '../dom.js';
 import { saveNext } from '../next.js';
 
 const STATUS = {
@@ -809,7 +809,19 @@ export async function adminSalonPlans() {
       setPlan.addEventListener('click', () => { if (!pick.value) return; whileBusy(setPlan, '…', async () => { try { await adminSetPlan(s.id, pick.value); await draw(); } catch (e) { message.show(errorText(e)); } }); });
       const paid = el('button', { type: 'button', class: 'button button--primary button--small', text: `Mark paid · ${planName(s.plan_requested ?? s.plan) || 'no plan'}` });
       paid.disabled = !(s.plan_requested ?? s.plan);
-      paid.addEventListener('click', () => whileBusy(paid, '…', async () => { try { await markPlanPaid(s.id); await draw(); } catch (e) { message.show(errorText(e)); } }));
+      paid.addEventListener('click', async () => {
+        // Each press records a payment and adds a month, so ask first.
+        const plan = s.plan_requested ?? s.plan;
+        const price = pricesFor(prices, s)[plan];
+        const runsTo = monthEndAfter(Math.max(s.plan_until ? new Date(s.plan_until).getTime() : 0, Date.now())).toLocaleDateString('en-ZA', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Africa/Johannesburg' });
+        const sure = await confirmDialog({
+          title: `Mark ${s.name} as paid?`,
+          text: `${planName(plan)}${price == null ? '' : ` · about ${formatRand(price)}`}. This records a payment and runs ${s.kind === 'salon' ? 'the plan' : 'the boost'} to ${runsTo}. Only confirm once the money has arrived.`,
+          confirm: 'Yes, mark paid',
+        });
+        if (!sure) return;
+        whileBusy(paid, '…', async () => { try { await markPlanPaid(s.id); await draw(); } catch (e) { message.show(errorText(e)); } });
+      });
       const until = s.plan_until ? new Date(s.plan_until).toLocaleDateString('en-ZA', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Africa/Johannesburg' }) : '';
       return el('div', { class: 'admin-shop' }, [
         el('b', { class: 'admin-shop__name', text: `${s.name} · ${s.city} · ${s.kind === 'salon' ? 'Salon' : 'Shop (boost)'}` }),
