@@ -2,9 +2,10 @@
 // time of day (South African time) and moves to the next language each time Home opens,
 // so every language gets its turn.
 //
-// A language with set greetings for the time of day (English, Afrikaans, Tshivenḓa,
-// Xitsonga) uses them. In the Nguni and Sotho languages one greeting serves the whole day,
-// so the greeting stays and the line under it gives the word for that time of day.
+// Every line greets for the time of day. A language with set phrases for it (English,
+// Afrikaans, Tshivenḓa, Xitsonga, siSwati, isiNdebele) uses them. In isiZulu, isiXhosa,
+// Sesotho, Setswana and Sepedi one greeting serves the whole day, so the line is that
+// greeting joined to the word for the time of day ("Sawubona ekuseni").
 // These words should be checked by a speaker of each language before launch: they are all
 // in this one list so they are easy to correct.
 
@@ -17,8 +18,8 @@ export const LANGUAGES = [
   { id: 'tn', name: 'Setswana', hello: 'Dumela', time: { morning: 'mo mosong', afternoon: 'motshegare', evening: 'maitseboa' } },
   { id: 'st', name: 'Sesotho', hello: 'Dumela', time: { morning: 'hoseng', afternoon: 'motsheare', evening: 'mantsiboya' } },
   { id: 'ts', name: 'Xitsonga', hello: null, greet: { morning: 'Avuxeni', afternoon: 'Inhlekani', evening: 'Riperile' }, time: { morning: 'mixo', afternoon: 'nhlikanhi', evening: 'madyambu' } },
-  { id: 'ss', name: 'siSwati', hello: 'Sawubona', time: { morning: 'ekuseni', afternoon: 'emini', evening: 'kusihlwa' } },
-  { id: 'nr', name: 'isiNdebele', hello: 'Lotjhani', time: { morning: 'ekuseni', afternoon: 'emini', evening: 'ntambama' } },
+  { id: 'ss', name: 'siSwati', hello: 'Sawubona', greet: { morning: 'Kusile', afternoon: 'Sawubona emini', evening: 'Lishonile' }, time: { morning: 'ekuseni', afternoon: 'emini', evening: 'kusihlwa' } },
+  { id: 'nr', name: 'isiNdebele', hello: 'Lotjhani', greet: { morning: 'Lotjhani ekuseni', afternoon: 'Litjhingile', evening: 'Kuhlwile' }, time: { morning: 'ekuseni', afternoon: 'emini', evening: 'ntambama' } },
   { id: 'en', name: 'English', hello: 'Hello', greet: { morning: 'Good morning', afternoon: 'Good afternoon', evening: 'Good evening' }, time: { morning: 'morning', afternoon: 'afternoon', evening: 'evening' } },
 ];
 
@@ -40,7 +41,9 @@ export function partOfDay(now = new Date()) {
 export function greeting({ name = '', turn = 0, now = new Date() } = {}) {
   const lang = LANGUAGES[((Math.trunc(turn) % LANGUAGES.length) + LANGUAGES.length) % LANGUAGES.length];
   const part = partOfDay(now);
-  const words = lang.greet?.[part] ?? lang.hello;
+  // Always a greeting for the time of day: a set phrase where the language has one, otherwise
+  // the greeting joined to the word for that time of day ("Sawubona ekuseni").
+  const words = lang.greet?.[part] ?? `${lang.hello} ${lang.time[part]}`;
   const who = String(name ?? '').trim();
   return {
     id: lang.id,

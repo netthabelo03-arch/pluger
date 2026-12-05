@@ -26,9 +26,19 @@ test('Tshivenḓa greets by the time of day; isiZulu keeps one greeting and name
   assert.deepEqual(greeting({ name: 'tf', turn: 0, now: at('08:00') }), { id: 've', language: 'Tshivenḓa', line: 'Ndi matsheloni, tf.', time: 'matsheloni', meaning: 'Good morning', part: 'morning', signed: true });
   assert.equal(greeting({ name: 'tf', turn: 0, now: at('14:00') }).line, 'Ndi masiari, tf.');
   assert.equal(greeting({ name: 'tf', turn: 0, now: at('21:00') }).line, 'Ndi madekwana, tf.');
-  assert.deepEqual(greeting({ name: 'tf', turn: 1, now: at('21:00') }), { id: 'zu', language: 'isiZulu', line: 'Sawubona, tf.', time: 'kusihlwa', meaning: 'Good evening', part: 'evening', signed: false });
+  assert.deepEqual(greeting({ name: 'tf', turn: 1, now: at('21:00') }), { id: 'zu', language: 'isiZulu', line: 'Sawubona kusihlwa, tf.', time: 'kusihlwa', meaning: 'Good evening', part: 'evening', signed: false });
   assert.equal(greeting({ turn: 3, now: at('08:00') }).line, 'Goeiemôre.');
   assert.equal(greeting({ name: 'tf', turn: 10, now: at('08:00') }).meaning, '', 'English needs no translation');
+});
+
+test('every language greets for the time of day, never with one all-day greeting', () => {
+  const at3 = ['08:00', '14:00', '21:00'].map(at);
+  for (let turn = 0; turn < LANGUAGES.length; turn += 1) {
+    const lines = at3.map((now) => greeting({ turn, now }).line);
+    assert.equal(new Set(lines).size, 3, lines.join(' / '));
+  }
+  assert.equal(greeting({ name: 'tf', turn: 6, now: at('08:00') }).line, 'Dumela hoseng, tf.');
+  assert.equal(greeting({ name: 'tf', turn: 8, now: at('08:00') }).line, 'Kusile, tf.');
 });
 
 test('each visit moves to the next language and wraps round', () => {
