@@ -229,11 +229,11 @@ Before every upload: `npm test`, then `npm run stamp` if any file in `src/` chan
 - **Pilot:** fill in the company details, lawyer check, PayFast or Paystack keys and Resend email, invite 3 to 5 trusted sellers, then follow Admin, Launch until everything is ticked.
 - **Later:** a phone app so location keeps updating with the screen off; route paths drawn on a map; digital gear passport and effort credits.
 
-## Sprint 13 (branch `sprint-13-weekly-special`, not merged): weekly specials
+## Sprint 13: weekly specials (merged 5 Dec)
 
 - **What:** a shop or salon owner takes a percentage (5% to 70%) off everything, or off the products and services they tick, for one week. The shop page opens with a poster: one tall photo on a plain studio background with a short line each side. Home shows "On special this week".
 - **Ends by itself:** always Sunday 23:59 South African time. Prices go back with no action.
 - **Admin switch:** Admin › Launch › "Put weekly specials online". Until it is pressed owners cannot start a special and buyers see normal prices. The same button takes specials offline.
 - **Money:** the order (`place_order`) and the booking (`book_salon`) are charged the special price in the database, and commission is worked out on that price.
 - **Code:** `src/market/specials.js` (rules, demo and live), `src/screens/special.js` (owner screen, poster, Home row, admin button), `tests/specials.test.js`, `docs/sprint-13-test-cases.md`.
-- **Database:** `supabase/052_weekly_special.sql`. Run it before this branch goes live.
+- **Database:** `supabase/052_weekly_special.sql` (applied 5 Dec).

@@ -1,6 +1,6 @@
 # Sprint 13 test cases: weekly specials
 
-Branch `sprint-13-weekly-special`. Not merged. Needs `supabase/052_weekly_special.sql` before it goes live.
+Merged to main on 5 Dec 2026. `supabase/052_weekly_special.sql` is applied. Weekly specials stay offline until an admin presses “Put weekly specials online”.
 
 | ID | Test Scenario | Test Case Description | Test Steps | Expected Result | Actual Result |
 |----|---------------|-----------------------|------------|-----------------|---------------|
