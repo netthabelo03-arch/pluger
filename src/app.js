@@ -10,6 +10,7 @@ import { isLowData } from './settings.js';
 import { el, brand } from './dom.js';
 import { watchForUpdates } from './update.js';
 import { preloadScreen, watchLinks, saveForLater } from './speed.js';
+import { tidyAddress } from './share.js';
 
 // Each screen's code is fetched the first time that screen is opened, so the first visit
 // only downloads what Home needs. [file in src/screens, the function that draws the screen]
@@ -147,6 +148,7 @@ async function start() {
   root.replaceChildren(...loadingScreen());
   try {
     session = await currentSession();
+    tidyAddress(); // the one-time sign-in code has been used: take it out of the address bar
     if (session !== null) {
       const next = takeNext();
       if (next) navigate(next);
@@ -168,6 +170,7 @@ async function start() {
   } catch {
     // Accounts not reachable: browsing still works.
     session = null;
+    tidyAddress();
   }
   window.addEventListener('hashchange', show);
   watchConnection();

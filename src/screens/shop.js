@@ -13,6 +13,7 @@ import { loadViewer } from '../viewer.js';
 import { topBar, tabBar } from '../shell.js';
 import { el } from '../dom.js';
 import { saveNext } from '../next.js';
+import { cleanLink } from '../share.js';
 import { salonPanels, boostBadges } from './salon.js';
 import { runningSpecials, timeLeft } from '../market/specials.js';
 import { specialPoster, specialButton } from './special.js';
@@ -151,7 +152,7 @@ export async function renderShop({ session, route, navigate }) {
   const shared = el('span', { class: 'line__meta', role: 'status' });
   const share = el('button', { type: 'button', class: 'button button--quiet shop-actions__share', 'aria-label': `Share ${shop.name}` }, [icon(SHARE)]);
   share.addEventListener('click', async () => {
-    const url = window.location.href;
+    const url = cleanLink(`#/shop/${shop.id}`); // never the address bar: it can hold a sign-in code
     try {
       if (navigator.share) await navigator.share({ title: `${shop.name} on Pluger`, text: shop.about.slice(0, 120), url });
       else { await navigator.clipboard.writeText(url); shared.textContent = 'Link copied.'; }

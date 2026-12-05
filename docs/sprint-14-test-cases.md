@@ -19,3 +19,14 @@ Measured in Chrome on the test copy (5 Dec 2026): first visit 40 app files, 0.4 
 | S14-11 | Every screen still works | Lazy loading broke nothing | Open every screen in the app signed out, as a buyer, a seller, a salon owner and an admin | Each opens as before (the 69 screen tests pass) | |
 | S14-12 | A file fails to load | Bad connection in the middle of opening a screen | Go offline before the idle save has finished and open a screen not yet saved | “This screen could not be shown” with Try again. Going online and pressing Try again opens it | |
 | S14-13 | Speed budget | A heavy change is caught | Run `npm test` | The speed tests pass: first visit ≤ 42 files and ≤ 400 KB, no screen imported by the app itself, the service worker rules in place. A change that breaks a budget fails the tests before it can go live | |
+
+## Shared links carry no log-in (branch `fix-clean-share-links`)
+
+| ID | Test Scenario | Test Case Description | Test Steps | Expected Result | Actual Result |
+|----|---------------|-----------------------|------------|-----------------|---------------|
+| SH-01 | Shared link | The receiver is not logged in | Log in on phone A. Open a shop, press Share and send the link to phone B (never logged in). Open it on phone B | The shop opens. Phone B is not logged in: it shows Follow, the Sell and Orders tabs ask for log-in, and the profile picture is not phone A’s | |
+| SH-02 | Shared link | The link is clean | Look at the link that was sent | Only the site address and `#/shop/<id>`. No `?code=`, token or email in it | |
+| SH-03 | Address bar | Sign-in code removed | Confirm an email or use a sign-in link, then look at the address bar | The `?code=…` part is gone once the page has loaded | |
+| SH-04 | Same phone | Opening your own link on your own phone | Send the link to yourself and open it on the phone where you are logged in | You are still logged in, because the log-in is kept on that phone, not in the link. In a private window or another browser on the same phone you are not logged in | |
+| SH-05 | Forwarded sign-in email | A confirmation or password email is forwarded | Forward the email to someone after you have used its link | The link does not log them in: it works once, and only in the browser that asked for it | |
+
