@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {
   createDemoSalon, freeTimes, startTimes, pickStylist, durationText, checkService, checkHours, planStatus, takesBookings,
   sortSalons, canClientCancel, blockedUntil, nextReminder, sast, sastMoment, bookingDays, whenText, DEFAULT_HOURS,
-  pricesFor,
+  pricesFor, monthEndAfter,
 } from '../src/market/salon.js';
 
 function memory() {
@@ -91,14 +91,14 @@ test('demo: plans, prices and spots', async () => {
   await api.payPlanTest(owner);
   let shop = (await api.listSalons()).find((s) => s.id === 'shop-kasi');
   assert.equal(shop.plan, 'featured');
-  assert.equal(shop.plan_until, '2027-01-09T05:00:00.000Z');
+  assert.equal(shop.plan_until, '2026-12-31T21:59:59.000Z');
   assert.equal(shop.plan_price_cents, 39900);
   // Price goes up: a salon already paying keeps its price for 30 days.
   await api.setPlanPrices({ basic: 19900, featured: 49900, premium: 79900, featured_spots: 10, premium_spots: 1 });
   await api.markPlanPaid('shop-kasi');
   shop = (await api.adminSalons()).find((s) => s.id === 'shop-kasi');
   assert.equal(shop.plan_price_cents, 39900);
-  assert.equal(shop.plan_until, '2027-02-09T05:00:00.000Z', 'a month added after the paid month');
+  assert.equal(shop.plan_until, '2027-01-31T21:59:59.000Z', 'the next month added after the paid month');
   assert.deepEqual((await api.planPayments(owner, 'shop-kasi')).map((p) => p.method), ['admin', 'test']);
   now = new Date(NOW.getTime() + 40 * 24 * H);
   await api.markPlanPaid('shop-kasi');
@@ -329,4 +329,17 @@ test('a salon chooses its own plan; a shop its boost; spots and prices still app
   if (before.plan !== 'premium') await assert.rejects(api.choosePlan('owner-1', 'premium'), { message: /Premium is full in Soweto/ });
   await api.choosePlan('owner-1', 'basic');
   assert.equal((await api.adminSalons()).find((s) => s.id === 'shop-kasi').plan_requested, 'basic');
+});
+
+test('plans run to the end of the month and renew at month end', () => {
+  const end = (text) => monthEndAfter(Date.parse(text)).toISOString();
+  // Paid on 5 December (any time): runs to 31 December, 23:59:59 South African time.
+  assert.equal(end('2026-12-05T02:22:00+02:00'), '2026-12-31T21:59:59.000Z');
+  assert.equal(end('2026-12-01T00:00:00+02:00'), '2026-12-31T21:59:59.000Z');
+  assert.equal(end('2026-12-31T23:00:00+02:00'), '2026-12-31T21:59:59.000Z');
+  // Already paid to 31 December: paying again covers January; then February (28 days in 2027).
+  assert.equal(end('2026-12-31T21:59:59.000Z'), '2027-01-31T21:59:59.000Z');
+  assert.equal(end('2027-01-31T21:59:59.000Z'), '2027-02-28T21:59:59.000Z');
+  // 00:30 on 1 January in South Africa is still December in UTC: it belongs to January.
+  assert.equal(end('2027-01-01T00:30:00+02:00'), '2027-01-31T21:59:59.000Z');
 });

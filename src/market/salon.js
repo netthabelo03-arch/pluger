@@ -274,6 +274,15 @@ export function planStatus(shop, now = new Date()) {
   if (until > now.getTime()) return 'active';
   return until > now.getTime() - GRACE_DAYS * DAY ? 'grace' : 'paused';
 }
+/**
+ * Plans run by calendar month (South African time): the last second of the month that `from`
+ * falls in. When `from` is itself a month end (already paid to then), it gives the next month's end.
+ */
+export function monthEndAfter(from) {
+  const t = new Date(new Date(from).getTime() + 60000 + 2 * HOUR); // a minute on, read as South African time
+  return new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth() + 1, 1) - 2 * HOUR - 1000);
+}
+
 /** A product shop whose boost is paid (or within the 3 days' grace). */
 export const isBoosted = (shop, now = new Date()) => shop?.kind !== 'salon' && shop?.status === 'approved' && ['featured', 'premium'].includes(shop.plan) && ['active', 'grace'].includes(planStatus(shop, now));
 export const takesBookings = (shop, now = new Date()) => shop?.kind === 'salon' && shop.status === 'approved' && ['active', 'grace'].includes(planStatus(shop, now));
@@ -621,9 +630,7 @@ export function createDemoSalon(store = globalThis.localStorage, { clock = () =>
       if (price == null) fail('Set a price for this plan first');
       const now = clock();
       if (shop.plan === plan && shop.plan_price_cents != null && planStatus(shop, now) !== 'paused' && changedAt(d, shop) && new Date(changedAt(d, shop)).getTime() > now.getTime() - 30 * DAY) price = shop.plan_price_cents;
-      const from = Math.max(shop.plan_until ? new Date(shop.plan_until).getTime() : 0, now.getTime());
-      const f = new Date(from);
-      const until = new Date(Date.UTC(f.getUTCFullYear(), f.getUTCMonth() + 1, f.getUTCDate(), f.getUTCHours(), f.getUTCMinutes())).toISOString();
+      const until = monthEndAfter(Math.max(shop.plan_until ? new Date(shop.plan_until).getTime() : 0, now.getTime())).toISOString();
       await market.updateShop(shopId, { plan, plan_requested: null, plan_until: until, plan_price_cents: price });
       d.payments.unshift({ id: id('pay'), shop_id: shopId, plan, amount_cents: price, method: how, paid_until: until, created_at: nowIso() });
       save(d);
