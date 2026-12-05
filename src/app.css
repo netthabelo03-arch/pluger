@@ -1175,3 +1175,26 @@ button.tag-chip[aria-pressed="true"] { background: var(--color-text); color: var
 .pin-map__pin { position: absolute; left: 50%; top: 50%; width: 26px; height: 26px; margin: -26px 0 0 -13px; border-radius: 50% 50% 50% 0; background: #CEA22A; border: 3px solid #0D0D0D; transform: rotate(-45deg); box-shadow: 0 2px 6px rgb(0 0 0 / 0.4); pointer-events: none; }
 .pin-map__pin::after { content: ""; position: absolute; left: 50%; top: 50%; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; background: #0D0D0D; }
 .pin-map__zoom { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+
+/* Salon bookings: each booking as a card that stands out */
+.appt-day { margin: 4px 0 0; }
+.appt--card { gap: 14px; padding: 12px; border: 1px solid var(--color-line); border-left: 6px solid var(--color-accent); border-radius: 16px; background: var(--color-ground); box-shadow: 0 1px 3px rgb(0 0 0 / 0.06); }
+.appt--card .appt__time { width: 76px; align-self: stretch; justify-content: center; align-items: center; gap: 0; padding: 10px 6px; border-radius: 12px; background: #0D0D0D; color: #FFFFFF; }
+.appt--card .appt__time b { font-size: 20px; line-height: 1.1; color: #CEA22A; }
+.appt--card .appt__time span { font-size: 12px; color: #D4D4D8; }
+.appt__head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.appt__name { font-size: 18px; font-weight: 800; color: var(--color-text); text-decoration: none; overflow-wrap: anywhere; }
+a.appt__name:hover { text-decoration: underline; }
+.appt__price { font-size: 16px; white-space: nowrap; }
+.appt__what { font-size: 14px; color: var(--color-text-soft); }
+.appt__note { font-size: 13px; font-style: italic; color: var(--color-text-muted); }
+.appt--card .appt__acts { gap: 8px; margin-top: 8px; }
+.appt--card .appt__acts .button { width: auto; }
+.appt__danger { color: var(--color-danger, #B91C1C); }
+.appt--arrived { border-left-color: #16A34A; }
+.appt--no_show { border-left-color: #B91C1C; }
+.appt--no_show .appt__name, .appt--no_show .appt__price { text-decoration: line-through; color: var(--color-text-muted); }
+.appt--requested { border-left-color: #0D0D0D; border-style: dashed; border-left-style: solid; }
+.appt--blocked { border-left-color: var(--color-line-strong); background: var(--color-surface); box-shadow: none; }
+.appt--blocked .appt__time { background: var(--color-line-strong); }
+.appt--blocked .appt__time b { color: #FFFFFF; }

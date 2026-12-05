@@ -435,21 +435,31 @@ export async function renderSalonBookings({ session, navigate }) {
   function drawList() {
     const rows = list.filter((b) => sast(b.starts_at).date === day && !['cancelled', 'declined'].includes(b.status));
     const cancelled = list.filter((b) => sast(b.starts_at).date === day && b.status === 'cancelled');
-    listBox.replaceChildren(...(rows.length ? rows.map((b) => {
+    const clients = rows.filter((b) => b.status !== 'blocked').length;
+    const dayName = (() => { const d = days.find((x) => x.date === day); return d ? `${DAY_NAMES[d.dow]} ${Number(day.slice(8))}` : day; })();
+    listBox.replaceChildren(el('h2', { class: 'section-title appt-day', text: `${dayName} · ${clients} booking${clients === 1 ? '' : 's'}` }), ...(rows.length ? rows.map((b) => {
       const soon = new Date(b.starts_at).getTime() <= Date.now() + 3600000;
       const acts = [];
-      if (b.status === 'booked' && soon) acts.push(action('Arrived', () => markBooking(userId, b.id, 'arrived')), action('Didn’t come', () => markBooking(userId, b.id, 'no_show'), 'text-button text-button--danger'));
-      if (['arrived', 'no_show'].includes(b.status)) acts.push(action('Undo', () => markBooking(userId, b.id, 'booked')));
-      if (b.status === 'booked' && !soon) acts.push(action('Cancel', () => cancelBooking(userId, b.id), 'text-button text-button--danger'));
-      if (b.status === 'requested') acts.push(action('Accept', () => answerRequest(userId, b.id, true)), action('Decline', () => answerRequest(userId, b.id, false), 'text-button text-button--danger'));
-      if (b.status === 'blocked') acts.push(action('Remove', () => cancelBooking(userId, b.id), 'text-button text-button--danger'));
-      return el('div', { class: 'appt' }, [
-        el('div', { class: 'appt__time' }, [el('b', { text: sast(b.starts_at).time }), el('span', { text: sast(b.ends_at).time })]),
+      const main = 'button button--primary button--small';
+      const quiet = 'button button--quiet button--small';
+      const danger = 'button button--quiet button--small appt__danger';
+      if (b.status === 'booked' && soon) acts.push(action('Arrived', () => markBooking(userId, b.id, 'arrived'), main), action('Didn’t come', () => markBooking(userId, b.id, 'no_show'), danger));
+      if (['arrived', 'no_show'].includes(b.status)) acts.push(action('Undo', () => markBooking(userId, b.id, 'booked'), quiet));
+      if (b.status === 'booked' && !soon) acts.push(action('Cancel booking', () => cancelBooking(userId, b.id), danger));
+      if (b.status === 'requested') acts.push(action('Accept', () => answerRequest(userId, b.id, true), main), action('Decline', () => answerRequest(userId, b.id, false), danger));
+      if (b.status === 'blocked') acts.push(action('Remove', () => cancelBooking(userId, b.id), danger));
+      const blocked = b.status === 'blocked';
+      // Each booking is its own card: the time in a dark block, who and what beside it, the price on the right.
+      return el('div', { class: `appt appt--card appt--${b.status}` }, [
+        el('div', { class: 'appt__time' }, [el('b', { text: sast(b.starts_at).time }), el('span', { text: `to ${sast(b.ends_at).time}` })]),
         el('div', { class: 'appt__body' }, [
-          b.status === 'blocked' ? el('b', { text: `Blocked${b.stylist_name ? ` · ${b.stylist_name}` : ' · whole salon'}` }) : el('a', { href: `#/booking/${b.id}`, class: 'line__title', text: b.client_name }),
-          ...(b.status === 'blocked' ? [] : [el('span', { class: 'line__meta', text: `${bookingWhat(b)}${b.stylist_name ? ` · ${b.stylist_name}` : ''} · ${formatRand(b.price_cents)}` }),
+          el('div', { class: 'appt__head' }, [
+            blocked ? el('b', { class: 'appt__name', text: `Blocked${b.stylist_name ? ` · ${b.stylist_name}` : ' · whole salon'}` }) : el('a', { href: `#/booking/${b.id}`, class: 'appt__name', text: b.client_name }),
+            ...(blocked ? [] : [el('b', { class: 'appt__price', text: formatRand(b.price_cents) })]),
+          ]),
+          ...(blocked ? [] : [el('span', { class: 'appt__what', text: `${bookingWhat(b)}${b.stylist_name ? ` · with ${b.stylist_name}` : ''} · ${durationText(Math.round((new Date(b.ends_at) - new Date(b.starts_at)) / 60000))}` }),
             ...(b.kind === 'private' ? [el('span', { class: 'line__meta', text: `Private session${b.place ? ` at ${b.place}` : ' (salon closed for them)'}` })] : [])]),
-          ...(b.note ? [el('span', { class: 'line__meta', text: `“${b.note}”` })] : []),
+          ...(b.note ? [el('span', { class: 'appt__note', text: `“${b.note}”` })] : []),
           el('div', { class: 'appt__acts' }, [statusTag(b), ...acts]),
         ]),
       ]);
