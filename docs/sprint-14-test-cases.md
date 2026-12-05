@@ -1,6 +1,6 @@
 # Sprint 14 test cases: speed
 
-Branch `sprint-14-speed`. No database change.
+Merged to main on 5 Dec 2026. No database change.
 
 Measured in Chrome on the test copy (5 Dec 2026): first visit 40 app files, 0.4 s to the first screen on a local server; second visit 0 files from the network, 0.04 s; opening a shop or Studio afterwards under 0.1 s with nothing fetched.
 

@@ -238,7 +238,7 @@ Before every upload: `npm test`, then `npm run stamp` if any file in `src/` chan
 - **Code:** `src/market/specials.js` (rules, demo and live), `src/screens/special.js` (owner screen, poster, Home row, admin button), `tests/specials.test.js`, `docs/sprint-13-test-cases.md`.
 - **Database:** `supabase/052_weekly_special.sql` (applied 5 Dec).
 
-## Sprint 14 (branch `sprint-14-speed`, not merged): speed
+## Sprint 14: speed (merged 5 Dec)
 
 - **Screens load when opened.** `src/app.js` no longer imports the screens; `SCREENS` names each screen's file and it is fetched the first time that screen is shown. The first visit loads about 40 files (360 KB before compression) instead of all 86 (920 KB).
 - **Fetched together.** `tools/stamp.mjs` writes `<link rel="modulepreload">` for the app and Home, and a list of every screen's files (`screen-modules`) so they are fetched side by side.
