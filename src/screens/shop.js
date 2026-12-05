@@ -63,6 +63,8 @@ function cover(shop, products) {
 /** The seller's feature picture or video, next to the shop name. */
 function feature(shop) {
   if (!shop.feature_path) return null;
+  // Bigger screens only: on a phone it pushed the services and products too far down (and costs data).
+  if (!window.matchMedia?.('(min-width: 760px)').matches) return null;
   if (shop.feature_kind === 'video') {
     const v = clipVideo(shop, { class: 'shop-feature__media', controls: '', 'aria-label': `${shop.name} video` });
     if (globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches) v.removeAttribute('autoplay');

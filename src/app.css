@@ -1198,3 +1198,6 @@ a.appt__name:hover { text-decoration: underline; }
 .appt--blocked { border-left-color: var(--color-line-strong); background: var(--color-surface); box-shadow: none; }
 .appt--blocked .appt__time { background: var(--color-line-strong); }
 .appt--blocked .appt__time b { color: #FFFFFF; }
+
+/* The shop's feature picture or video shows on bigger screens only, not on phones */
+@media (max-width: 759px) { .shop-feature { display: none; } }

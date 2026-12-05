@@ -459,7 +459,7 @@ function shopLook(shop) {
 
   return el('section', { class: 'stack look', id: 'look' }, [
     el('h2', { class: 'section-title', text: 'How your shop page looks' }),
-    el('p', { class: 'field__hint', text: 'A logo and a feature picture or video make your shop page feel like your own brand. The top of your page shows your products moving with short advert lines. Only use photos and videos you own; Pluger removes ones that break the rules.' }),
+    el('p', { class: 'field__hint', text: 'A logo and a feature picture or video make your shop page feel like your own brand. The feature picture or video shows on laptops and tablets, not on phones. The top of your page shows your products moving with short advert lines. Only use photos and videos you own; Pluger removes ones that break the rules.' }),
     el('div', { class: 'look-grid' }, [
       piece('logo', 'Logo', 'Square works best. Without one, your initials show.', () => (shop.logo_path
         ? el('img', { src: photoUrl(shop.logo_path), alt: 'Your logo' })
