@@ -2,7 +2,7 @@ import sys
 from playwright.sync_api import sync_playwright
 G='#C9A227'; K='#0D0D0D'
 RUN = f'<rect x="198" y="51" width="35" height="102" rx="13" fill="{G}"/><rect x="278" y="51" width="35" height="102" rx="13" fill="{G}"/><path d="M256 467 L154 307 A121 121 0 1 1 358 307 Z" fill="{G}"/><circle cx="275" cy="224" r="45" fill="#000"/><circle cx="275" cy="224" r="16" fill="{G}"/><rect x="214" y="179" width="32" height="134" rx="10" fill="#000"/>'
-SHOP = f'<path d="M256 168 V146 a38 38 0 1 0 -38 -38" fill="none" stroke="{G}" stroke-width="26" stroke-linecap="round"/><path d="M256 168 L398 262 H114 Z" fill="none" stroke="{G}" stroke-width="26" stroke-linejoin="round"/><rect x="112" y="250" width="288" height="204" rx="40" fill="{G}"/><circle cx="276" cy="326" r="48" fill="#000"/><circle cx="276" cy="326" r="18" fill="{G}"/><rect x="212" y="284" width="34" height="138" rx="9" fill="#000"/>'
+SHOP = f'<path d="M186 204 V176 a70 70 0 0 1 140 0 V204" fill="none" stroke="{G}" stroke-width="18" stroke-linecap="round"/><path d="M152 204 H360 L388 412 H124 Z" fill="{G}" stroke="{G}" stroke-width="36" stroke-linejoin="round"/><circle cx="275" cy="290" r="48" fill="#000"/><circle cx="275" cy="290" r="16" fill="{G}"/><rect x="211" y="242" width="35" height="150" rx="10" fill="#000"/>'
 def svg(art, scale, rx):
     o = 256 * (1 - scale)
     return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="{rx}" fill="{K}"/><g transform="translate({o:g},{o:g}) scale({scale:g})">{art}</g></svg>\n'
@@ -19,4 +19,4 @@ with sync_playwright() as p:
         pg.screenshot(path=f'{out}/{name}.png', omit_background=clear); pg.close()
     pg = b.new_page(viewport={'width': 760, 'height': 300})
     pg.set_content('<body style="margin:20px;background:#eee;display:flex;gap:20px;align-items:end">' + ''.join(f'<img src="file://{out}/{n}" width={w}>' for n, w in [('icon.svg',220),('shop-180.png',60),('shop-maskable-512.png',40),('run.svg',220),('run-180.png',60),('run-maskable-512.png',40)]) + '</body>')
-    pg.wait_for_timeout(400); pg.screenshot(path='/tmp/ic/sheet.png'); b.close()
+    pg.wait_for_timeout(400); pg.screenshot(path='/tmp/ic/sheet0.png'); b.close()

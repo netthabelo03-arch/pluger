@@ -26,13 +26,9 @@ export function icon(paths, size = 24) {
   return wrapper.firstElementChild;
 }
 
-/** The Pluger mark: a shopping bag on a clothes hanger, with a P (products and services). */
-export const LOGO_SVG = '<svg aria-hidden="true" class="brand__mark" width="28" height="28" viewBox="52 56 408 408">'
-  + '<path d="M256 168 V146 a38 38 0 1 0 -38 -38" fill="none" stroke="#C9A227" stroke-width="26" stroke-linecap="round"></path>'
-  + '<path d="M256 168 L398 262 H114 Z" fill="none" stroke="#C9A227" stroke-width="26" stroke-linejoin="round"></path>'
-  + '<rect x="112" y="250" width="288" height="204" rx="40" fill="#C9A227"></rect>'
-  + '<circle cx="276" cy="326" r="48" fill="#000"></circle><circle cx="276" cy="326" r="18" fill="#C9A227"></circle>'
-  + '<rect x="212" y="284" width="34" height="138" rx="9" fill="#000"></rect></svg>';
+/** The Pluger mark: a shopping bag with a P (products and services). */
+export const LOGO_SVG = '<svg aria-hidden="true" class="brand__mark" width="28" height="28" viewBox="62 74 388 388">'
+  + '<path d="M186 204 V176 a70 70 0 0 1 140 0 V204" fill="none" stroke="#C9A227" stroke-width="18" stroke-linecap="round"></path><path d="M152 204 H360 L388 412 H124 Z" fill="#C9A227" stroke="#C9A227" stroke-width="36" stroke-linejoin="round"></path><circle cx="275" cy="290" r="48" fill="#000"></circle><circle cx="275" cy="290" r="16" fill="#C9A227"></circle><rect x="211" y="242" width="35" height="150" rx="10" fill="#000"></rect></svg>';
 
 /** The Pluger Run mark: a map pin that is also a plug, with a P. */
 export const RUN_LOGO_SVG = '<svg aria-hidden="true" class="brand__mark" width="28" height="28" viewBox="46 49 420 420">'

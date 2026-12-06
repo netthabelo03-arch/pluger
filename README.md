@@ -305,7 +305,7 @@ Before every upload: `npm test`, then `npm run stamp` if any file in `src/` chan
 
 ## Sprint 20 (branch `sprint-20-icons`, not merged): new icons
 
-- **Pluger (products and services):** a shopping bag on a clothes hanger with a P. `icons/icon.svg`, `icons/shop-180/192/512/maskable-512.png`.
+- **Pluger (products and services):** a shopping bag with a P. `icons/icon.svg`, `icons/shop-180/192/512/maskable-512.png`.
 - **Pluger Run:** a map pin that is also a plug, with a P. `icons/run.svg`, `icons/run-180/192/512/maskable-512.png`.
 - The same marks sit next to the name in the top bar of each app, and are the browser tab icons.
 - `tools/icons.py <icons folder>` draws all the files again (needs Playwright and Chrome).
