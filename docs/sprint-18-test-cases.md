@@ -1,6 +1,6 @@
 # Sprint 18 test cases: rewards need the shoe's tracker
 
-Branch `sprint-18-tag-rewards`. Not merged. Needs `supabase/056_tag_rewards.sql`, run at the same time as the merge. All in the Pluger Run app.
+Merged 6 Dec 2026. `supabase/056_tag_rewards.sql` is applied. All in the Pluger Run app.
 
 | ID | Test Scenario | Test Case Description | Test Steps | Expected Result | Actual Result |
 |----|---------------|-----------------------|------------|-----------------|---------------|
