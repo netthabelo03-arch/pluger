@@ -1,6 +1,6 @@
 # Sprint 16 test cases: my shoes and runner rewards
 
-Branch `sprint-16-runner-rewards`. Not merged. Needs `supabase/054_runner_rewards.sql` before it goes live.
+Merged to main on 6 Dec 2026. `supabase/054_runner_rewards.sql` is applied. Runner rewards stay offline until an admin presses “Put runner rewards online”. My shoes is available straight away.
 
 | ID | Test Scenario | Test Case Description | Test Steps | Expected Result | Actual Result |
 |----|---------------|-----------------------|------------|-----------------|---------------|
