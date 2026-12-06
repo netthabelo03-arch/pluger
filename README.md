@@ -303,7 +303,7 @@ Before every upload: `npm test`, then `npm run stamp` if any file in `src/` chan
 - **Database:** `supabase/057_run_role.sql` adds `profiles.run_role`, applied 6 Dec 2026.
 - **Tests:** `docs/sprint-19-test-cases.md`.
 
-## Sprint 20 (branch `sprint-20-icons`, not merged): new icons
+## Sprint 20 (merged 6 Dec 2026): new icons
 
 - **Pluger (products and services):** a shopping bag with a P. `icons/icon.svg`, `icons/shop-180/192/512/maskable-512.png`.
 - **Pluger Run:** a map pin that is also a plug, with a P. `icons/run.svg`, `icons/run-180/192/512/maskable-512.png`.
