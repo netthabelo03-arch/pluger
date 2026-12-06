@@ -272,7 +272,7 @@ Before every upload: `npm test`, then `npm run stamp` if any file in `src/` chan
 
 - **Run safe becomes an app by itself**, some time after going live: its own app for runs, shoes, tags and rewards. An app is also what lets iPhones read shoe tags and lets a motion pod or tracker talk to Pluger. It is on the admin to-do list.
 
-## Sprint 17 (branch `sprint-17-run-app`, not merged): Pluger Run, Run safe as an app by itself
+## Sprint 17: Pluger Run, Run safe as an app by itself (merged 6 Dec, not linked from the shop)
 
 - **What:** the same code started in "run" mode from its own folder, `run/index.html`, so it installs as its own app, **Pluger Run**, with its own name, icon and home screen. Address: `<site>/run/`. Nothing in the shop links to it yet.
 - **In the app:** Home is Run safe. Tabs: Run, My runs, Shoes, SOS, Profile. Shop screens are not there (they go back to Run). The menu has a link to the Pluger shop. Same accounts and database as the shop.
@@ -282,6 +282,6 @@ Before every upload: `npm test`, then `npm run stamp` if any file in `src/` chan
   - Shoe tags: both phones open the tag's link when tapped on it (an iPhone opens it in Safari). The pair being worn is kept with the account (`shoes.worn_at`), not on the phone, so a tap in Safari is seen by the installed app. Android Chrome can also write the tag from the page; iPhone users are told to write it with a free NFC app.
   - One service worker (`sw.js`) serves both apps, so Pluger Run is also saved on the phone and opens offline.
 - **Made by:** `tools/stamp.mjs` writes `run/index.html` from `index.html` every time it runs (same versions, addresses one folder up, its own security policy).
-- **Database:** `supabase/055_shoe_worn.sql` (the pair being worn). Run it before this branch goes live.
+- **Database:** `supabase/055_shoe_worn.sql` (the pair being worn; applied 6 Dec).
 - **Still needs a real app in the stores for:** reading or writing tags inside the app on iPhone, a motion pod or tracker over Bluetooth on iPhone, and recording a run with the screen off.
 

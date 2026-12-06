@@ -1,6 +1,6 @@
 # Sprint 17 test cases: Pluger Run (Run safe as an app by itself)
 
-Branch `sprint-17-run-app`. Not merged. Needs `supabase/055_shoe_worn.sql`. The app is at `<site>/run/`. Do every case on an iPhone (Safari) and on an Android phone (Chrome).
+Merged to main on 6 Dec 2026; `supabase/055_shoe_worn.sql` is applied. Nothing in the shop links to it. The app is at `<site>/run/`. Do every case on an iPhone (Safari) and on an Android phone (Chrome).
 
 | ID | Test Scenario | Test Case Description | Test Steps | Expected Result | Actual Result |
 |----|---------------|-----------------------|------------|-----------------|---------------|
