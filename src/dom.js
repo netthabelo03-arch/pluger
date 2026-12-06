@@ -1,3 +1,4 @@
+import { isRunApp } from './mode.js';
 // Small helpers for building screens without a framework.
 
 /**
@@ -33,7 +34,8 @@ export const LOGO_SVG = '<svg aria-hidden="true" class="brand__mark" width="28" 
 export function brand() {
   const holder = document.createElement('span');
   holder.innerHTML = LOGO_SVG;
-  return el('a', { class: 'brand', href: '#/', 'aria-label': 'Pluger, go to Home' }, [holder.firstElementChild, el('span', { class: 'brand__name', text: 'pluger' })]);
+  const run = isRunApp();
+  return el('a', { class: 'brand', href: '#/', 'aria-label': run ? 'Pluger Run, go to Home' : 'Pluger, go to Home' }, [holder.firstElementChild, el('span', { class: 'brand__name', text: run ? 'pluger run' : 'pluger' })]);
 }
 
 /** A link to another screen of the app, for example linkTo('#/signin', 'Sign in'). */

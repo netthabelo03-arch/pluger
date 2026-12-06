@@ -11,6 +11,7 @@ import { el, brand } from './dom.js';
 import { watchForUpdates } from './update.js';
 import { preloadScreen, watchLinks, saveForLater } from './speed.js';
 import { tidyAddress } from './share.js';
+import { isRunApp, runAppRoute } from './mode.js';
 
 // Each screen's code is fetched the first time that screen is opened, so the first visit
 // only downloads what Home needs. [file in src/screens, the function that draws the screen]
@@ -103,13 +104,16 @@ function loadingScreen() {
 async function show() {
   const asked = parseRoute(window.location.hash);
   const signedIn = session !== null;
-  const route = resolveRoute(asked, signedIn);
-  if (route.screen !== asked.screen) {
+  const resolved = resolveRoute(asked, signedIn);
+  // In the Pluger Run app, Home is Run safe and the shop's screens are not there.
+  const route = isRunApp() ? { ...resolved, ...runAppRoute(resolved) } : resolved;
+  if (isRunApp() && route.screen !== resolved.screen && asked.screen !== 'home') { navigate('#/'); return; }
+  if (resolved.screen !== asked.screen) {
     if (!signedIn && PROTECTED_SCREENS.includes(asked.screen)) {
       saveNext(hashFor(asked));
-      navigate(hashFor(route));
+      navigate(hashFor(resolved));
     } else {
-      navigate(takeNext() ?? hashFor(route));
+      navigate(takeNext() ?? hashFor(resolved));
     }
     return;
   }
@@ -202,7 +206,8 @@ try {
 // Offline support only where it can work (not inside a preview frame).
 if ('serviceWorker' in navigator && window.isSecureContext && window.top === window.self) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('sw.js').then(() => saveForLater({ lowData: isLowData() })).catch(() => {});
+    // One service worker for both apps: it sits beside the shop's page, one folder above src/.
+    navigator.serviceWorker.register(new URL('../sw.js', import.meta.url).href).then(() => saveForLater({ lowData: isLowData() })).catch(() => {});
   });
   // An open tab picks up a new version of Pluger (on the next screen change).
   watchForUpdates();

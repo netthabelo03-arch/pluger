@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { DEFAULT_LEVELS, monthStart, monthName, runCounts, countedMetres, levelFor, rewardCents, checkLevels, rewardText, progressText, createDemoRewards } from '../src/community/rewards.js';
-import { checkShoe, shoeTotals, wear, wearText, shoeLink, wearing, setWearing, createDemoShoes, canWriteTag } from '../src/community/shoes.js';
+import { checkShoe, shoeTotals, wear, wearText, shoeLink, wornPair, runExtrasOpen, createDemoShoes, canWriteTag } from '../src/community/shoes.js';
 import { financeSummary } from '../src/market/finance.js';
 import { parseRoute, resolveRoute } from '../src/router.js';
 
@@ -103,9 +103,15 @@ test('my shoes: kilometres per pair, wear, the pair being worn, the tag link', a
   await api.retire('u1', b, true);
   assert.equal(shoeTotals(await api.list('u1'), []).at(-1).id, b, 'retired pairs go last');
   assert.equal((await api.list('u2')).length, 0, 'each runner sees only their own pairs');
-  setWearing('u1', a, store); assert.equal(wearing('u1', store, true), a);
-  assert.equal(wearing('u1', store, false), null, 'switched off: no pair is worn');
-  setWearing('u1', null, store); assert.equal(wearing('u1', store, true), null);
+  // The pair being worn is kept with the account: the one put on most recently.
+  const api2 = createDemoShoes(memory());
+  const x = await api2.add('u1', checkShoe({ name: 'Pair X' }).value); const y = await api2.add('u1', checkShoe({ name: 'Pair Y' }).value);
+  assert.equal(wornPair(await api2.list('u1')), null);
+  await api2.wear('u1', x); assert.equal(wornPair(await api2.list('u1')).id, x);
+  await api2.wear('u1', y); assert.equal(wornPair(await api2.list('u1')).id, y, 'only one pair is on at a time');
+  await api2.retire('u1', y, true); assert.equal(wornPair(await api2.list('u1')), null, 'a retired pair comes off');
+  await api2.wear('u1', x); await api2.wear('u1', null); assert.equal(wornPair(await api2.list('u1')), null);
+  assert.equal(shoeLink('abc', { origin: 'https://x.co', pathname: '/pluger/run/' }), 'https://x.co/pluger/run/#/run/shoe/abc', 'a tag made in the Run app opens the Run app');
   assert.equal(shoeLink('abc', { origin: 'https://x.co', pathname: '/pluger/' }), 'https://x.co/pluger/#/run/shoe/abc');
   assert.equal(canWriteTag({}), false);
   assert.equal(canWriteTag({ NDEFReader: class {} }), true);
@@ -140,14 +146,16 @@ test('the database applies the same rules (054)', () => {
   assert.doesNotMatch(sql, /update public\.app_settings set [^;]*(?<!where id);/);
 });
 
-test('switched off until Run safe is its own app: nothing about shoes or rewards shows', async () => {
-  const { RUN_EXTRAS_OPEN } = await import('../src/community/shoes.js');
-  assert.equal(RUN_EXTRAS_OPEN, false);
+test('my shoes and rewards show in the Pluger Run app only, never in the shop', () => {
+  const shop = { documentElement: { dataset: {} } }; const run = { documentElement: { dataset: { app: 'run' } } };
+  assert.equal(runExtrasOpen(shop), false);
+  assert.equal(runExtrasOpen(run), true);
+  assert.equal(runExtrasOpen(undefined), false);
   const read = (f) => readFileSync(new URL(`../src/screens/${f}.js`, import.meta.url), 'utf8');
-  assert.match(read('shoes'), /export async function renderShoes\(\{ session, navigate \}\) \{\n  if \(!RUN_EXTRAS_OPEN\) \{ navigate\('#\/run'\); return \[\]; \}/);
-  assert.match(read('shoes'), /export async function renderShoeTag\(\{ session, navigate, route \}\) \{\n  if \(!RUN_EXTRAS_OPEN\) \{ navigate\('#\/run'\); return \[\]; \}/);
-  assert.match(read('shoes'), /if \(!userId \|\| !RUN_EXTRAS_OPEN\) return \[\];/);
-  assert.match(read('shoes'), /export async function adminRewards\(\) \{\n  if \(!RUN_EXTRAS_OPEN\) return el\('span', \{ hidden: '' \}\);/);
-  assert.match(read('run'), /\.\.\.\(RUN_EXTRAS_OPEN \? \[el\('a', \{ href: '#\/run\/shoes'/);
-  assert.match(read('checkout'), /const reward = RUN_EXTRAS_OPEN \? await myReward\(userId\) : null;/);
+  assert.match(read('shoes'), /export async function renderShoes\(\{ session, navigate \}\) \{\n  if \(!runExtrasOpen\(\)\) \{ navigate\('#\/run'\); return \[\]; \}/);
+  assert.match(read('shoes'), /export async function renderShoeTag\(\{ session, navigate, route \}\) \{\n  if \(!runExtrasOpen\(\)\) \{ navigate\('#\/run'\); return \[\]; \}/);
+  assert.match(read('shoes'), /if \(!userId \|\| !runExtrasOpen\(\)\) return \[\];/);
+  assert.match(read('run'), /\.\.\.\(runExtrasOpen\(\) \? \[el\('a', \{ href: '#\/run\/shoes'/);
+  assert.doesNotMatch(read('admin'), /adminRewards/, 'the shop’s admin page has no rewards button');
+  assert.match(readFileSync(new URL('../supabase/055_shoe_worn.sql', import.meta.url), 'utf8'), /grant update \(worn_at\) on public\.shoes to authenticated;/);
 });

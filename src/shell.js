@@ -1,6 +1,7 @@
 // The frame around every screen: the bar at the top (logo, and Log in or the
 // menu button) and the tab bar at the bottom, as in the Pluger screens.
 
+import { isRunApp, shopAddress } from './mode.js';
 import { toggleTheme } from './theme.js';
 import { el, icon, brand, whileBusy } from './dom.js';
 import { isDemo, signOut } from './auth/api.js';
@@ -14,6 +15,10 @@ const ICONS = {
   bag: '<path d="M5 8h14l-1 12H6z"></path><path d="M9 8V6a3 3 0 0 1 6 0v2"></path>',
   orders: '<path d="M3 7l9-4 9 4v10l-9 4-9-4z"></path><path d="M3 7l9 4 9-4M12 11v10"></path>',
   sell: '<path d="M4 9l1-5h14l1 5"></path><path d="M4 9h16v11H4z"></path><path d="M10 20v-6h4v6"></path>',
+  activity: '<path d="M3 12h4l3-8 4 16 3-8h4"></path>',
+  shoes: '<path d="M3 17h18v-2c0-2-2-3-5-4l-3-4-3 1v5H3z"></path><path d="M3 20h18"></path>',
+  contacts: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"></path><path d="M12 8v5M12 16v.5"></path>',
+  profile: '<circle cx="12" cy="8" r="4"></circle><path d="M4 21c1-4 4-6 8-6s7 2 8 6"></path>',
   sun: '<circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"></path>',
   moon: '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"></path>',
 };
@@ -24,6 +29,16 @@ const ICONS = {
  * @returns {{ id: string, text: string, href: string | null, sprint?: number }[]}
  */
 export function tabs() {
+  // Pluger Run: Run safe is home; the shop's tabs are not there.
+  if (isRunApp()) {
+    return [
+      { id: 'home', text: 'Run', href: '#/' },
+      { id: 'activity', text: 'My runs', href: '#/run/activity' },
+      { id: 'shoes', text: 'Shoes', href: '#/run/shoes' },
+      { id: 'contacts', text: 'SOS', href: '#/run/contacts' },
+      { id: 'profile', text: 'Profile', href: '#/profile' },
+    ];
+  }
   return [
     { id: 'home', text: 'Home', href: '#/' },
     { id: 'search', text: 'Search', href: '#/search' },
@@ -51,6 +66,8 @@ export function initial(profile, session) {
  * @returns {{ href: string, text: string }[]}
  */
 export function menuLinks(profile, admin) {
+  // Pluger Run has no shop: just the runner's own pages and a way back to the shop.
+  if (isRunApp()) return [{ href: '#/profile', text: 'Profile' }, { href: '#/run/shoes', text: 'My shoes' }, { href: shopAddress(), text: 'Pluger shop' }];
   const links = [{ href: '#/profile', text: 'Profile' }];
   // "My shop" only for people who chose "Shop and sell" in their profile.
   if (profile?.role === 'seller' && profile.shop_kind === 'salon') {

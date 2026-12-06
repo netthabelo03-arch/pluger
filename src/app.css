@@ -1329,3 +1329,7 @@ a.appt__name:hover { text-decoration: underline; }
 .reward-check { align-items: flex-start; }
 .reward-row { color: #15803D; font-weight: 700; }
 .reward-row[hidden] { display: none; }
+
+/* ---- Pluger Run, the app ---- */
+.install-card { border: 2px solid var(--color-accent); }
+.install-card__steps { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; font-size: 14px; }

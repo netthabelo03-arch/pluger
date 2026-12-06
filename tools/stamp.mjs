@@ -116,10 +116,42 @@ export function stampIndex(html, block = versionBlock()) {
   return stamped.replace(CSP, `<meta http-equiv="Content-Security-Policy" content="${cspContent(stamped)}">`);
 }
 
+/**
+ * The Run app's page (run/index.html): the same app, started in "run" mode from its own
+ * folder so it installs as its own app with its own name and icon. Every address points
+ * one folder up, and the security policy is worked out again for this page.
+ */
+export function runPage(indexHtml) {
+  const swap = (text, pairs) => pairs.reduce((t, [from, to]) => t.split(from).join(to), text);
+  const page = swap(indexHtml, [
+    ['<html lang="en">', '<html lang="en" data-app="run">'],
+    ['"./src/', '"../src/'], ['"src/', '"../src/'], ["import './src/app.js'", "import '../src/app.js'"],
+    ['href="icons/icon.svg"', 'href="../icons/icon.svg"'],
+    ['<title>Pluger</title>', '<title>Pluger Run</title>'],
+    ['content="Pluger: shop South African brands and makers, vote on new designs, and run safe."', 'content="Pluger Run: record your runs, share your live location, SOS, crews and safe routes."'],
+    ['<link rel="manifest" href="manifest.webmanifest">', [
+      '<link rel="manifest" href="manifest.webmanifest">',
+      '  <link rel="apple-touch-icon" href="../icons/run-180.png">',
+      '  <meta name="apple-mobile-web-app-capable" content="yes">',
+      '  <meta name="mobile-web-app-capable" content="yes">',
+      '  <meta name="apple-mobile-web-app-title" content="Pluger Run">',
+      '  <meta name="apple-mobile-web-app-status-bar-style" content="default">',
+    ].join('\n')],
+    ['<noscript>Pluger needs JavaScript to run.</noscript>', '<noscript>Pluger Run needs JavaScript to run.</noscript>'],
+  ]);
+  if (!page.includes('data-app="run"') || !page.includes("import '../src/app.js'") || page.includes('"./src/')) throw new Error('run/index.html could not be made from index.html');
+  return page.replace(CSP, `<meta http-equiv="Content-Security-Policy" content="${cspContent(page)}">`);
+}
+
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const path = join(ROOT, 'index.html');
   const before = readFileSync(path, 'utf8');
   const after = stampIndex(before);
   if (after !== before) writeFileSync(path, after);
   console.log(after === before ? 'index.html already up to date' : 'index.html stamped');
+  const runPath = join(ROOT, 'run', 'index.html');
+  const run = runPage(after);
+  let runBefore = '';
+  try { runBefore = readFileSync(runPath, 'utf8'); } catch { /* first time */ }
+  if (run !== runBefore) writeFileSync(runPath, run);
 }

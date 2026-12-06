@@ -35,7 +35,7 @@ test('the app itself imports no screen: every screen is loaded when it is opened
   assert.match(app, /import\(`\.\/screens\/\$\{file\}\.js`\)/);
   const core = neededBy(ROOT, 'src/app.js');
   assert.ok(!core.some((p) => p.includes('/screens/')), 'nothing the app starts with pulls in a screen');
-  assert.ok(core.length <= 33, `the app starts with ${core.length} files (budget 33)`);
+  assert.ok(core.length <= 35, `the app starts with ${core.length} files (budget 35)`);
   assert.ok(kb(core) <= 230, `the app starts with ${kb(core)} KB (budget 230)`);
   assert.ok(!core.some((p) => p.endsWith('/legal/content.js')), 'the full legal text is not needed to start');
 });
@@ -80,15 +80,16 @@ test('speed helpers: a screen’s files are asked for once, links are watched, t
     head: { append: (link) => made.push(link.href) },
     createElement: () => ({}),
     getElementById: () => ({ textContent: '{"shop":["src/a.js?v=1","src/b.js?v=2"]}' }),
-    querySelector: () => ({ textContent: '{"imports":{"./src/a.js":"./src/a.js?v=1"}}' }),
-    querySelectorAll: () => [{ getAttribute: () => 'src/app.css?v=3' }],
+    querySelector: () => ({ textContent: '{"imports":{"../src/a.js":"../src/a.js?v=1"}}' }),
+    baseURI: 'https://x.co/pluger/run/',
+    querySelectorAll: () => [{ getAttribute: () => '../src/app.css?v=3' }],
     listeners: {}, addEventListener(type, fn) { this.listeners[type] = fn; },
   };
   assert.deepEqual(screenModules(doc).shop, ['src/a.js?v=1', 'src/b.js?v=2']);
   assert.deepEqual(preloadScreen('shop', doc), ['src/a.js?v=1', 'src/b.js?v=2']);
   assert.deepEqual(preloadScreen('shop', doc), [], 'only once');
   assert.deepEqual(made, ['src/a.js?v=1', 'src/b.js?v=2']);
-  assert.deepEqual(appFiles(doc), ['src/a.js?v=1', 'src/app.css?v=3']);
+  assert.deepEqual(appFiles(doc), ['https://x.co/pluger/src/a.js?v=1', 'https://x.co/pluger/src/app.css?v=3'], 'full addresses, right from the Run app’s folder too');
   const hits = [];
   watchLinks((hash) => hits.push(hash), doc);
   const link = { getAttribute: () => '#/shop/1' };

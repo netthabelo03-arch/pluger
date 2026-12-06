@@ -4,10 +4,11 @@
 // adminRewards     Admin › Launch: the switch and the levels
 
 import { listRuns } from '../community/runs.js';
-import { listShoes, addShoe, retireShoe, checkShoe, shoeTotals, wear, wearText, wearing, setWearing, shoeLink, canWriteTag, writeTag, DEFAULT_RETIRE_KM, RUN_EXTRAS_OPEN } from '../community/shoes.js';
+import { listShoes, addShoe, retireShoe, checkShoe, shoeTotals, wear, wearText, wornPair, wearShoe, shoeLink, canWriteTag, writeTag, DEFAULT_RETIRE_KM, runExtrasOpen } from '../community/shoes.js';
 import { myReward, rewardSettings, setRewardsOn, setRewardLevels, checkLevels, rewardText, progressText, levelFor, MAX_PCT, COMMISSION_PCT } from '../community/rewards.js';
 import { friendlyAuthError } from '../auth/errors.js';
 import { loadViewer } from '../viewer.js';
+import { isInstalled, isIos } from '../mode.js';
 import { topBar, tabBar } from '../shell.js';
 import { el, messageBox, whileBusy, confirmDialog } from '../dom.js';
 
@@ -15,7 +16,7 @@ const km = (metres) => (metres / 1000).toFixed(1).replace(/\.0$/, '');
 
 /** Run safe: what the runner has earned and how far to the next level. Empty while rewards are off. */
 export async function rewardCard(userId) {
-  if (!userId || !RUN_EXTRAS_OPEN) return [];
+  if (!userId || !runExtrasOpen()) return [];
   const reward = await myReward(userId);
   if (!reward) return [];
   const { next } = levelFor(reward.this_metres, reward.levels);
@@ -31,7 +32,6 @@ export async function rewardCard(userId) {
 
 /** Admin › Launch: put runner rewards online, and set the levels. */
 export async function adminRewards() {
-  if (!RUN_EXTRAS_OPEN) return el('span', { hidden: '' }); // waits for the Run safe app
   const { on, levels } = await rewardSettings();
   const message = messageBox();
   const button = el('button', { type: 'button', class: on ? 'button button--quiet' : 'button button--primary', text: on ? 'Take runner rewards offline' : 'Put runner rewards online' });
@@ -71,29 +71,45 @@ export async function adminRewards() {
   ]);
 }
 
-/** What a shoe tag opens: choose that pair, then go to the run screen. */
+/**
+ * What a shoe tag opens. The pair is put on (kept with the account). Inside the installed
+ * app the run screen opens. In a browser (an iPhone opens tags in Safari) the runner is told
+ * the pair is on and to open the app.
+ */
 export async function renderShoeTag({ session, navigate, route }) {
-  if (!RUN_EXTRAS_OPEN) { navigate('#/run'); return []; }
-  const shoes = await listShoes(session.user.id).catch(() => []);
+  if (!runExtrasOpen()) { navigate('#/run'); return []; }
+  const userId = session.user.id;
+  const [{ profile }, shoes] = await Promise.all([loadViewer(session), listShoes(userId).catch(() => [])]);
   const shoe = shoes.find((s) => s.id === route.id && !s.retired);
-  if (shoe) { setWearing(session.user.id, shoe.id); navigate('#/run/record'); } else navigate('#/run/shoes');
-  return [];
+  if (!shoe) { navigate('#/run/shoes'); return []; }
+  await wearShoe(userId, shoe.id).catch(() => {});
+  if (isInstalled()) { navigate('#/run/record'); return []; }
+  return [
+    topBar({ profile, session }),
+    el('h1', { class: 'title', text: `${shoe.name} is on` }),
+    el('p', { class: 'lead', text: 'Your next run counts on this pair.' }),
+    el('p', { class: 'message message--success', text: 'Open Pluger Run from your home screen and start your run. Or start it here.' }),
+    el('a', { href: '#/run/record', class: 'button button--primary', text: 'Start a run here' }),
+    el('a', { href: '#/run/shoes', class: 'text-link', text: 'My shoes' }),
+    tabBar('home'),
+  ];
 }
 
 export async function renderShoes({ session, navigate }) {
-  if (!RUN_EXTRAS_OPEN) { navigate('#/run'); return []; }
+  if (!runExtrasOpen()) { navigate('#/run'); return []; }
   const userId = session.user.id;
-  const [{ profile }, shoes, runs] = await Promise.all([loadViewer(session), listShoes(userId), listRuns(userId).catch(() => [])]);
+  const [{ profile, admin }, shoes, runs] = await Promise.all([loadViewer(session), listShoes(userId), listRuns(userId).catch(() => [])]);
   const bar = topBar({ profile, session });
   const pairs = shoeTotals(shoes, runs);
-  let on = wearing(userId);
-  if (on && !pairs.some((p) => p.id === on && !p.retired)) { on = null; setWearing(userId, null); }
+  const on = wornPair(shoes)?.id ?? null;
   const message = messageBox();
 
   const card = (pair) => {
     const w = wear(pair);
     const choose = el('button', { type: 'button', class: pair.id === on ? 'button button--primary' : 'button button--quiet', text: pair.id === on ? 'Wearing these ✓' : 'Wear these for my next run' });
-    choose.addEventListener('click', () => { setWearing(userId, pair.id === on ? null : pair.id); window.location.reload(); });
+    choose.addEventListener('click', () => whileBusy(choose, 'Saving…', async () => {
+      try { await wearShoe(userId, pair.id === on ? null : pair.id); window.location.reload(); } catch (e) { message.show(friendlyAuthError(e)); }
+    }));
     const link = shoeLink(pair.id);
     const tagNote = el('span', { class: 'line__meta' });
     const tag = el('button', { type: 'button', class: 'text-link', text: canWriteTag() ? 'Put this pair on a tag' : 'Copy the link for a tag' });
@@ -102,12 +118,12 @@ export async function renderShoes({ session, navigate }) {
         tagNote.textContent = 'Hold the tag against the back of your phone…';
         try { await writeTag(link); tagNote.textContent = 'Done. Stick the tag in the shoe; tap the phone on it to start a run in this pair.'; } catch { tagNote.textContent = 'The tag was not written. Switch NFC on, allow it for Pluger, and try again.'; }
       } else {
-        try { await navigator.clipboard.writeText(link); tagNote.textContent = 'Link copied. Writing a tag from this page needs Chrome on an Android phone; any NFC app can write this link to a tag too.'; } catch { tagNote.textContent = link; }
+        try { await navigator.clipboard.writeText(link); tagNote.textContent = isIos() ? 'Link copied. Open a free NFC app (such as NFC Tools), choose Write › URL, paste the link and hold the tag to the top of your iPhone. After that, just tap your iPhone on the shoe.' : 'Link copied. Writing a tag from this page needs Chrome on an Android phone; any NFC app can write this link to a tag too.'; } catch { tagNote.textContent = link; }
       }
     });
     const retire = el('button', { type: 'button', class: 'text-link', text: pair.retired ? 'Bring back' : 'Retire this pair' });
     retire.addEventListener('click', () => whileBusy(retire, 'Saving…', async () => {
-      try { await retireShoe(userId, pair.id, !pair.retired); if (pair.id === on) setWearing(userId, null); window.location.reload(); } catch (e) { message.show(friendlyAuthError(e)); }
+      try { await retireShoe(userId, pair.id, !pair.retired); window.location.reload(); } catch (e) { message.show(friendlyAuthError(e)); }
     }));
     return el('div', { class: `shoe-card${pair.retired ? ' shoe-card--retired' : ''}` }, [
       el('div', { class: 'shoe-card__head' }, [el('b', { text: pair.name }), el('span', { class: 'shoe-card__km', text: `${km(pair.metres)} km` })]),
@@ -135,7 +151,7 @@ export async function renderShoes({ session, navigate }) {
     nameError.textContent = check.errors.name ?? ''; lifeError.textContent = check.errors.retireKm ?? '';
     if (!check.ok) return;
     whileBusy(add, 'Adding…', async () => {
-      try { const id = await addShoe(userId, check.value); if (!on) setWearing(userId, id); window.location.reload(); } catch (e) { message.show(friendlyAuthError(e)); }
+      try { const id = await addShoe(userId, check.value); if (!on) await wearShoe(userId, id); window.location.reload(); } catch (e) { message.show(friendlyAuthError(e)); }
     });
   });
 
@@ -148,6 +164,7 @@ export async function renderShoes({ session, navigate }) {
     ...(pairs.length ? pairs.map(card) : [el('p', { class: 'message message--warning', text: 'No pairs yet. Add your first pair below.' })]),
     el('h2', { class: 'section-title', text: 'Add a pair' }),
     form,
+    ...(admin ? [await adminRewards()] : []),
     el('p', { class: 'field__hint', text: 'About tags: a tag is a small NFC sticker you put under the insole or on the tongue. It needs no battery. It tells Pluger which pair you are wearing; your phone’s GPS still measures the run.' }),
     tabBar('home'),
   ];

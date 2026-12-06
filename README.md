@@ -257,7 +257,7 @@ Before every upload: `npm test`, then `npm run stamp` if any file in `src/` chan
 
 ## Sprint 16: my shoes and runner rewards (merged 6 Dec, SWITCHED OFF)
 
-**Switched off on 6 Dec 2026** by `RUN_EXTRAS_OPEN = false` in `src/community/shoes.js`: no My shoes link or screen, no shoe on a run, no reward card, no reward at checkout and no admin button. Both wait for Run safe to become an app by itself. The code and the database part stay in place; set the switch to `true` to bring them back.
+**In the shop these are switched off** (6 Dec 2026): no My shoes link or screen, no shoe on a run, no reward card and no admin button. They live in the Pluger Run app only (Sprint 17, `runExtrasOpen()` in `src/community/shoes.js`).
 
 - **My shoes** (`#/run/shoes`): a runner adds each pair, chooses the pair for the next run, and Pluger counts the kilometres on it and warns when it is worn out (600 km unless changed).
 - **Shoe tag:** a pair's link (`#/run/shoe/<id>`) can be written to an NFC sticker in the shoe. Tapping the phone on it opens Pluger with that pair chosen and goes to the run screen. Writing the tag from the page works in Chrome on Android; elsewhere the link is copied for any NFC app. The phone's GPS still measures the run.
@@ -271,4 +271,17 @@ Before every upload: `npm test`, then `npm run stamp` if any file in `src/` chan
 ## Later (decided 6 Dec 2026)
 
 - **Run safe becomes an app by itself**, some time after going live: its own app for runs, shoes, tags and rewards. An app is also what lets iPhones read shoe tags and lets a motion pod or tracker talk to Pluger. It is on the admin to-do list.
+
+## Sprint 17 (branch `sprint-17-run-app`, not merged): Pluger Run, Run safe as an app by itself
+
+- **What:** the same code started in "run" mode from its own folder, `run/index.html`, so it installs as its own app, **Pluger Run**, with its own name, icon and home screen. Address: `<site>/run/`. Nothing in the shop links to it yet.
+- **In the app:** Home is Run safe. Tabs: Run, My runs, Shoes, SOS, Profile. Shop screens are not there (they go back to Run). The menu has a link to the Pluger shop. Same accounts and database as the shop.
+- **My shoes and runner rewards** show in this app only (`src/mode.js`, `runExtrasOpen()`). Admins set the reward levels and the on/off button at the bottom of My shoes. A reward earned here is used at checkout in the shop.
+- **iPhone and Android:**
+  - Install: Android (Chrome) gets an Install button; iPhone (Safari) is shown the three steps (Share, Add to Home Screen, Add). `run/manifest.webmanifest` and PNG icons (`icons/run-*.png`) for both.
+  - Shoe tags: both phones open the tag's link when tapped on it (an iPhone opens it in Safari). The pair being worn is kept with the account (`shoes.worn_at`), not on the phone, so a tap in Safari is seen by the installed app. Android Chrome can also write the tag from the page; iPhone users are told to write it with a free NFC app.
+  - One service worker (`sw.js`) serves both apps, so Pluger Run is also saved on the phone and opens offline.
+- **Made by:** `tools/stamp.mjs` writes `run/index.html` from `index.html` every time it runs (same versions, addresses one folder up, its own security policy).
+- **Database:** `supabase/055_shoe_worn.sql` (the pair being worn). Run it before this branch goes live.
+- **Still needs a real app in the stores for:** reading or writing tags inside the app on iPhone, a motion pod or tracker over Bluetooth on iPhone, and recording a run with the screen off.
 

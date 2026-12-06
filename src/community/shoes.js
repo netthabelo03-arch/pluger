@@ -6,11 +6,11 @@
 
 import { getClient } from '../auth/client.js';
 import { isConfigured } from '../config.js';
+import { isRunApp } from '../mode.js';
 
-// Switched off (6 Dec 2026): My shoes and runner rewards wait for Run safe to become an app
-// by itself. While this is false nothing about shoes or rewards shows anywhere: no link, no
-// screen, no admin button, and runs are saved without a pair. Set it to true to bring both back.
-export const RUN_EXTRAS_OPEN = false;
+// My shoes and runner rewards live in the Pluger Run app only (decided 6 Dec 2026). In the
+// shop nothing about them shows: no link, no screen, and runs are saved without a pair.
+export const runExtrasOpen = (doc = globalThis.document) => isRunApp(doc);
 
 export const DEFAULT_RETIRE_KM = 600;
 export const SHOES_KEY = 'pluger.shoes.v1';
@@ -51,15 +51,17 @@ export function wearText(shoe) {
   return `${w.left} km left of ${shoe.retire_km}.`;
 }
 
-/** The pair the runner is wearing now, remembered on this phone. */
-const wearingKey = (userId) => `pluger.shoe.${userId}`;
-export function wearing(userId, store = globalThis.localStorage, open = RUN_EXTRAS_OPEN) { if (!open) return null; try { return store.getItem(wearingKey(userId)) || null; } catch { return null; } }
-export function setWearing(userId, shoeId, store = globalThis.localStorage) {
-  try { if (shoeId) store.setItem(wearingKey(userId), shoeId); else store.removeItem(wearingKey(userId)); } catch { /* private mode */ }
+/**
+ * The pair being worn: the one put on most recently (kept with the account, so a tag tapped
+ * in Safari on an iPhone is seen by the installed app). null when none is on.
+ */
+export function wornPair(shoes) {
+  const on = shoes.filter((s) => !s.retired && s.worn_at).sort((a, b) => String(b.worn_at).localeCompare(String(a.worn_at)));
+  return on[0] ?? null;
 }
 
 /** The link a shoe tag holds: opens Pluger with this pair chosen. */
-export const shoeLink = (shoeId, loc = globalThis.location) => `${loc.origin}${loc.pathname}#/run/shoe/${shoeId}`;
+export const shoeLink = (shoeId, loc = globalThis.location) => `${loc.origin}${loc.pathname.replace(/index\.html$/, '')}#/run/shoe/${shoeId}`;
 
 /** Can this phone's browser write a tag? (Chrome on Android.) */
 export const canWriteTag = (win = globalThis.window) => Boolean(win && 'NDEFReader' in win);
@@ -81,13 +83,15 @@ export function createDemoShoes(store = globalThis.localStorage) {
       d[userId] = [...(d[userId] ?? []), shoe]; put(d);
       return shoe.id;
     },
-    async retire(userId, id, retired) { const d = load(); d[userId] = (d[userId] ?? []).map((s) => (s.id === id ? { ...s, retired } : s)); put(d); },
+    async retire(userId, id, retired) { const d = load(); d[userId] = (d[userId] ?? []).map((s) => (s.id === id ? { ...s, retired, ...(retired ? { worn_at: null } : {}) } : s)); put(d); },
+    /** Put this pair on (or take every pair off with id null). */
+    async wear(userId, id) { const d = load(); d[userId] = (d[userId] ?? []).map((s) => ({ ...s, worn_at: s.id === id ? new Date().toISOString() : null })); put(d); },
   };
 }
 const supabaseShoes = {
   async list() {
     const client = await getClient();
-    const { data, error } = await client.from('shoes').select('id, name, retire_km, retired, created_at').order('created_at', { ascending: false });
+    const { data, error } = await client.from('shoes').select('id, name, retire_km, retired, created_at, worn_at').order('created_at', { ascending: false });
     if (error) throw error;
     return data ?? [];
   },
@@ -99,7 +103,15 @@ const supabaseShoes = {
   },
   async retire(_userId, id, retired) {
     const client = await getClient();
-    const { error } = await client.from('shoes').update({ retired }).eq('id', id);
+    const { error } = await client.from('shoes').update(retired ? { retired, worn_at: null } : { retired }).eq('id', id);
+    if (error) throw error;
+  },
+  async wear(userId, id) {
+    const client = await getClient();
+    const off = await client.from('shoes').update({ worn_at: null }).eq('user_id', userId).not('worn_at', 'is', null);
+    if (off.error) throw off.error;
+    if (!id) return;
+    const { error } = await client.from('shoes').update({ worn_at: new Date().toISOString() }).eq('id', id);
     if (error) throw error;
   },
 };
@@ -108,3 +120,6 @@ const use = () => (isConfigured() ? supabaseShoes : (demo ??= createDemoShoes())
 export const listShoes = (userId) => use().list(userId);
 export const addShoe = (userId, value) => use().add(userId, value);
 export const retireShoe = (userId, id, retired = true) => use().retire(userId, id, retired);
+export const wearShoe = (userId, id) => use().wear(userId, id);
+/** The id of the pair being worn, or null. Never throws. Always null outside the Run app. */
+export const wearingNow = async (userId) => (runExtrasOpen() ? wornPair(await listShoes(userId).catch(() => []))?.id ?? null : null);

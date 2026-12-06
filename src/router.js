@@ -137,6 +137,10 @@ export function hashFor(route) {
     case 'run-contacts': return '#/run/contacts';
     case 'run-activity': return '#/run/activity';
     case 'run-record': return '#/run/record';
+    case 'run-shoes': return '#/run/shoes';
+    case 'run-shoe': return `#/run/shoe/${route.id}`;
+    case 'sell-special': return '#/sell/special';
+    case 'sell-advert': return '#/sell/advert';
     case 'run-activity-one': return `#/run/activity/${route.id}`;
     case 'live': return `#/live/${route.id}`;
     case 'circle': return `#/circle/${route.id}`;

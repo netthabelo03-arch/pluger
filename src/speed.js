@@ -41,14 +41,17 @@ export function watchLinks(onIntent, doc = globalThis.document) {
   for (const type of ['pointerdown', 'touchstart', 'mouseover', 'focusin']) doc.addEventListener(type, handle, { passive: true, capture: true });
 }
 
-/** Every versioned app file listed in index.html. */
+/** A file's full address, whichever folder the page is in. */
+const absolute = (url, doc) => { try { return new URL(url, doc.baseURI).href; } catch { return url.replace(/^\.\//, ''); } };
+
+/** Every versioned app file listed in index.html, as full addresses. */
 export function appFiles(doc = globalThis.document) {
   const files = new Set();
   try {
     const map = JSON.parse(doc.querySelector('script[type="importmap"]')?.textContent ?? '{}');
-    for (const url of Object.values(map.imports ?? {})) files.add(url.replace(/^\.\//, ''));
+    for (const url of Object.values(map.imports ?? {})) files.add(absolute(url, doc));
   } catch { /* no list: nothing to save */ }
-  for (const link of doc.querySelectorAll('link[rel="stylesheet"][href^="src/"]')) files.add(link.getAttribute('href'));
+  for (const link of doc.querySelectorAll('link[rel="stylesheet"][href*="src/"]')) files.add(absolute(link.getAttribute('href'), doc));
   return [...files];
 }
 
