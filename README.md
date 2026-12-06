@@ -324,3 +324,8 @@ Before every upload: `npm test`, then `npm run stamp` if any file in `src/` chan
 - **Light or dark** moved from the bottom bar to a round button at the top right (the shop only; Pluger Run keeps it in its bar).
 - The greeting line is shared: `src/screens/greet.js`.
 - **Tests:** `docs/sprint-22-test-cases.md`.
+
+## Sprint 23 (merged 6 Dec 2026): icons fill the tile
+
+- Both app icons are now a gold tile with a black picture that fills it: the bag with a P for Pluger, the pin with the heartbeat for Pluger Run. iPhone and browser icons fill the tile; Android's maskable icons keep the picture inside the safe circle so it is not cut.
+- The small marks in the top bar are unchanged (gold on the page colour).
