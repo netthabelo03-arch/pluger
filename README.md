@@ -314,3 +314,13 @@ Before every upload: `npm test`, then `npm run stamp` if any file in `src/` chan
 ## Sprint 21 (merged 6 Dec 2026): Pluger Run icon with a heartbeat
 
 - The Pluger Run icon keeps the pin that is a plug, and a heartbeat line now runs inside the pin into the P. Same places as before: home-screen icon, browser tab, top-bar mark.
+
+## Sprint 22 (branch `sprint-22-shop-salons`, not merged): products and salons apart
+
+- **Bottom bar:** Shop, Salons, Bag, Orders, Sell. Log in opens Shop, which holds only products.
+- **Salons tab (`#/salons`, `src/screens/salons.js`):** the greeting, a search for salons or a style, salon specials, your next booking, and the salons to book. A salon's page and the booking screens mark the Salons tab.
+- **Search** (`#/search`) is products only and is reached from the search box on Shop.
+- **Specials** are split: `specialsRow({ salons: false })` on Shop, `specialsRow({ salons: true })` on Salons.
+- **Light or dark** moved from the bottom bar to a round button at the top right (the shop only; Pluger Run keeps it in its bar).
+- The greeting line is shared: `src/screens/greet.js`.
+- **Tests:** `docs/sprint-22-test-cases.md`.

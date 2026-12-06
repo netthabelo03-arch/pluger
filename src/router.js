@@ -44,6 +44,7 @@
 //   #/saved                products I saved and shops I follow
 //   #/book/<shop>/<service> book a salon service (choose stylist, day, time)
 //   #/booking/<id>         one salon booking
+//   #/salons               the Salons tab: only salons, with their own search
 //   #/bookings             my salon bookings
 //   #/sell/service/new|<id> add or change a salon service; #/sell/details salon details
 //   #/sell/advert          make an advert picture to post on social media
@@ -56,7 +57,7 @@ import { isCategory } from './market/catalog.js';
 
 const HOME = { screen: 'home' };
 
-const SINGLE_SCREENS = ['signup', 'signin', 'forgot', 'new-password', 'profile', 'terms', 'seller-terms', 'returns', 'privacy', 'search', 'bag', 'checkout', 'sell', 'admin', 'studio', 'run', 'orders', 'saved', 'bookings'];
+const SINGLE_SCREENS = ['signup', 'signin', 'forgot', 'new-password', 'profile', 'terms', 'seller-terms', 'returns', 'privacy', 'search', 'bag', 'checkout', 'sell', 'admin', 'studio', 'run', 'orders', 'saved', 'bookings', 'salons'];
 const ID = /^[\w-]{1,64}$/;
 
 /** Screens that only a signed-in person may open. */

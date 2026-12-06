@@ -66,16 +66,18 @@ export function specialButton({ title, about, content, id }) {
 }
 
 /** Home: one "On special this week" button that opens a small poster per shop or salon. Empty when nothing is on special. */
-export async function specialsRow() {
-  const specials = (await runningSpecials()).slice(0, 8);
+export async function specialsRow({ salons = null } = {}) {
+  const specials = (await runningSpecials()).slice(0, 24);
   if (!specials.length) return [];
   const shops = await Promise.all(specials.map((s) => getShop(s.shop_id).catch(() => null)));
-  const posters = specials.map((s, i) => [s, shops[i]]).filter(([, shop]) => shop?.status === 'approved')
-    .map(([s, shop]) => specialPoster(shop, s, { small: true, href: `#/shop/${shop.id}` }));
+  // salons: true = only salons (the Salons tab), false = only shops (the Shop tab), null = both.
+  const posters = specials.map((s, i) => [s, shops[i]]).filter(([, shop]) => shop?.status === 'approved' && (salons === null || (shop.kind === 'salon') === salons))
+    .slice(0, 8).map(([s, shop]) => specialPoster(shop, s, { small: true, href: `#/shop/${shop.id}` }));
   if (!posters.length) return [];
+  const word = salons ? 'salon' : 'shop';
   return specialButton({
-    id: 'home-specials', title: 'On special this week',
-    about: `${posters.length} shop${posters.length === 1 ? '' : 's'} · ends Sunday 23:59`,
+    id: 'home-specials', title: salons ? 'Salon specials this week' : 'On special this week',
+    about: `${posters.length} ${word}${posters.length === 1 ? '' : 's'} · ends Sunday 23:59`,
     content: [el('div', { class: 'special-row' }, posters)],
   });
 }

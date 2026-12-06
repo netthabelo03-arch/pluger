@@ -284,6 +284,6 @@ export async function renderShop({ session, route, navigate }) {
     ]),
     el('div', { class: 'shop-tabs', role: 'tablist', 'aria-label': shop.name }, tabs),
     panelBox,
-    tabBar('search'),
+    tabBar(shop.kind === 'salon' ? 'salons' : 'home'),
   ];
 }

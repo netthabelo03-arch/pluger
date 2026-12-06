@@ -52,7 +52,7 @@ test('the bottom bar fills the width on phones and computers', () => {
   const css = readFileSync(new URL('../src/app.css', import.meta.url), 'utf8');
   assert.doesNotMatch(css, /\.tabbar \{ left: 50%/, 'no floating bar on big screens');
   assert.match(css, /\.tabbar__tab \{\n\s*flex: 1 1 0;/);
-  assert.match(readFileSync(new URL('../src/shell.js', import.meta.url), 'utf8'), /concat\(themeButton\(\)\)/);
+  assert.match(readFileSync(new URL('../src/shell.js', import.meta.url), 'utf8'), /themeButton\(\{ top: true \}\)/);
 });
 
 test('admin to-dos: add, tick, untick, delete; open ones first', async () => {

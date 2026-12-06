@@ -109,7 +109,7 @@ export async function renderBook({ session, route, navigate }) {
       el('h1', { class: 'empty__title', text: 'This service can’t be booked' }),
       el('p', { class: 'empty__text', text: 'The salon may have changed it, or isn’t taking bookings on Pluger right now.' }),
       el('a', { href: shop ? `#/shop/${shop.id}` : '#/', class: 'button button--primary', text: shop ? 'Back to the salon' : 'Back to Home' }),
-    ]), tabBar('search')];
+    ]), tabBar('salons')];
   }
 
   const days = bookingDays().filter((d) => hoursOf(shop)[d.dow]);
@@ -258,7 +258,7 @@ export async function renderBook({ session, route, navigate }) {
     el('p', { class: 'field__hint', text: 'Move or cancel up to 24 hours before. If you miss two bookings at a salon without cancelling, you can’t book there for 30 days.' }),
     message.node,
     go,
-    tabBar('search'),
+    tabBar('salons'),
   ];
 }
 

@@ -68,7 +68,7 @@ test('only addresses inside the app are remembered for after log-in', () => {
 });
 
 test('the tab bar matches the Pluger screens; every tab works', () => {
-  assert.deepEqual(tabs().map((t) => t.text), ['Home', 'Search', 'Bag', 'Orders', 'Sell']);
+  assert.deepEqual(tabs().map((t) => t.text), ['Shop', 'Salons', 'Bag', 'Orders', 'Sell']);
   assert.deepEqual(tabs().filter((t) => !t.href).map((t) => t.id), []);
 });
 
@@ -94,4 +94,26 @@ test('the menu (as in Pulsespot) lists the person’s pages; Admin only for admi
   assert.deepEqual(menuLinks({ role: 'buyer' }, false).map((l) => l.text), ['Profile', 'My orders', 'My bookings', 'Saved', 'Studio', 'Run safe'], 'no shop link for buyers');
   assert.deepEqual(menuLinks({ role: 'seller' }, true).map((l) => l.text), ['Profile', 'My shop', 'Wallet', 'My orders', 'My bookings', 'Saved', 'Studio', 'Run safe', 'Admin']);
   assert.equal(menuLinks(null, true).at(-1).href, '#/admin');
+});
+
+test('salons have their own tab and address', async () => {
+  const { parseRoute, hashFor } = await import('../src/router.js');
+  assert.deepEqual(parseRoute('#/salons'), { screen: 'salons' });
+  assert.equal(hashFor({ screen: 'salons' }), '#/salons');
+  assert.equal(tabs().find((t) => t.id === 'salons').href, '#/salons');
+  assert.equal(tabs()[0].href, '#/');
+});
+
+test('salons tab: the next booking is the soonest one still to come', async () => {
+  const { nextBooking, dayText } = await import('../src/screens/salons.js');
+  const now = Date.parse('2026-12-06T10:00:00Z');
+  const list = [
+    { id: 'old', status: 'booked', starts_at: '2026-12-01T08:00:00Z', ends_at: '2026-12-01T09:00:00Z' },
+    { id: 'later', status: 'booked', starts_at: '2026-12-12T08:00:00Z', ends_at: '2026-12-12T09:00:00Z' },
+    { id: 'soon', status: 'requested', starts_at: '2026-12-08T07:00:00Z', ends_at: '2026-12-08T11:00:00Z' },
+    { id: 'gone', status: 'cancelled', starts_at: '2026-12-07T07:00:00Z', ends_at: '2026-12-07T08:00:00Z' },
+  ];
+  assert.equal(nextBooking(list, now).id, 'soon');
+  assert.equal(nextBooking([], now), null);
+  assert.match(dayText('2026-12-08T07:00:00Z'), /Tue.*8.*Dec/);
 });

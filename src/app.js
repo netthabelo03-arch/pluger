@@ -65,6 +65,7 @@ export const SCREENS = {
   book: ['salon', 'renderBook'],
   booking: ['salon', 'renderBooking'],
   bookings: ['salon', 'renderMyBookings'],
+  salons: ['salons', 'renderSalons'],
   'sell-bookings': ['salon', 'renderSalonBookings'],
   'sell-salon': ['salon', 'renderSalonSetup'],
   'sell-plan': ['salon', 'renderSalonPlan'],

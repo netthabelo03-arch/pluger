@@ -12,6 +12,9 @@ import { readBag, bagCount } from './market/bag.js';
 
 const ICONS = {
   home: '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"></path>',
+  shop: '<path d="M5 8h14l-1 12H6z"></path><path d="M9 8V6a3 3 0 0 1 6 0v2"></path>',
+  salons: '<circle cx="7" cy="7" r="2.5"></circle><circle cx="7" cy="17" r="2.5"></circle><path d="M9 8.5L20 18M9 15.5L20 6"></path>',
+  cart: '<path d="M3 4h2l2.5 11h10L20 7H6.2"></path><circle cx="9" cy="19" r="1.4"></circle><circle cx="17" cy="19" r="1.4"></circle>',
   search: '<circle cx="11" cy="11" r="7"></circle><path d="M20 20l-4-4"></path>',
   bag: '<path d="M5 8h14l-1 12H6z"></path><path d="M9 8V6a3 3 0 0 1 6 0v2"></path>',
   orders: '<path d="M3 7l9-4 9 4v10l-9 4-9-4z"></path><path d="M3 7l9 4 9-4M12 11v10"></path>',
@@ -41,9 +44,10 @@ export function tabs() {
     ];
   }
   return [
-    { id: 'home', text: 'Home', href: '#/' },
-    { id: 'search', text: 'Search', href: '#/search' },
-    { id: 'bag', text: 'Bag', href: '#/bag' },
+    // Shop is the first page (products only); salons have their own tab. Search sits at the top of each.
+    { id: 'home', text: 'Shop', href: '#/', icon: 'shop' },
+    { id: 'salons', text: 'Salons', href: '#/salons' },
+    { id: 'bag', text: 'Bag', href: '#/bag', icon: 'cart' },
     { id: 'orders', text: 'Orders', href: '#/orders' },
     { id: 'sell', text: 'Sell', href: '#/sell' },
   ];
@@ -249,7 +253,7 @@ export function sideNav({ profile, session, admin = false }) {
  */
 export function topBar({ profile, session, admin = null }) {
   if (!session) {
-    return el('header', { class: 'topbar' }, [brand(), el('a', { href: '#/signin', class: 'button button--primary button--small', text: 'Log in' })]);
+    return el('header', { class: 'topbar' }, [brand(), topRight(el('a', { href: '#/signin', class: 'button button--primary button--small', text: 'Log in' }))]);
   }
   const name = displayName(profile, session);
   const button = el('button', {
@@ -308,7 +312,12 @@ export function topBar({ profile, session, admin = null }) {
   button.addEventListener('click', () => (list.hidden ? open() : close()));
   logOutButton(logOut, error, close);
 
-  return el('header', { class: 'topbar' }, [brand(), menu]);
+  return el('header', { class: 'topbar' }, [brand(), topRight(menu)]);
+}
+
+/** The right side of the top bar: in the shop, the light or dark button sits before the account button. */
+function topRight(last) {
+  return isRunApp() ? last : el('div', { class: 'topbar__right' }, [themeButton({ top: true }), last]);
 }
 
 /** A strip saying accounts are demo accounts, while Supabase is not connected. */
@@ -319,8 +328,10 @@ export function demoStrip() {
 
 /** The tab bar at the bottom, with the current tab marked. */
 export function tabBar(current) {
+  // Product search and product pages belong to the Shop tab.
+  if (current === 'search' && !isRunApp()) current = 'home';
   return el('nav', { class: 'tabbar', 'aria-label': 'Main' }, tabs().map((tab) => {
-    const content = [icon(ICONS[tab.id], 24), el('span', { text: tab.text })];
+    const content = [icon(ICONS[tab.icon ?? tab.id], 24), el('span', { text: tab.text })];
     if (!tab.href) {
       return el('span', { class: 'tabbar__tab tabbar__tab--soon', title: `Coming in Sprint ${tab.sprint}`, 'aria-disabled': 'true' }, content);
     }
@@ -342,15 +353,18 @@ export function tabBar(current) {
       link.append(badge);
     }
     return link;
-  }).concat(themeButton()));
+  }).concat(isRunApp() ? [themeButton()] : []));
 }
 
-/** Light or dark, the last item of the bottom bar. Shows the look you'd switch to. */
-function themeButton() {
-  const button = el('button', { type: 'button', class: 'tabbar__tab tabbar__theme' });
+/**
+ * Light or dark. Shows the look you'd switch to. In the shop it is the round button at the
+ * top right, next to the account button; in Pluger Run it is the last item of the bottom bar.
+ */
+function themeButton({ top = false } = {}) {
+  const button = el('button', { type: 'button', class: top ? 'theme-toggle' : 'tabbar__tab tabbar__theme' });
   const draw = () => {
     const dark = document.documentElement.dataset.theme === 'dark';
-    button.replaceChildren(icon(ICONS[dark ? 'sun' : 'moon'], 24), el('span', { text: dark ? 'Light' : 'Dark' }));
+    button.replaceChildren(icon(ICONS[dark ? 'sun' : 'moon'], top ? 20 : 24), ...(top ? [] : [el('span', { text: dark ? 'Light' : 'Dark' })]));
     button.setAttribute('aria-label', dark ? 'Switch to light mode' : 'Switch to dark mode');
     button.setAttribute('aria-pressed', String(dark));
   };

@@ -35,6 +35,10 @@ body.guest-screen .app { padding-bottom: 32px; }
 .brand__name { font-family: var(--font-heading); font-weight: 900; font-stretch: 125%; font-size: 24px; letter-spacing: -0.5px; }
 
 .topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; }
+.topbar__right { display: flex; align-items: center; gap: 10px; }
+/* Light or dark, the round button next to the account button. */
+.theme-toggle { width: 44px; height: 44px; border-radius: 50%; display: flex; align-items: center; justify-content: center; border: 1px solid var(--color-line-strong); background: transparent; color: var(--color-text); cursor: pointer; }
+.theme-toggle:hover { border-color: var(--color-accent-line); }
 .avatar {
   width: 44px; height: 44px; border-radius: 50%;
   display: flex; align-items: center; justify-content: center;
@@ -979,6 +983,15 @@ button.avatar { border: 0; cursor: pointer; font-family: var(--font-heading); }
 .plan-card__perk::before { content: '✓'; position: absolute; left: 2px; top: 0; font-weight: 900; color: var(--color-link); }
 .plan-card--dark .plan-card__perk::before { color: #D4AF37; }
 
+.salon-list { display: flex; flex-direction: column; gap: 10px; }
+.salon-line { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: var(--radius-card); border: 1px solid var(--color-line); background: var(--color-panel); color: var(--color-text); text-decoration: none; }
+.salon-line:hover { border-color: var(--color-accent-line); }
+.salon-line .salon-card__logo { flex: 0 0 48px; }
+.salon-line__text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.salon-line__name { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.salon-line__hours { font-size: 13px; font-weight: 600; color: var(--color-success-text); }
+.salon-line__go { padding: 9px 16px; border-radius: 999px; background: var(--color-accent); color: #0D0D0D; font-size: 14px; font-weight: 700; }
+.next-booking__tag { font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--color-text-muted); }
 .salon-row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(200px, 220px); gap: 10px; overflow-x: auto; padding-bottom: 6px; scrollbar-width: thin; }
 .salon-card { display: flex; flex-direction: column; gap: 4px; padding: 14px; border-radius: var(--radius-card); border: 1px solid var(--color-line); background: var(--color-panel); color: var(--color-text); text-decoration: none; }
 .salon-card__top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 6px; }

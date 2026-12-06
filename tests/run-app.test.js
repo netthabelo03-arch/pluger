@@ -31,7 +31,7 @@ test('in the Run app, Home is Run safe and the shop’s screens are not there', 
 });
 
 test('the shop keeps its own tabs and menu (this test runs outside the Run app)', () => {
-  assert.deepEqual(tabs().map((t) => t.id), ['home', 'search', 'bag', 'orders', 'sell']);
+  assert.deepEqual(tabs().map((t) => t.id), ['home', 'salons', 'bag', 'orders', 'sell']);
   assert.equal(menuLinks(null, false)[0].href, '#/profile');
   const shell = read('src/shell.js');
   assert.match(shell, /\{ id: 'home', text: 'Run', href: '#\/' \},\n\s+\{ id: 'activity', text: 'My runs', href: '#\/run\/activity' \},\n\s+\{ id: 'shoes', text: 'Shoes', href: '#\/run\/shoes' \},\n\s+\{ id: 'contacts', text: 'SOS', href: '#\/run\/contacts' \},\n\s+\{ id: 'profile', text: 'Profile', href: '#\/profile' \},/);
