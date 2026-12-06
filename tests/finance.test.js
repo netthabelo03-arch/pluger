@@ -132,9 +132,10 @@ test('the spreadsheet has Summary, Entries and Months, with real numbers, dates 
   assert.equal(summary.rows[0][0].v, 'Pluger finance');
   assert.match(summary.rows[1][0].v, /^Dec 2026 · made on 5 Dec 2026$/);
   assert.deepEqual(summary.rows[7][1], { v: 939, s: 'moneyBold', f: 'SUM(Entries!E2:E7)' });
-  assert.deepEqual(summary.rows[13][1], { v: 608, s: 'moneyBold', f: 'SUM(Entries!F2:F7)' });
-  assert.deepEqual(summary.rows[15][1], { v: 331, s: 'moneyBold', f: 'B8-B14' });
-  assert.equal(summary.rows[23][1].v, 890);
+  assert.equal(summary.rows[12][0], 'Runner rewards');
+  assert.deepEqual(summary.rows[14][1], { v: 608, s: 'moneyBold', f: 'SUM(Entries!F2:F7)' });
+  assert.deepEqual(summary.rows[16][1], { v: 331, s: 'moneyBold', f: 'B8-B15' });
+  assert.equal(summary.rows[24][1].v, 890);
   // Entries: a header, 6 entries, a total row; a filter over the entries.
   assert.equal(entries.rows.length, 8);
   assert.deepEqual(entries.rows[1].slice(0, 3), [{ v: 46360, s: 'date' }, 'Commission · order from Kasi Kicks', 'Commission on products']);

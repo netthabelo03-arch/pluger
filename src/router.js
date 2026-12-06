@@ -60,7 +60,7 @@ const SINGLE_SCREENS = ['signup', 'signin', 'forgot', 'new-password', 'profile',
 const ID = /^[\w-]{1,64}$/;
 
 /** Screens that only a signed-in person may open. */
-export const PROTECTED_SCREENS = ['profile', 'new-password', 'checkout', 'sell', 'sell-shop', 'sell-new', 'sell-edit', 'admin', 'admin-products', 'admin-designs', 'admin-reports', 'admin-money', 'admin-finance', 'admin-launch', 'admin-people', 'orders', 'order', 'sell-orders', 'sell-wallet', 'studio-new', 'run-live', 'run-crew', 'run-route', 'run-contacts', 'run-activity', 'run-record', 'run-activity-one', 'circle', 'invite', 'saved', 'bookings', 'booking', 'sell-bookings', 'sell-salon', 'sell-plan', 'sell-details', 'sell-service', 'sell-products', 'sell-special', 'sell-advert'];
+export const PROTECTED_SCREENS = ['profile', 'new-password', 'checkout', 'sell', 'sell-shop', 'sell-new', 'sell-edit', 'admin', 'admin-products', 'admin-designs', 'admin-reports', 'admin-money', 'admin-finance', 'admin-launch', 'admin-people', 'orders', 'order', 'sell-orders', 'sell-wallet', 'studio-new', 'run-live', 'run-crew', 'run-route', 'run-contacts', 'run-activity', 'run-record', 'run-activity-one', 'circle', 'invite', 'saved', 'bookings', 'booking', 'sell-bookings', 'sell-salon', 'sell-plan', 'sell-details', 'sell-service', 'sell-products', 'sell-special', 'sell-advert', 'run-shoes', 'run-shoe'];
 
 /** Screens that make no sense once signed in. */
 export const GUEST_SCREENS = ['signup', 'signin', 'forgot'];
@@ -82,7 +82,8 @@ export function parseRoute(hash) {
   if (parts.length === 2 && first === 'orders' && ID.test(second)) return { screen: 'order', id: second };
   if (parts.length === 2 && first === 'admin' && ['products', 'designs', 'reports', 'money', 'finance', 'launch', 'people'].includes(second)) return { screen: `admin-${second}` };
   if (parts.length === 2 && first === 'studio' && second === 'new') return { screen: 'studio-new' };
-  if (parts.length === 2 && first === 'run' && ['live', 'crew', 'route', 'contacts', 'activity', 'record'].includes(second)) return { screen: `run-${second}` };
+  if (parts.length === 2 && first === 'run' && ['live', 'crew', 'route', 'contacts', 'activity', 'record', 'shoes'].includes(second)) return { screen: `run-${second}` };
+  if (parts.length === 3 && first === 'run' && second === 'shoe' && ID.test(third)) return { screen: 'run-shoe', id: third };
   if (parts.length === 3 && first === 'run' && second === 'activity' && ID.test(third)) return { screen: 'run-activity-one', id: third };
   if (parts.length === 2 && first === 'live' && ID.test(second)) return { screen: 'live', id: second };
   if (parts.length === 2 && first === 'circle' && ID.test(second)) return { screen: 'circle', id: second };

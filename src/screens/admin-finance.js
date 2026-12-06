@@ -227,6 +227,7 @@ export async function renderAdminFinance({ session }) {
           el('div', { class: 'fin-card__head' }, [el('h2', { class: 'fin-card__title', text: 'Money used' }), el('b', { class: 'fin-card__total', text: formatRand(s.used.total) })]),
           line('Payment fees', ratesSet ? 'PayFast and Paystack, on every paid order' : 'Not set yet: add your fee rates below', s.used.fees),
           line('Studio prize', '1.5% of commission, to the winning designer', s.used.prize),
+          line('Runner rewards', `${plural(s.used.rewardCount, 'order')} paid with a reward`, s.used.rewards),
           line('Running costs', `${plural(s.used.costCount, 'cost')} you added`, s.used.costs),
           addButton,
         ]),

@@ -147,12 +147,12 @@ export function runName(startedAt) {
 
 // ---------------------------------------------------------------- storage
 
-const RUN_COLUMNS = 'id, title, note, feel, started_at, duration_s, distance_m, path, splits, source, created_at';
+const RUN_COLUMNS = 'id, title, note, feel, started_at, duration_s, distance_m, path, splits, source, created_at, shoe_id';
 
 const supabaseRuns = {
   async list() {
     const client = await getClient();
-    const { data, error } = await client.from('runs').select('id, title, note, feel, started_at, duration_s, distance_m, source, created_at').order('started_at', { ascending: false }).limit(500);
+    const { data, error } = await client.from('runs').select('id, title, note, feel, started_at, duration_s, distance_m, source, created_at, shoe_id').order('started_at', { ascending: false }).limit(500);
     if (error) throw error;
     return data;
   },

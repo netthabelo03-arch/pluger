@@ -4,14 +4,15 @@
 import { getProductsById, getDelivery, saveDelivery } from '../market/api.js';
 import { readBag, priceBag } from '../market/bag.js';
 import { checkDelivery, PROVINCES } from '../market/validate.js';
-import { formatRand } from '../market/money.js';
+import { formatRand, COMMISSION_RATE } from '../market/money.js';
 import { input, select, showErrors } from '../market/ui.js';
 import { showPhone } from '../auth/validate.js';
 import { friendlyAuthError } from '../auth/errors.js';
 import { loadViewer } from '../viewer.js';
 import { topBar } from '../shell.js';
 import { el, messageBox, whileBusy } from '../dom.js';
-import { paymentSettings, placeOrder, payTest, startPayment, postToPayFast } from '../market/orders-api.js';
+import { paymentSettings, placeOrder, payTest, startPayment, postToPayFast, useRunnerReward } from '../market/orders-api.js';
+import { myReward, rewardCents } from '../community/rewards.js';
 import { PAYMENT_METHODS } from '../market/orders.js';
 import { writeBag } from '../market/bag.js';
 
@@ -57,14 +58,24 @@ export async function renderCheckout({ session }) {
     return button;
   });
 
+  // Runner reward: last month's kilometres, as a percentage off this order (Pluger pays; the shop earns the same).
+  const reward = await myReward(userId);
+  const rewardOff = reward?.pct && !reward.used ? rewardCents(bag.subtotal, bag.groups.reduce((sum, g) => sum + Math.round(g.subtotal * COMMISSION_RATE), 0), reward.pct, bag.total) : 0;
+  const useReward = el('input', { type: 'checkbox', id: 'use-reward', class: 'check__box' });
+  useReward.checked = rewardOff > 0;
+  const due = () => bag.total - (useReward.checked ? rewardOff : 0);
   const message = messageBox();
-  const pay = el('button', { type: 'submit', class: 'button button--primary', text: `Pay ${formatRand(bag.total)}` });
+  const pay = el('button', { type: 'submit', class: 'button button--primary', text: `Pay ${formatRand(due())}` });
+  const rewardRow = el('div', { class: 'sum-row reward-row' }, [el('span', { text: `Runner reward (${reward?.pct ?? 0}%)` }), el('span', { text: `− ${formatRand(rewardOff)}` })]);
+  const totalValue = el('span', { text: formatRand(due()) });
+  useReward.addEventListener('change', () => { pay.textContent = `Pay ${formatRand(due())}`; totalValue.textContent = formatRand(due()); rewardRow.hidden = !useReward.checked; });
   pay.disabled = !method;
   const form = el('form', { class: 'form', novalidate: '' }, [
     ...(saved ? [el('p', { class: 'message message--success', text: 'Your last delivery details are filled in. Change anything that is different.' })] : []),
     ...Object.values(fields).map((f) => f.node),
     el('h2', { class: 'section-title', text: 'How do you want to pay?' }),
     methods.length ? el('div', { class: 'role-options', role: 'group', 'aria-label': 'How to pay' }, methodButtons) : el('p', { class: 'message message--warning', text: 'Paying is not switched on yet. Please try again later.' }),
+    ...(rewardOff > 0 ? [el('label', { class: 'check reward-check', for: 'use-reward' }, [useReward, el('span', {}, [el('b', { text: `Use my runner reward: ${reward.pct}% off (− ${formatRand(rewardOff)})` }), el('span', { class: 'field__hint', text: 'One order a month. Untick to keep it for another order this month.' })])])] : []),
     message.node,
     pay,
     el('p', { class: 'field__hint', text: 'You pay on PayFast’s or Paystack’s own secure page. Pluger never sees your card.' }),
@@ -84,6 +95,7 @@ export async function renderCheckout({ session }) {
         const lines = bag.groups.flatMap((g) => g.lines.map((l) => ({ productId: l.product.id, qty: l.qty, ...(l.choice ? { choice: l.choice } : {}) })));
         const orderId = await placeOrder(userId, lines, value, method, session.user.email);
         writeBag([]); // the stock is held for this order now
+        if (rewardOff > 0 && useReward.checked) await useRunnerReward(orderId, userId).catch(() => 0); // the order still goes through at full price if this fails
         if (method === 'test') {
           await payTest(orderId);
           window.location.hash = `#/orders/${orderId}`;
@@ -104,7 +116,8 @@ export async function renderCheckout({ session }) {
       el('span', { text: `${g.shop.name}: ${g.lines.reduce((n, l) => n + l.qty, 0)} item${g.lines.reduce((n, l) => n + l.qty, 0) === 1 ? '' : 's'}` }),
       el('span', { text: formatRand(g.subtotal + g.delivery) }),
     ])),
-    el('div', { class: 'sum-row sum-row--total' }, [el('span', { text: 'Total' }), el('span', { text: formatRand(bag.total) })]),
+    ...(rewardOff > 0 ? [rewardRow] : []),
+    el('div', { class: 'sum-row sum-row--total' }, [el('span', { text: 'Total' }), totalValue]),
   ]);
 
   return [

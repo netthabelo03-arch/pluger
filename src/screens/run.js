@@ -1,6 +1,7 @@
 // Run safe: share my run, crews to run with, and routes rated by runners.
 // Also the forms to start a crew (#/run/crew) and add a route (#/run/route).
 
+import { rewardCard } from './shoes.js';
 import { listCrews, requestCrew, leaveCrew, crewPeople, decideCrew, createCrew, listRoutes, rateRoute, addRoute, crewMessages, sendCrewMessage, removeCrewMessage, crewUnread, markCrewChatRead } from '../community/api.js';
 import { crewSchedule, feltSafe, checkCrew, checkRoute, WEEKDAYS, mostJoinedFirst, crewJoinState, checkCrewNote, CREW_NOTE_MAX, checkChatMessage, chatTime, CHAT_MAX } from '../community/rules.js';
 import { cleanPoint, nearestFirst, routeStart, crewMeet, awayText, directionsLink, crewCalendar, checkMeetPoint } from '../community/safety.js';
@@ -66,7 +67,7 @@ function calendarLink(crew) {
 
 export async function renderRun({ session, navigate }) {
   const userId = session?.user?.id ?? null;
-  const [crews, routes] = await Promise.all([listCrews(userId), listRoutes(userId)]);
+  const [crews, routes, reward] = await Promise.all([listCrews(userId), listRoutes(userId), rewardCard(userId).catch(() => [])]);
 
   const share = el('div', { class: 'share-card' }, [
     el('b', { class: 'share-card__title', text: 'Share my location' }),
@@ -368,12 +369,14 @@ export async function renderRun({ session, navigate }) {
 
   return [
     screenHead('Run safe'),
+    ...reward,
     el('div', { class: 'run-top' }, [
       share,
       el('div', { class: 'share-card act-card-top' }, [
         el('b', { class: 'share-card__title', text: 'My activity' }),
         el('span', { text: 'Record your run, see your past runs and share a score card.' }),
         el('div', { class: 'start-row' }, [el('a', { href: '#/run/record', class: 'button button--primary start-run', text: 'Start a run' })]),
+        el('a', { href: '#/run/shoes', class: 'text-link', text: 'My shoes' }),
         el('a', { href: '#/run/activity', class: 'text-link', text: 'My past runs' }),
       ]),
     ]),

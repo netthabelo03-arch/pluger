@@ -589,6 +589,7 @@ export async function renderAdminLaunch({ session }) {
     goLiveSection(status, checks),
     await adminSpecials(),
     await (await import('./advert.js')).adminAdverts(),
+    await (await import('./shoes.js')).adminRewards(),
     await usageSection(),
     el('h2', { class: 'section-title', text: 'Launch checklist' }),
     el('p', { class: 'lead', text: `Ready for the pilot: ${done} of ${checks.length}. Read live from the database each time you open this page.` }),

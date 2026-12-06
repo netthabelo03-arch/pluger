@@ -255,3 +255,14 @@ Before every upload: `npm test`, then `npm run stamp` if any file in `src/` chan
 - **Admin switch:** Admin › Launch › "Put adverts online". Offline until it is pressed.
 - **Database:** `supabase/053_adverts.sql` (the switch, and a to-do for a short web address to print on adverts).
 
+## Sprint 16 (branch `sprint-16-runner-rewards`, not merged): my shoes and runner rewards
+
+- **My shoes** (`#/run/shoes`): a runner adds each pair, chooses the pair for the next run, and Pluger counts the kilometres on it and warns when it is worn out (600 km unless changed).
+- **Shoe tag:** a pair's link (`#/run/shoe/<id>`) can be written to an NFC sticker in the shoe. Tapping the phone on it opens Pluger with that pair chosen and goes to the run screen. Writing the tag from the page works in Chrome on Android; elsewhere the link is copied for any NFC app. The phone's GPS still measures the run.
+- **Runner rewards:** the kilometres counted last month earn a percentage off ONE product order this month (levels 20 km = 2%, 50 km = 3%, 100 km = 5%; an admin can change them, 10% at most). Ticked at checkout.
+- **Who pays:** Pluger, out of its 14% commission. The seller earns the same, and the reward is never more than the commission on the order. Bookings are paid at the salon, so rewards do not apply to services.
+- **What counts:** GPS runs of 1 km or more, at 2:30 to 15:00 per km, saved within a day of finishing, at most 42.2 km a day. Checked again in the database when the reward is used.
+- **Admin switch and levels:** Admin › Launch › Runner rewards. Offline until switched on. Rewards show under Money used on Admin › Finance.
+- **Code:** `src/community/shoes.js`, `src/community/rewards.js`, `src/screens/shoes.js`, `tests/rewards.test.js`.
+- **Database:** `supabase/054_runner_rewards.sql`. Run it before this branch goes live (the order pages read the new columns).
+

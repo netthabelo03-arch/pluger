@@ -1314,3 +1314,18 @@ a.appt__name:hover { text-decoration: underline; }
 .advert-caption { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border-radius: 12px; background: var(--color-surface); font-size: 14px; }
 .advert-caption__text { margin: 0; color: var(--color-text-muted); overflow-wrap: anywhere; }
 .advert-caption .text-link { align-self: flex-start; }
+
+/* ---- My shoes and runner rewards ---- */
+.reward-card { border: 2px solid var(--color-accent); }
+.reward-bar { height: 10px; border-radius: 999px; background: var(--color-line); overflow: hidden; }
+.reward-bar span { display: block; height: 100%; border-radius: 999px; background: var(--color-accent); }
+.reward-bar--soon span { background: #D97706; }
+.reward-bar--worn span { background: #D92D12; }
+.shoe-card { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; border-radius: var(--radius-card, 16px); background: var(--color-surface); }
+.shoe-card--retired { opacity: .65; }
+.shoe-card__head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: 16px; }
+.shoe-card__km { font-family: var(--font-heading); font-weight: 900; font-size: 20px; white-space: nowrap; }
+.reward-level { display: grid; grid-template-columns: 64px 80px auto 64px auto; gap: 8px; align-items: center; font-size: 14px; }
+.reward-check { align-items: flex-start; }
+.reward-row { color: #15803D; font-weight: 700; }
+.reward-row[hidden] { display: none; }

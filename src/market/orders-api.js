@@ -12,7 +12,7 @@ import { SAMPLE_SHOPS, SAMPLE_PRODUCTS } from './seed.js';
 import { problemOptions, checkProblem, openProblem } from './problems.js';
 import { checkMessage } from './messages.js';
 
-const ORDER_COLUMNS = 'id, buyer_id, buyer_email, status, method, total_cents, delivery, provider_ref, created_at, paid_at, parts:shop_orders(id, shop_id, status, items_cents, delivery_cents, commission_cents, seller_earns_cents, courier, tracking, delivery_method, delivery_note, shipped_at, delivered_at, auto_confirmed, refunded_at, refund_note, shop:shops(name, city), messages:order_messages(id, sender_role, body, created_at), lines:order_lines(id, product_id, title, photo, price_cents, qty, choice), problems:order_problems(id, reason, details, status, seller_reply, decision_note, created_at, closed_at))';
+const ORDER_COLUMNS = 'id, buyer_id, buyer_email, status, method, total_cents, reward_cents, reward_pct, delivery, provider_ref, created_at, paid_at, parts:shop_orders(id, shop_id, status, items_cents, delivery_cents, commission_cents, seller_earns_cents, courier, tracking, delivery_method, delivery_note, shipped_at, delivered_at, auto_confirmed, refunded_at, refund_note, shop:shops(name, city), messages:order_messages(id, sender_role, body, created_at), lines:order_lines(id, product_id, title, photo, price_cents, qty, choice), problems:order_problems(id, reason, details, status, seller_reply, decision_note, created_at, closed_at))';
 const PART_COLUMNS = 'id, order_id, shop_id, status, items_cents, delivery_cents, commission_cents, seller_earns_cents, courier, tracking, delivery_method, delivery_note, shipped_at, delivered_at, auto_confirmed, refunded_at, refund_note, messages:order_messages(id, sender_role, body, created_at), lines:order_lines(id, product_id, title, photo, price_cents, qty, choice), order:orders(id, created_at, delivery, buyer_email, status), problems:order_problems(id, reason, details, status, seller_reply, decision_note, created_at, closed_at)';
 
 function fail(error) {
@@ -33,6 +33,12 @@ const supabaseOrders = {
     const { data, error } = await client.rpc('place_order', { items: items.map((i) => ({ product_id: i.productId, qty: i.qty, ...(i.choice ? { choice: i.choice } : {}) })), delivery, pay_method: method });
     fail(error);
     return data;
+  },
+  async useReward(orderId) {
+    const client = await getClient();
+    const { data, error } = await client.rpc('use_runner_reward', { target: orderId });
+    fail(error);
+    return data ?? 0;
   },
   async payTest(orderId) {
     const client = await getClient();
@@ -275,6 +281,22 @@ export function createDemoOrders(store = pickStore(), isAdminUser = () => false)
       save(d);
       return id;
     },
+    /** Demo: take the runner's reward off an unpaid order. Pluger pays: never more than its commission. */
+    async useReward(orderId, userId) {
+      const { demoRewards, rewardCents } = await import('../community/rewards.js'); // only when a reward is used
+      const rewards = demoRewards();
+      const mine = await rewards.mine(userId);
+      const d = load();
+      const order = d.orders.find((o) => o.id === orderId && o.buyer_id === userId);
+      if (!order || order.status !== 'awaiting_payment' || order.reward_cents || !mine.on || !mine.pct || mine.used) return 0;
+      const items = order.parts.reduce((s, p) => s + p.items_cents, 0); const commission = order.parts.reduce((s, p) => s + p.commission_cents, 0);
+      const off = rewardCents(items, commission, mine.pct, order.total_cents);
+      if (off <= 0) return 0;
+      Object.assign(order, { reward_cents: off, reward_pct: mine.pct, total_cents: order.total_cents - off });
+      save(d);
+      await rewards.markUsed(userId, orderId);
+      return off;
+    },
     async payTest(orderId) {
       const d = load();
       const order = d.orders.find((o) => o.id === orderId);
@@ -480,6 +502,8 @@ export function markDemoAdmin(userId) { demoAdmins.add(userId); }
 
 export const paymentSettings = () => use().settings();
 export const placeOrder = (userId, items, delivery, method, email) => use().placeOrder(userId, items, delivery, method, email);
+/** Take this month's runner reward off an order that is not yet paid. Returns the cents taken off. */
+export const useRunnerReward = (orderId, userId) => use().useReward(orderId, userId);
 export const payTest = (orderId) => use().payTest(orderId);
 export const startPayment = (orderId) => use().startPayment(orderId);
 export const myOrders = (userId) => use().myOrders(userId);

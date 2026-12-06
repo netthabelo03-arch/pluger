@@ -59,6 +59,7 @@ export async function renderOrder({ session, route, navigate }) {
   const head = [
     el('h1', { class: 'title', text: orderNumber(order.id) }),
     el('p', { class: 'lead', text: `${day(order.created_at)} · ${formatRand(order.total_cents)}${order.method === 'test' ? ' · test payment' : ''}` }),
+    ...(order.reward_cents ? [el('p', { class: 'message message--success', text: `Runner reward: ${order.reward_pct}% off, ${formatRand(order.reward_cents)} taken off this order.` })] : []),
   ];
 
   if (order.status === 'awaiting_payment') {

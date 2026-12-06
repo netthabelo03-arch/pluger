@@ -71,6 +71,9 @@ function events(rows, includeTest) {
     const fee = paymentFee(o, rows.rates);
     if (fee > 0 && o.paid_at) list.push({ at: at(o.paid_at), type: 'out', kind: 'fees', cents: fee, what: `Payment fee · ${o.method === 'payfast' ? 'PayFast' : 'Paystack'}` });
   }
+  for (const r of rows.rewards ?? []) {
+    if (r.cents > 0 && r.paid_at && real(r.method)) list.push({ at: at(r.paid_at), type: 'out', kind: 'reward', cents: r.cents, what: `Runner reward · ${r.pct}% off an order` });
+  }
   for (const r of rows.rounds ?? []) {
     if (r.prize_cents > 0) list.push({ at: at(r.closed_at), type: 'out', kind: 'prize', cents: r.prize_cents, what: `Studio prize · ${r.title || 'winning design'}` });
   }
@@ -102,8 +105,8 @@ export function financeSummary(rows, { period = 'month', includeTest = false, no
   const received = { commission: sum(commission), sold: sum(commission, (e) => e.sold), orders: commission.length, salon: sum(salon), salons: salon.length, boosts: salon.filter((e) => e.boost).length,
     plans: Object.fromEntries(Object.keys(PLAN_NAMES).map((k) => [k, salon.filter((e) => e.plan === k).length])) };
   received.total = received.commission + received.salon;
-  const used = { fees: sum(of('fees')), prize: sum(of('prize')), costs: sum(of('cost')), costCount: of('cost').length };
-  used.total = used.fees + used.prize + used.costs;
+  const used = { fees: sum(of('fees')), prize: sum(of('prize')), costs: sum(of('cost')), costCount: of('cost').length, rewards: sum(of('reward')), rewardCount: of('reward').length };
+  used.total = used.fees + used.prize + used.costs + used.rewards;
 
   // The last 6 months, oldest first, whatever period is chosen.
   const { y, m } = sastDate(now);
@@ -149,7 +152,7 @@ export function financeCsv(summary) {
   return lines.join('\n');
 }
 
-const KIND_NAMES = { commission: 'Commission on products', salon: 'Salon advert fee', boost: 'Shop boost', fees: 'Payment fee', prize: 'Studio prize', cost: 'Running cost' };
+const KIND_NAMES = { commission: 'Commission on products', salon: 'Salon advert fee', boost: 'Shop boost', fees: 'Payment fee', prize: 'Studio prize', cost: 'Running cost', reward: 'Runner reward' };
 
 /**
  * The same figures as the screen, laid out as a spreadsheet with three sheets: Summary,
@@ -183,10 +186,11 @@ export function financeSheets(summary, { made = Date.now(), includeTest = false 
     [{ v: 'Money used', s: 'head' }, { v: 'Amount', s: 'head' }, { v: '', s: 'head' }, { v: 'Notes', s: 'head' }],
     ['Payment fees', kindSum(KIND_NAMES.fees, s.used.fees), 'PayFast and Paystack, worked out from your fee rates'],
     ['Studio prize', kindSum(KIND_NAMES.prize, s.used.prize), '1.5% of commission, to the winning designer'],
+    ['Runner rewards', kindSum(KIND_NAMES.reward, s.used.rewards), `${count(s.used.rewardCount, 'order')} paid with a runner reward, out of Pluger’s commission`],
     ['Running costs', kindSum(KIND_NAMES.cost, s.used.costs), `${count(s.used.costCount, 'cost')} you added`],
     [{ v: 'Total used', s: 'bold' }, sumOf('F', s.used.total)],
     [],
-    [{ v: s.profit < 0 ? 'Loss' : 'Profit', s: 'bold' }, { v: rand(s.profit), s: 'moneyBold', f: 'B8-B14' }, 'Received minus used'],
+    [{ v: s.profit < 0 ? 'Loss' : 'Profit', s: 'bold' }, { v: rand(s.profit), s: 'moneyBold', f: 'B8-B15' }, 'Received minus used'],
     [],
     [{ v: 'Sellers’ money (all time, not income)', s: 'head' }, { v: 'Amount', s: 'head' }, { v: '', s: 'head' }, { v: 'Notes', s: 'head' }],
     ['Buyers paid', money(f.paid), count(f.orders, 'order')],
@@ -263,6 +267,7 @@ function demoBackend(store = globalThis.localStorage) {
       const d = mine();
       return {
         orders: paid.map((o) => ({ id: o.id, method: o.method, total_cents: o.total_cents, paid_at: o.paid_at })),
+        rewards: paid.filter((o) => o.reward_cents > 0).map((o) => ({ order_id: o.id, cents: o.reward_cents, pct: o.reward_pct, paid_at: o.paid_at, method: o.method })),
         parts: paid.flatMap((o) => (o.parts ?? []).filter((p) => ['paid', 'shipped', 'delivered', 'refunded'].includes(p.status)).map((p) => ({ ...p, shop: shop(p.shop_id), method: o.method }))),
         plans: (read('pluger.salon.v1', { payments: [] }).payments ?? []).map((p) => ({ ...p, shop: shop(p.shop_id), kind: market.shops?.find((x) => x.id === p.shop_id)?.kind ?? 'shop' })),
         rounds: [],
@@ -295,7 +300,8 @@ const supabaseBackend = {
     const client = await getClient();
     const { data, error } = await client.rpc('admin_finance_rows');
     fail(error);
-    return data;
+    const rewards = await client.rpc('admin_reward_rows');
+    return { ...data, rewards: rewards.error ? [] : (rewards.data ?? []) };
   },
   async addCost({ label, kind, cents, paidOn }) {
     const client = await getClient();
