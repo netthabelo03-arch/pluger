@@ -1,6 +1,6 @@
 # Sprint 22 test cases: products and salons apart
 
-Branch `sprint-22-shop-salons`. Not merged. No database change.
+Merged 6 Dec 2026. No database change.
 
 | ID | Test Scenario | Test Case Description | Test Steps | Expected Result | Actual Result |
 |---|---|---|---|---|---|

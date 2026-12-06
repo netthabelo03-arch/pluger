@@ -315,7 +315,7 @@ Before every upload: `npm test`, then `npm run stamp` if any file in `src/` chan
 
 - The Pluger Run icon keeps the pin that is a plug, and a heartbeat line now runs inside the pin into the P. Same places as before: home-screen icon, browser tab, top-bar mark.
 
-## Sprint 22 (branch `sprint-22-shop-salons`, not merged): products and salons apart
+## Sprint 22 (merged 6 Dec 2026): products and salons apart
 
 - **Bottom bar:** Shop, Salons, Bag, Orders, Sell. Log in opens Shop, which holds only products.
 - **Salons tab (`#/salons`, `src/screens/salons.js`):** the greeting, a search for salons or a style, salon specials, your next booking, and the salons to book. A salon's page and the booking screens mark the Salons tab.
