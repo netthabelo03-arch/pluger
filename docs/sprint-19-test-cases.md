@@ -1,6 +1,6 @@
 # Sprint 19 test cases: runner or trainer on the Pluger Run profile
 
-Branch `sprint-19-run-role`. Not merged. Needs `supabase/057_run_role.sql`, run at the same time as the merge.
+Merged 6 Dec 2026. `supabase/057_run_role.sql` is applied.
 
 | ID | Test Scenario | Test Case Description | Test Steps | Expected Result | Actual Result |
 |---|---|---|---|---|---|
@@ -10,4 +10,4 @@ Branch `sprint-19-run-role`. Not merged. Needs `supabase/057_run_role.sql`, run 
 | S19-04 | Run menu | The menu shows the choice | 1. Press the round button with your initial. | "Trainer" (or "Runner") shows under your name. | Pass (demo copy) |
 | S19-05 | Shop profile | The shop is unchanged | 1. Open the Pluger shop and log in. 2. Open Profile. | "I am here to" still shows Shop and Shop and sell. No Runner or Trainer label. | Pass (demo copy) |
 | S19-06 | Shop profile | Saving in the shop keeps the run choice | 1. As a trainer, open the shop Profile and press Save changes. 2. Open Pluger Run, Profile. | Still Trainer. | Pass (demo copy) |
-| S19-07 | Database | Only runner or trainer can be saved | 1. Try to save any other word as the run role. | The database refuses it. | Not run (SQL not applied yet) |
+| S19-07 | Database | Only runner or trainer can be saved | 1. Try to save any other word as the run role. | The database refuses it. | Pass (live database, rolled back) |

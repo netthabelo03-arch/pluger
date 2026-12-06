@@ -295,10 +295,10 @@ Before every upload: `npm test`, then `npm run stamp` if any file in `src/` chan
 - **Limit:** the tag is a link. Someone who copies their own tag's link can open it without the shoe. Proving the phone really touched the shoe needs a real app in the stores, which can read the tag's own serial number.
 
 
-## Sprint 19 (branch `sprint-19-run-role`, not merged): runner or trainer
+## Sprint 19 (merged 6 Dec 2026): runner or trainer
 
 - **Pluger Run profile:** "On Pluger Run I am a" Runner or Trainer, in place of the shop's "I am here to". Everyone starts as a runner. The choice shows next to the Profile title and under the name in the menu.
 - **The shop profile is unchanged**, and saving there keeps the run choice.
 - **For now it is a label only.** A trainer can do nothing more than a runner yet.
-- **Database:** `supabase/057_run_role.sql` adds `profiles.run_role`. It must be run before this branch goes live, because the app reads that column.
+- **Database:** `supabase/057_run_role.sql` adds `profiles.run_role`, applied 6 Dec 2026.
 - **Tests:** `docs/sprint-19-test-cases.md`.
