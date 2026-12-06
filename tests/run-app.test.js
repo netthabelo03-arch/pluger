@@ -86,6 +86,9 @@ test('how to install: iPhone (Safari), iPhone in another browser, Android, and n
   assert.equal(installAdvice({ runApp: true, installed: false, ios: false, canPrompt: true, userAgent: ANDROID }).kind, 'android');
   assert.equal(installAdvice({ runApp: true, installed: false, ios: false, canPrompt: false, userAgent: ANDROID }).kind, 'menu');
   assert.equal(installAdvice({ runApp: true, installed: true, ios: true, userAgent: IPHONE }), null);
+  const LAPTOP = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+  assert.equal(installAdvice({ runApp: true, installed: false, ios: false, canPrompt: false, userAgent: LAPTOP }), null, 'no card on a laptop');
+  assert.equal(installAdvice({ runApp: true, installed: false, ios: false, canPrompt: true, userAgent: LAPTOP }), null, 'no card on a laptop, even when it can install');
   assert.equal(installAdvice({ runApp: false, installed: false, ios: true, userAgent: IPHONE }), null, 'never in the shop');
   assert.equal(installAdvice({ runApp: true, installed: false, ios: true, dismissed: true, userAgent: IPHONE }), null);
   assert.equal(isIos({ userAgent: IPHONE }), true);

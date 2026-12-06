@@ -349,3 +349,7 @@ Before every upload: `npm test`, then `npm run stamp` if any file in `src/` chan
 - Every Run safe address opened in the shop (`#/run…`, `#/live/<id>`, `#/circle/<code>`) opens the same page in the Pluger Run app instead, so old links, shared live maps and safety-circle invites keep working (`isRunOnly` in `src/mode.js`, used in `src/app.js`).
 - The Pluger Run app now also opens safety-circle invites (`circle` was missing from its screens).
 - The terms still cover Run safe, and admins still moderate crews and routes from the shop's Admin.
+
+## Sprint 26 (branch `sprint-26-no-install-card-laptop`, not merged): no install card on laptops
+
+- Pluger Run no longer shows the "Put Pluger Run on your phone" card on a laptop (`installAdvice` in `src/screens/run-app.js`). Phones and tablets still get it until the app is installed or the person presses "Not now".
