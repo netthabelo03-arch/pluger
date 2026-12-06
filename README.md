@@ -336,8 +336,9 @@ Before every upload: `npm test`, then `npm run stamp` if any file in `src/` chan
 - An old link to `#/run` in the shop still works and shows a card with "Open Pluger Run".
 - `runAddress()` in `src/mode.js` gives the app's address from inside the shop.
 
-## Fix (branch `fix-salon-services-signed-out`, not applied): visitors could not see a salon's services
+## Fix (applied 6 Dec 2026): visitors could not see a salon's services
 
 - **Defect:** a person who is not logged in opened a salon and saw "No services listed yet". The read rules on `salon_services` and `salon_stylists` called `owns_shop()`, which visitors may not run, so the read failed with "permission denied for function owns_shop" and the page showed an empty list.
 - **Fix:** `supabase/058_salon_services_public.sql` splits each rule in two: everyone sees the services that are not hidden in approved salons; logged-in owners and admins also see their hidden ones. No app code changes.
 - **Test on the live database, rolled back:** before, a visitor got the permission error; after, a visitor sees 2 services and 2 stylists, and the owner still sees all of their own.
+- **After applying:** on the live site, signed out, the salon's page lists its services with prices, Book buttons and stylists.
