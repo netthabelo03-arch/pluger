@@ -1,5 +1,6 @@
 // Shared pieces for the Studio and Run safe screens.
 
+import { isRunApp } from '../mode.js';
 import { el, whileBusy } from '../dom.js';
 import { report } from './api.js';
 import { REPORT_REASONS } from './rules.js';
@@ -40,5 +41,7 @@ export function reportControl({ kind, itemId, session, navigate }) {
 export function screenHead(title, back = '#/', action = null) {
   const arrow = el('a', { href: back, class: 'back', 'aria-label': 'Back' });
   arrow.innerHTML = '<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"></path></svg>';
-  return el('div', { class: 'screen-head' }, [arrow, el('h1', { class: 'title', text: title }), ...(action ? [action] : [])]);
+  // In the Pluger Run app, Run safe is home: there is nowhere to go back to.
+  const home = isRunApp() && back === '#/';
+  return el('div', { class: 'screen-head' }, [...(home ? [] : [arrow]), el('h1', { class: 'title', text: title }), ...(action ? [action] : [])]);
 }

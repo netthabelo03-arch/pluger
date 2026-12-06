@@ -36,7 +36,7 @@ export function installCard() {
   const draw = () => {
     const now = installAdvice({ dismissed: false });
     if (!now) { box.remove(); return; }
-    const later = el('button', { type: 'button', class: 'text-link', text: 'Not now' });
+    const later = el('button', { type: 'button', class: 'button button--quiet button--small', text: 'Not now' });
     later.addEventListener('click', () => { try { localStorage.setItem(DISMISS_KEY, '1'); } catch { /* fine */ } box.remove(); });
     const install = el('button', { type: 'button', class: 'button button--primary', text: 'Install' });
     install.addEventListener('click', async () => {
