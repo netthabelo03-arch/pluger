@@ -5,7 +5,7 @@ Merged to main on 6 Dec 2026; `supabase/055_shoe_worn.sql` is applied. Nothing i
 | ID | Test Scenario | Test Case Description | Test Steps | Expected Result | Actual Result |
 |----|---------------|-----------------------|------------|-----------------|---------------|
 | S17-01 | Open | The Run app opens | Open `<site>/run/` in the phone’s browser | The page title is “Pluger Run”. Home is Run safe (no shop, no “Local brands”). Tabs: Run, My runs, Shoes, SOS, Profile | |
-| S17-02 | Install (iPhone) | Steps are shown | Open it in Safari on an iPhone | A card “Put Pluger Run on your iPhone” with three steps: Share, Add to Home Screen, Add | |
+| S17-02 | Install (iPhone) | Steps are shown | Open it in Safari on an iPhone | A card “Put Pluger Run on your iPhone” with three steps: the three dots (•••) then Share (or the Share button on an older iPhone), Add to Home Screen, Add | |
 | S17-03 | Install (iPhone) | Add to Home Screen | Follow the steps | A “Pluger Run” icon (black with the gold mark) is on the home screen. Opening it shows the app full screen with no Safari bars, and the install card is gone | |
 | S17-04 | Install (iPhone) | Log in once | Open the installed app | You are asked to log in once (an installed app on iPhone does not share Safari’s log-in). After that you stay logged in | |
 | S17-05 | Install (iPhone) | Another browser | Open `<site>/run/` in Chrome on an iPhone | The card says to open the page in Safari first | |

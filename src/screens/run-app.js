@@ -19,8 +19,8 @@ export function installAdvice({ runApp = isRunApp(), installed = isInstalled(), 
     // Only Safari can add to the home screen on older iPhones; other browsers there open Safari first.
     const safari = /Safari/.test(userAgent) && !/CriOS|FxiOS|EdgiOS/.test(userAgent);
     return safari
-      ? { kind: 'ios', title: 'Put Pluger Run on your iPhone', steps: ['Tap the Share button at the bottom of Safari (the square with an arrow).', 'Scroll down and tap “Add to Home Screen”.', 'Tap “Add”. Open Pluger Run from your home screen and log in once.'] }
-      : { kind: 'ios-other', title: 'Put Pluger Run on your iPhone', steps: ['Open this page in Safari.', 'Tap the Share button, then “Add to Home Screen”, then “Add”.'] };
+      ? { kind: 'ios', title: 'Put Pluger Run on your iPhone', steps: ['Tap the three dots (•••) at the bottom right of Safari, then tap Share. On an older iPhone, tap the Share button (the square with an arrow) at the bottom.', 'Scroll down the list and tap “Add to Home Screen”. If it is not there, scroll to the end, tap “Edit Actions” and add it.', 'Leave “Open as Web App” on and tap “Add”. Open Pluger Run from your home screen and log in once.'] }
+      : { kind: 'ios-other', title: 'Put Pluger Run on your iPhone', steps: ['Open this page in Safari: this browser cannot add it to the home screen. Copy the address, open Safari and paste it.', 'In Safari tap the three dots (•••), then Share, then “Add to Home Screen”, then “Add”.'] };
   }
   if (canPrompt) return { kind: 'android', title: 'Install Pluger Run', steps: ['One tap puts Pluger Run on your home screen, full screen, like any app.'] };
   return { kind: 'menu', title: 'Put Pluger Run on your phone', steps: ['Open your browser’s menu (⋮).', 'Tap “Install app” or “Add to Home screen”.'] };

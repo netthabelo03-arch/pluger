@@ -81,7 +81,7 @@ test('one service worker serves both apps, registered from wherever the page is'
 test('how to install: iPhone (Safari), iPhone in another browser, Android, and nothing once installed', () => {
   const ios = installAdvice({ runApp: true, installed: false, ios: true, userAgent: IPHONE });
   assert.equal(ios.kind, 'ios');
-  assert.match(ios.steps.join(' '), /Share button.*Add to Home Screen.*log in once/s);
+  assert.match(ios.steps.join(' '), /three dots.*Share.*Add to Home Screen.*Edit Actions.*Open as Web App.*log in once/s);
   assert.equal(installAdvice({ runApp: true, installed: false, ios: true, userAgent: IPHONE_CHROME }).kind, 'ios-other');
   assert.equal(installAdvice({ runApp: true, installed: false, ios: false, canPrompt: true, userAgent: ANDROID }).kind, 'android');
   assert.equal(installAdvice({ runApp: true, installed: false, ios: false, canPrompt: false, userAgent: ANDROID }).kind, 'menu');
