@@ -311,6 +311,6 @@ Before every upload: `npm test`, then `npm run stamp` if any file in `src/` chan
 - `tools/icons.py <icons folder>` draws all the files again (needs Playwright and Chrome).
 - A phone that already has the app on its home screen keeps the old picture until the app is removed and added again.
 
-## Sprint 21 (branch `sprint-21-run-icon`, not merged): Pluger Run icon with a heartbeat
+## Sprint 21 (merged 6 Dec 2026): Pluger Run icon with a heartbeat
 
 - The Pluger Run icon keeps the pin that is a plug, and a heartbeat line now runs inside the pin into the P. Same places as before: home-screen icon, browser tab, top-bar mark.
