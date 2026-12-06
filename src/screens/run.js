@@ -3,7 +3,6 @@
 
 import { runExtrasOpen } from '../community/shoes.js';
 import { installCard } from './run-app.js';
-import { isRunApp, runAddress } from '../mode.js';
 import { rewardCard } from './shoes.js';
 import { listCrews, requestCrew, leaveCrew, crewPeople, decideCrew, createCrew, listRoutes, rateRoute, addRoute, crewMessages, sendCrewMessage, removeCrewMessage, crewUnread, markCrewChatRead } from '../community/api.js';
 import { crewSchedule, feltSafe, checkCrew, checkRoute, WEEKDAYS, mostJoinedFirst, crewJoinState, checkCrewNote, CREW_NOTE_MAX, checkChatMessage, chatTime, CHAT_MAX } from '../community/rules.js';
@@ -373,12 +372,6 @@ export async function renderRun({ session, navigate }) {
   return [
     screenHead('Run safe'),
     ...installCard(),
-    // In the shop (an old link or bookmark): Run safe works better in its own app.
-    ...(isRunApp() ? [] : [el('div', { class: 'share-card install-card' }, [
-      el('b', { class: 'share-card__title', text: 'Run safe has its own app' }),
-      el('span', { text: 'Pluger Run opens straight on Run safe, keeps the screen on while you run and sits on your home screen.' }),
-      el('a', { href: runAddress(), class: 'button button--primary', text: 'Open Pluger Run' }),
-    ])]),
     ...reward,
     el('div', { class: 'run-top' }, [
       share,

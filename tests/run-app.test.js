@@ -111,12 +111,15 @@ test('a link opened before logging in is kept: shoes, a shoe tag, the weekly spe
   }
 });
 
-test('the shop sends Run safe to the Pluger Run app', async () => {
-  const { runAddress } = await import('../src/mode.js');
+test('the shop shows nothing of Run safe and sends its old links to the Pluger Run app', async () => {
+  const { runAddress, isRunOnly, RUN_ONLY_SCREENS } = await import('../src/mode.js');
   assert.equal(runAddress({ origin: 'https://x.co', pathname: '/pluger/' }), 'https://x.co/pluger/run/');
   assert.equal(runAddress({ origin: 'https://x.co', pathname: '/pluger/index.html' }), 'https://x.co/pluger/run/');
   const { menuLinks } = await import('../src/shell.js');
   const { featureCards } = await import('../src/screens/home.js');
-  assert.match(menuLinks({}, false).find((l) => l.text === 'Run safe').href, /run\/$/);
-  assert.match(featureCards().find((c) => c.title === 'Run safe').href, /run\/$/);
+  assert.equal(menuLinks({}, true).some((l) => /run/i.test(l.text) || /run/.test(l.href)), false);
+  assert.equal(featureCards().some((c) => /run/i.test(c.title)), false);
+  for (const screen of ['run', 'run-live', 'run-contacts', 'run-activity', 'run-shoes', 'live', 'circle']) assert.ok(isRunOnly(screen), screen);
+  for (const screen of ['home', 'salons', 'profile', 'signin', 'terms', 'search', 'bag']) assert.equal(isRunOnly(screen), false, screen);
+  assert.ok(RUN_ONLY_SCREENS.length >= 10);
 });

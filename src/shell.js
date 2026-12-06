@@ -1,7 +1,7 @@
 // The frame around every screen: the bar at the top (logo, and Log in or the
 // menu button) and the tab bar at the bottom, as in the Pluger screens.
 
-import { isRunApp, shopAddress, runAddress } from './mode.js';
+import { isRunApp, shopAddress } from './mode.js';
 import { toggleTheme } from './theme.js';
 import { el, icon, brand, whileBusy } from './dom.js';
 import { isDemo, signOut } from './auth/api.js';
@@ -95,8 +95,6 @@ export function menuLinks(profile, admin) {
   links.push({ href: '#/orders', text: 'My orders' }, { href: '#/bookings', text: 'My bookings' }, { href: '#/saved', text: 'Saved' });
   links.push(
     { href: '#/studio', text: 'Studio' },
-    // Run safe opens in its own app, Pluger Run.
-    { href: runAddress(), text: 'Run safe' },
   );
   if (admin === true) links.push({ href: '#/admin', text: 'Admin' });
   return links;

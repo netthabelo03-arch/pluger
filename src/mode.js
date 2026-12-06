@@ -7,8 +7,12 @@
 export const isRunApp = (doc = globalThis.document) => doc?.documentElement?.dataset?.app === 'run';
 
 /** The screens the Run app has. Anything else belongs to the shop. */
-export const RUN_APP_SCREENS = ['run', 'run-live', 'run-crew', 'run-route', 'run-contacts', 'run-activity', 'run-activity-one', 'run-record', 'run-shoes', 'run-shoe', 'live',
+export const RUN_APP_SCREENS = ['run', 'run-live', 'run-crew', 'run-route', 'run-contacts', 'run-activity', 'run-activity-one', 'run-record', 'run-shoes', 'run-shoe', 'live', 'circle',
   'signup', 'signin', 'forgot', 'new-password', 'profile', 'terms', 'privacy'];
+
+/** Run safe's own screens. The shop does not show them: it sends the person to the Pluger Run app. */
+export const RUN_ONLY_SCREENS = RUN_APP_SCREENS.filter((screen) => screen.startsWith('run') || ['live', 'circle'].includes(screen));
+export const isRunOnly = (screen) => RUN_ONLY_SCREENS.includes(screen);
 
 /** In the Run app, Home is Run safe and shop screens go back to it. */
 export function runAppRoute(route) {

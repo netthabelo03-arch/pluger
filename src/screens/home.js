@@ -5,7 +5,6 @@ import { loadViewer } from '../viewer.js';
 import { topBar, tabBar, demoStrip } from '../shell.js';
 import { greetingLine } from './greet.js';
 import { el, icon } from '../dom.js';
-import { runAddress } from '../mode.js';
 import { listProducts } from '../market/api.js';
 import { CATEGORIES } from '../market/catalog.js';
 import { productGrid, sampleNote } from '../market/ui.js';
@@ -15,12 +14,10 @@ import { boostRow, premiumBanner } from './salon.js';
 
 const SEARCH_ICON = '<circle cx="11" cy="11" r="7"></circle><path d="M20 20l-4-4"></path>';
 
-/** The two feature cards under the search box. */
+/** The feature card under the categories. Run safe is not here: it is only in the Pluger Run app. */
 export function featureCards() {
   return [
     { title: 'Studio', about: 'Vote on member designs', href: '#/studio' },
-    // Run safe opens in its own app, Pluger Run (there it asks to be put on the phone).
-    { title: 'Run safe', about: 'Opens the Pluger Run app', href: runAddress() },
   ];
 }
 
@@ -63,7 +60,7 @@ export async function renderHome({ session }) {
   ]);
   const chips = el('div', { class: 'chips' }, CATEGORIES.filter((c) => c.id !== 'other').slice(0, 8).map((c) => el('a', { href: `#/search/${c.id}`, class: 'chip-link', text: c.name })));
 
-  const cards = el('div', { class: 'feature-cards' }, featureCards().map((card) => el('a', { href: card.href, class: 'feature-card' }, [
+  const cards = el('div', { class: 'feature-cards' }, featureCards().map((card) => el('a', { href: card.href, class: 'feature-card feature-card--wide' }, [
     el('b', { class: 'feature-card__title', text: card.title }),
     el('span', { class: 'feature-card__about', text: card.about }),
   ])));

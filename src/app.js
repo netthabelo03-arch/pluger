@@ -11,7 +11,7 @@ import { el, brand } from './dom.js';
 import { watchForUpdates } from './update.js';
 import { preloadScreen, watchLinks, saveForLater } from './speed.js';
 import { tidyAddress } from './share.js';
-import { isRunApp, runAppRoute } from './mode.js';
+import { isRunApp, runAppRoute, isRunOnly, runAddress } from './mode.js';
 
 // Each screen's code is fetched the first time that screen is opened, so the first visit
 // only downloads what Home needs. [file in src/screens, the function that draws the screen]
@@ -105,6 +105,8 @@ function loadingScreen() {
 async function show() {
   const asked = parseRoute(window.location.hash);
   const signedIn = session !== null;
+  // Run safe lives only in the Pluger Run app: an old link to it in the shop opens the same page there.
+  if (!isRunApp() && isRunOnly(asked.screen)) { window.location.replace(`${runAddress()}${hashFor(asked)}`); return; }
   const resolved = resolveRoute(asked, signedIn);
   // In the Pluger Run app, Home is Run safe and the shop's screens are not there.
   const route = isRunApp() ? { ...resolved, ...runAppRoute(resolved) } : resolved;

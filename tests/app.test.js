@@ -80,8 +80,8 @@ test('people are greeted by first name, then email name', () => {
   assert.equal(displayName(null, null), 'there');
 });
 
-test('Home links to Studio and Run safe, and shows the right empty state', () => {
-  assert.deepEqual(featureCards().map((c) => [c.title, c.href]), [['Studio', '#/studio'], ['Run safe', 'run/']]);
+test('Home links to Studio (Run safe is only in the app), and shows the right empty state', () => {
+  assert.deepEqual(featureCards().map((c) => [c.title, c.href]), [['Studio', '#/studio']]);
   assert.equal(emptyState(null, null).action.href, '#/signup');
   const session = { user: { id: 'u', email: 'a@b.co' } };
   assert.equal(emptyState(session, { role: 'seller' }).action.href, '#/sell');
@@ -91,8 +91,8 @@ test('Home links to Studio and Run safe, and shows the right empty state', () =>
 import { menuLinks } from '../src/shell.js';
 
 test('the menu (as in Pulsespot) lists the person’s pages; Admin only for admins', () => {
-  assert.deepEqual(menuLinks({ role: 'buyer' }, false).map((l) => l.text), ['Profile', 'My orders', 'My bookings', 'Saved', 'Studio', 'Run safe'], 'no shop link for buyers');
-  assert.deepEqual(menuLinks({ role: 'seller' }, true).map((l) => l.text), ['Profile', 'My shop', 'Wallet', 'My orders', 'My bookings', 'Saved', 'Studio', 'Run safe', 'Admin']);
+  assert.deepEqual(menuLinks({ role: 'buyer' }, false).map((l) => l.text), ['Profile', 'My orders', 'My bookings', 'Saved', 'Studio'], 'no shop link for buyers');
+  assert.deepEqual(menuLinks({ role: 'seller' }, true).map((l) => l.text), ['Profile', 'My shop', 'Wallet', 'My orders', 'My bookings', 'Saved', 'Studio', 'Admin']);
   assert.equal(menuLinks(null, true).at(-1).href, '#/admin');
 });
 
