@@ -126,7 +126,8 @@ export function runPage(indexHtml) {
   const page = swap(indexHtml, [
     ['<html lang="en">', '<html lang="en" data-app="run">'],
     ['"./src/', '"../src/'], ['"src/', '"../src/'], ["import './src/app.js'", "import '../src/app.js'"],
-    ['href="icons/icon.svg"', 'href="../icons/icon.svg"'],
+    ['href="icons/icon.svg"', 'href="../icons/run.svg"'],
+    ['  <link rel="apple-touch-icon" href="icons/shop-180.png">\n', ''],
     ['<title>Pluger</title>', '<title>Pluger Run</title>'],
     ['content="Pluger: shop South African brands and makers, vote on new designs, and run safe."', 'content="Pluger Run: record your runs, share your live location, SOS, crews and safe routes."'],
     ['<link rel="manifest" href="manifest.webmanifest">', [

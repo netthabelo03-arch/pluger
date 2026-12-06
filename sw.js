@@ -108,7 +108,7 @@ self.addEventListener('push', (event) => {
   const title = data.title || 'Pluger';
   const options = {
     body: data.body || '',
-    icon: 'icons/icon.svg',
+    icon: 'icons/shop-192.png',
     badge: 'icons/icon.svg',
     tag: data.tag || undefined,
     renotify: Boolean(data.tag),

@@ -26,15 +26,25 @@ export function icon(paths, size = 24) {
   return wrapper.firstElementChild;
 }
 
-/** The Pluger mark: a gold circle with a black running track. */
-export const LOGO_SVG = '<svg aria-hidden="true" class="brand__mark" width="28" height="28" viewBox="0 0 28 28">'
-  + '<circle cx="14" cy="14" r="14" fill="#C9A227"></circle>'
-  + '<rect x="6" y="15" width="16" height="6" rx="3" fill="#000"></rect></svg>';
+/** The Pluger mark: a shopping bag on a clothes hanger, with a P (products and services). */
+export const LOGO_SVG = '<svg aria-hidden="true" class="brand__mark" width="28" height="28" viewBox="52 56 408 408">'
+  + '<path d="M256 168 V146 a38 38 0 1 0 -38 -38" fill="none" stroke="#C9A227" stroke-width="26" stroke-linecap="round"></path>'
+  + '<path d="M256 168 L398 262 H114 Z" fill="none" stroke="#C9A227" stroke-width="26" stroke-linejoin="round"></path>'
+  + '<rect x="112" y="250" width="288" height="204" rx="40" fill="#C9A227"></rect>'
+  + '<circle cx="276" cy="326" r="48" fill="#000"></circle><circle cx="276" cy="326" r="18" fill="#C9A227"></circle>'
+  + '<rect x="212" y="284" width="34" height="138" rx="9" fill="#000"></rect></svg>';
+
+/** The Pluger Run mark: a map pin that is also a plug, with a P. */
+export const RUN_LOGO_SVG = '<svg aria-hidden="true" class="brand__mark" width="28" height="28" viewBox="46 49 420 420">'
+  + '<rect x="198" y="51" width="35" height="102" rx="13" fill="#C9A227"></rect><rect x="278" y="51" width="35" height="102" rx="13" fill="#C9A227"></rect>'
+  + '<path d="M256 467 L154 307 A121 121 0 1 1 358 307 Z" fill="#C9A227"></path>'
+  + '<circle cx="275" cy="224" r="45" fill="#000"></circle><circle cx="275" cy="224" r="16" fill="#C9A227"></circle>'
+  + '<rect x="214" y="179" width="32" height="134" rx="10" fill="#000"></rect></svg>';
 
 export function brand() {
   const holder = document.createElement('span');
-  holder.innerHTML = LOGO_SVG;
   const run = isRunApp();
+  holder.innerHTML = run ? RUN_LOGO_SVG : LOGO_SVG;
   return el('a', { class: 'brand', href: '#/', 'aria-label': run ? 'Pluger Run, go to Home' : 'Pluger, go to Home' }, [holder.firstElementChild, el('span', { class: 'brand__name', text: run ? 'pluger run' : 'pluger' })]);
 }
 
