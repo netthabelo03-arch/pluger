@@ -30,12 +30,9 @@ export function icon(paths, size = 24) {
 export const LOGO_SVG = '<svg aria-hidden="true" class="brand__mark" width="28" height="28" viewBox="62 74 388 388">'
   + '<path d="M186 204 V176 a70 70 0 0 1 140 0 V204" fill="none" stroke="#C9A227" stroke-width="18" stroke-linecap="round"></path><path d="M152 204 H360 L388 412 H124 Z" fill="#C9A227" stroke="#C9A227" stroke-width="36" stroke-linejoin="round"></path><circle cx="275" cy="290" r="48" fill="#000"></circle><circle cx="275" cy="290" r="16" fill="#C9A227"></circle><rect x="211" y="242" width="35" height="150" rx="10" fill="#000"></rect></svg>';
 
-/** The Pluger Run mark: a map pin that is also a plug, with a P. */
-export const RUN_LOGO_SVG = '<svg aria-hidden="true" class="brand__mark" width="28" height="28" viewBox="46 49 420 420">'
-  + '<rect x="198" y="51" width="35" height="102" rx="13" fill="#C9A227"></rect><rect x="278" y="51" width="35" height="102" rx="13" fill="#C9A227"></rect>'
-  + '<path d="M256 467 L154 307 A121 121 0 1 1 358 307 Z" fill="#C9A227"></path>'
-  + '<circle cx="275" cy="224" r="45" fill="#000"></circle><circle cx="275" cy="224" r="16" fill="#C9A227"></circle>'
-  + '<rect x="214" y="179" width="32" height="134" rx="10" fill="#000"></rect></svg>';
+/** The Pluger Run mark: a map pin that is also a plug, with a heartbeat running into a P. */
+export const RUN_LOGO_SVG = '<svg aria-hidden="true" class="brand__mark" width="28" height="28" viewBox="26 26 460 460">'
+  + '<rect x="192" y="26" width="38" height="109" rx="13" fill="#C9A227"></rect><rect x="282" y="26" width="38" height="109" rx="13" fill="#C9A227"></rect><path d="M256 486 L134 320 A147 147 0 1 1 378 320 Z" fill="#C9A227"></path><polyline points="128,250 160,250 179,198 205,301 224,250 270,250" fill="none" stroke="#000" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"></polyline><circle cx="320" cy="214" r="48" fill="#000"></circle><circle cx="320" cy="214" r="16" fill="#C9A227"></circle><rect x="262" y="166" width="32" height="147" rx="10" fill="#000"></rect></svg>';
 
 export function brand() {
   const holder = document.createElement('span');

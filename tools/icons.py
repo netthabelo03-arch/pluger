@@ -1,7 +1,7 @@
 import sys
 from playwright.sync_api import sync_playwright
 G='#C9A227'; K='#0D0D0D'
-RUN = f'<rect x="198" y="51" width="35" height="102" rx="13" fill="{G}"/><rect x="278" y="51" width="35" height="102" rx="13" fill="{G}"/><path d="M256 467 L154 307 A121 121 0 1 1 358 307 Z" fill="{G}"/><circle cx="275" cy="224" r="45" fill="#000"/><circle cx="275" cy="224" r="16" fill="{G}"/><rect x="214" y="179" width="32" height="134" rx="10" fill="#000"/>'
+RUN = f'<g transform="translate(20.5,20.5) scale(0.92)"><rect x="192" y="26" width="38" height="109" rx="13" fill="{G}"/><rect x="282" y="26" width="38" height="109" rx="13" fill="{G}"/><path d="M256 486 L134 320 A147 147 0 1 1 378 320 Z" fill="{G}"/><polyline points="128,250 160,250 179,198 205,301 224,250 270,250" fill="none" stroke="#000" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/><circle cx="320" cy="214" r="48" fill="#000"/><circle cx="320" cy="214" r="16" fill="{G}"/><rect x="262" y="166" width="32" height="147" rx="10" fill="#000"/></g>'
 SHOP = f'<path d="M186 204 V176 a70 70 0 0 1 140 0 V204" fill="none" stroke="{G}" stroke-width="18" stroke-linecap="round"/><path d="M152 204 H360 L388 412 H124 Z" fill="{G}" stroke="{G}" stroke-width="36" stroke-linejoin="round"/><circle cx="275" cy="290" r="48" fill="#000"/><circle cx="275" cy="290" r="16" fill="{G}"/><rect x="211" y="242" width="35" height="150" rx="10" fill="#000"/>'
 def svg(art, scale, rx):
     o = 256 * (1 - scale)
