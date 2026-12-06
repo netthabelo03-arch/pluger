@@ -4,7 +4,7 @@
 //   #/run/activity/<id>   one run: route, distance, time, pace, kilometre splits
 // Runs are private to the runner.
 
-import { wearingNow, runExtrasOpen } from '../community/shoes.js';
+import { wornNow, demoTagMark, startedWithTag, runExtrasOpen } from '../community/shoes.js';
 import {
   acceptPoint, paceText, kmText, timeText, thinPath, kmSplits, totals, weeklyKm, personalBests, runName,
   weekStart, FEELS, feelName, listRuns, getRun, saveRun, renameRun, deleteRun,
@@ -95,7 +95,8 @@ export async function renderActivity({ session, navigate }) {
 export async function renderRecord({ session, navigate }) {
   const userId = session?.user?.id;
   if (!userId) { needLogin(navigate); return []; }
-  const wornId = await wearingNow(userId); // the pair this run counts on (Run app only)
+  const worn = await wornNow(userId); // the pair this run counts on (Run app only)
+  const wornId = worn?.id ?? null;
 
   // A run in progress survives a reload or the phone locking.
   let state = (() => { try { return JSON.parse(localStorage.getItem(DRAFT_KEY) ?? 'null'); } catch { return null; } })();
@@ -267,7 +268,7 @@ export async function renderRecord({ session, navigate }) {
           path: route,
           splits: route.length >= 2 ? kmSplits(state.marks) : [],
           source: 'gps',
-          ...(wornId ? { shoe_id: wornId } : {}),
+          ...(wornId ? { shoe_id: wornId, ...demoTagMark(worn, state.startedAt) } : {}),
         }, userId);
         stop(); await stopSharing(); clearDraft(); navigate(`#/run/activity/${id}`);
       } catch (e) { say(`${friendlyAuthError(e)} Your run is kept on this phone; press Finish again when you are online.`); }
@@ -304,7 +305,10 @@ export async function renderRecord({ session, navigate }) {
       shareBox,
       discard,
     ]),
-    ...(runExtrasOpen() ? [el('p', { class: 'field__hint' }, [wornId ? 'This run counts on the pair you are wearing in ' : 'Count the kilometres on your shoes: ', el('a', { href: '#/run/shoes', class: 'text-link', text: 'My shoes' }), '.'])] : []),
+    ...(runExtrasOpen() ? [el('p', { class: startedWithTag(worn) ? 'message message--success' : 'field__hint' }, [
+      startedWithTag(worn) ? `Tag tapped: this run counts for rewards, on ${worn.name}. Start within the hour. ` : wornId ? `This run counts its kilometres on ${worn.name}, but not for rewards: tap the shoe’s tag first. ` : 'Tap your shoe’s tag before you start, so the run counts for rewards. ',
+      el('a', { href: '#/run/shoes', class: 'text-link', text: 'My shoes' }),
+    ])] : []),
     el('p', { class: 'field__hint', text: 'Keep this screen open while you run: phones stop GPS for closed screens. Your route stays private to you. When you share your location, your buddy sees you only until you finish or stop sharing.' }),
   ];
 }

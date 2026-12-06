@@ -83,7 +83,7 @@ export function parseRoute(hash) {
   if (parts.length === 2 && first === 'admin' && ['products', 'designs', 'reports', 'money', 'finance', 'launch', 'people'].includes(second)) return { screen: `admin-${second}` };
   if (parts.length === 2 && first === 'studio' && second === 'new') return { screen: 'studio-new' };
   if (parts.length === 2 && first === 'run' && ['live', 'crew', 'route', 'contacts', 'activity', 'record', 'shoes'].includes(second)) return { screen: `run-${second}` };
-  if (parts.length === 3 && first === 'run' && second === 'shoe' && ID.test(third)) return { screen: 'run-shoe', id: third };
+  if ((parts.length === 3 || parts.length === 4) && first === 'run' && second === 'shoe' && ID.test(third) && (parts.length === 3 || /^[0-9a-f]{8,32}$/.test(parts[3]))) return { screen: 'run-shoe', id: third, ...(parts[3] ? { code: parts[3] } : {}) };
   if (parts.length === 3 && first === 'run' && second === 'activity' && ID.test(third)) return { screen: 'run-activity-one', id: third };
   if (parts.length === 2 && first === 'live' && ID.test(second)) return { screen: 'live', id: second };
   if (parts.length === 2 && first === 'circle' && ID.test(second)) return { screen: 'circle', id: second };
@@ -138,7 +138,7 @@ export function hashFor(route) {
     case 'run-activity': return '#/run/activity';
     case 'run-record': return '#/run/record';
     case 'run-shoes': return '#/run/shoes';
-    case 'run-shoe': return `#/run/shoe/${route.id}`;
+    case 'run-shoe': return `#/run/shoe/${route.id}${route.code ? `/${route.code}` : ''}`;
     case 'sell-special': return '#/sell/special';
     case 'sell-advert': return '#/sell/advert';
     case 'run-activity-one': return `#/run/activity/${route.id}`;

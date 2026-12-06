@@ -60,8 +60,23 @@ export function wornPair(shoes) {
   return on[0] ?? null;
 }
 
-/** The link a shoe tag holds: opens Pluger with this pair chosen. */
-export const shoeLink = (shoeId, loc = globalThis.location) => `${loc.origin}${loc.pathname.replace(/index\.html$/, '')}#/run/shoe/${shoeId}`;
+/** The link a shoe tag holds: the pair and its secret code. Opens Pluger Run and puts the pair on "by tag". */
+export const shoeLink = (shoe, loc = globalThis.location) => `${loc.origin}${loc.pathname.replace(/index\.html$/, '')}#/run/shoe/${shoe.id}/${shoe.tag_code}`;
+
+/** Where a pair's tracker stands: 'none' (no tag made), 'made' (tag made, not tapped yet) or 'confirmed'. */
+export const tagState = (shoe) => (shoe.tagged_at ? 'confirmed' : shoe.tag_code ? 'made' : 'none');
+
+export const TAG_WINDOW_MINUTES = 60;
+/**
+ * Does a run starting at `startedAt` count as a tag run? The pair's tag must be confirmed
+ * and have been tapped in the hour before the start. (The database decides this again when
+ * the run is saved; this is for telling the runner.)
+ */
+export function startedWithTag(shoe, startedAt = new Date()) {
+  if (!shoe || !shoe.tagged_at || shoe.worn_by !== 'tag' || !shoe.worn_at) return false;
+  const tap = new Date(shoe.worn_at).getTime(); const start = new Date(startedAt).getTime();
+  return tap >= start - TAG_WINDOW_MINUTES * 60000 && tap <= start + 5 * 60000;
+}
 
 /** Can this phone's browser write a tag? (Chrome on Android.) */
 export const canWriteTag = (win = globalThis.window) => Boolean(win && 'NDEFReader' in win);
@@ -83,15 +98,29 @@ export function createDemoShoes(store = globalThis.localStorage) {
       d[userId] = [...(d[userId] ?? []), shoe]; put(d);
       return shoe.id;
     },
-    async retire(userId, id, retired) { const d = load(); d[userId] = (d[userId] ?? []).map((s) => (s.id === id ? { ...s, retired, ...(retired ? { worn_at: null } : {}) } : s)); put(d); },
-    /** Put this pair on (or take every pair off with id null). */
-    async wear(userId, id) { const d = load(); d[userId] = (d[userId] ?? []).map((s) => ({ ...s, worn_at: s.id === id ? new Date().toISOString() : null })); put(d); },
+    async retire(userId, id, retired) { const d = load(); d[userId] = (d[userId] ?? []).map((s) => (s.id === id ? { ...s, retired, ...(retired ? { worn_at: null, worn_by: null } : {}) } : s)); put(d); },
+    /** Put this pair on by hand (or take every pair off with id null). */
+    async wear(userId, id) { const d = load(); d[userId] = (d[userId] ?? []).map((s) => ({ ...s, worn_at: s.id === id ? new Date().toISOString() : null, worn_by: s.id === id ? 'hand' : null })); put(d); },
+    /** Make (or remake) the pair's tag: a new secret code, to be confirmed by a tap. */
+    async makeTag(userId, id) {
+      const code = [...crypto.getRandomValues(new Uint8Array(8))].map((b) => b.toString(16).padStart(2, '0')).join('');
+      const d = load(); d[userId] = (d[userId] ?? []).map((s) => (s.id === id ? { ...s, tag_code: code, tagged_at: null } : s)); put(d);
+      return code;
+    },
+    /** The tag was tapped. False when the code is not this pair's. */
+    async tapTag(userId, id, code) {
+      const d = load(); const shoe = (d[userId] ?? []).find((s) => s.id === id && !s.retired && s.tag_code && s.tag_code === code);
+      if (!shoe) return false;
+      const now = new Date().toISOString();
+      d[userId] = d[userId].map((s) => (s.id === id ? { ...s, worn_at: now, worn_by: 'tag', tagged_at: s.tagged_at ?? now } : { ...s, worn_at: null, worn_by: null })); put(d);
+      return true;
+    },
   };
 }
 const supabaseShoes = {
   async list() {
     const client = await getClient();
-    const { data, error } = await client.from('shoes').select('id, name, retire_km, retired, created_at, worn_at').order('created_at', { ascending: false });
+    const { data, error } = await client.from('shoes').select('id, name, retire_km, retired, created_at, worn_at, worn_by, tag_code, tagged_at').order('created_at', { ascending: false });
     if (error) throw error;
     return data ?? [];
   },
@@ -103,16 +132,25 @@ const supabaseShoes = {
   },
   async retire(_userId, id, retired) {
     const client = await getClient();
-    const { error } = await client.from('shoes').update(retired ? { retired, worn_at: null } : { retired }).eq('id', id);
+    const { error } = await client.from('shoes').update({ retired }).eq('id', id);
     if (error) throw error;
   },
-  async wear(userId, id) {
+  async wear(_userId, id) {
     const client = await getClient();
-    const off = await client.from('shoes').update({ worn_at: null }).eq('user_id', userId).not('worn_at', 'is', null);
-    if (off.error) throw off.error;
-    if (!id) return;
-    const { error } = await client.from('shoes').update({ worn_at: new Date().toISOString() }).eq('id', id);
+    const { error } = await client.rpc('wear_shoe', { shoe: id });
     if (error) throw error;
+  },
+  async makeTag(_userId, id) {
+    const client = await getClient();
+    const { data, error } = await client.rpc('make_shoe_tag', { shoe: id });
+    if (error) throw error;
+    return data;
+  },
+  async tapTag(_userId, id, code) {
+    const client = await getClient();
+    const { data, error } = await client.rpc('tap_shoe_tag', { shoe: id, code });
+    if (error) throw error;
+    return Boolean(data);
   },
 };
 let demo = null;
@@ -121,5 +159,11 @@ export const listShoes = (userId) => use().list(userId);
 export const addShoe = (userId, value) => use().add(userId, value);
 export const retireShoe = (userId, id, retired = true) => use().retire(userId, id, retired);
 export const wearShoe = (userId, id) => use().wear(userId, id);
+export const makeShoeTag = (userId, id) => use().makeTag(userId, id);
+export const tapShoeTag = (userId, id, code) => use().tapTag(userId, id, code);
+/** The pair being worn (the whole pair), or null. Never throws. Always null outside the Run app. */
+export const wornNow = async (userId) => (runExtrasOpen() ? wornPair(await listShoes(userId).catch(() => [])) : null);
+/** Demo mode keeps the "started with the tag" mark itself; the live database works it out. */
+export const demoTagMark = (shoe, startedAt) => (isConfigured() ? {} : { tagged: startedWithTag(shoe, startedAt) });
 /** The id of the pair being worn, or null. Never throws. Always null outside the Run app. */
 export const wearingNow = async (userId) => (runExtrasOpen() ? wornPair(await listShoes(userId).catch(() => []))?.id ?? null : null);

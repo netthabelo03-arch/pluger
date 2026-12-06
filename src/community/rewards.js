@@ -22,8 +22,9 @@ export function monthStart(now = new Date(), back = 0) {
 }
 export const monthName = (start) => new Date(new Date(start).getTime() + SAST).toLocaleDateString('en-ZA', { month: 'long', timeZone: 'UTC' });
 
-/** Does this run count? GPS, at least 1 km, a human pace, saved within a day of finishing. */
+/** Does this run count? Started with the shoe's tag, GPS, at least 1 km, a human pace, saved within a day of finishing. */
 export function runCounts(run) {
+  if (!run.tagged) return false; // started by tapping the shoe's tag (the pair's tracker)
   if (run.source !== 'gps' || (run.distance_m ?? 0) < 1000) return false;
   const pace = run.duration_s / (run.distance_m / 1000);
   if (pace < 150 || pace > 900) return false;
@@ -71,7 +72,7 @@ export function rewardText(reward, now = new Date()) {
   if (reward.pct && reward.used) return `You used your ${reward.pct}% runner reward this month. Keep running for next month’s.`;
   if (reward.pct) return `You ran ${km(reward.last_metres)} km in ${last}: ${reward.pct}% off one product order this month.`;
   const first = reward.levels[0];
-  return `Run ${first.km} km in a month and get ${first.pct}% off one product order the month after.`;
+  return `Run ${first.km} km in a month, starting each run with a tap on your shoe’s tag, and get ${first.pct}% off one product order the month after.`;
 }
 export function progressText(reward) {
   const { pct, next } = levelFor(reward.this_metres, reward.levels);

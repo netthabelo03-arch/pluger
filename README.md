@@ -285,3 +285,12 @@ Before every upload: `npm test`, then `npm run stamp` if any file in `src/` chan
 - **Database:** `supabase/055_shoe_worn.sql` (the pair being worn; applied 6 Dec).
 - **Still needs a real app in the stores for:** reading or writing tags inside the app on iPhone, a motion pod or tracker over Bluetooth on iPhone, and recording a run with the screen off.
 
+## Sprint 18 (branch `sprint-18-tag-rewards`, not merged): rewards need the shoe's tracker
+
+- **Rule:** a pair must have a tracker (its tag) to earn runner rewards. Only runs started by tapping the shoe's tag count. A pair chosen by hand still counts its kilometres, but earns nothing.
+- **How:** the runner makes the tag for a pair (the tag's link carries a secret code), sticks it in the shoe and taps it once to confirm it. Before each run they tap the shoe; the run must start within the hour. The database marks the run as a tag run when it is saved (`runs.tagged`); the phone cannot set it, and it cannot say a pair was tapped.
+- **Making a new tag** for a pair stops the old one working.
+- **Code:** `tagState`, `startedWithTag`, `makeShoeTag`, `tapShoeTag` in `src/community/shoes.js`; `runCounts` in `src/community/rewards.js`.
+- **Database:** `supabase/056_tag_rewards.sql`. It must be run at the same moment this branch goes live: the app then puts a pair on through `wear_shoe` and no longer by a direct update.
+- **Limit:** the tag is a link. Someone who copies their own tag's link can open it without the shoe. Proving the phone really touched the shoe needs a real app in the stores, which can read the tag's own serial number.
+

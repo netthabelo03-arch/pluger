@@ -98,14 +98,15 @@ test('how to install: iPhone (Safari), iPhone in another browser, Android, and n
 
 test('a shoe tag works on both phones: the pair is kept with the account', () => {
   const shoes = read('src/screens/shoes.js');
-  assert.match(shoes, /await wearShoe\(userId, shoe\.id\)\.catch\(\(\) => \{\}\);\n  if \(isInstalled\(\)\) \{ navigate\('#\/run\/record'\); return \[\]; \}/);
+  assert.match(shoes, /const ok = route\.code \? await tapShoeTag\(userId, shoe\.id, route\.code\)\.catch\(\(\) => false\) : false;/);
+  assert.match(shoes, /if \(isInstalled\(\)\) \{ navigate\('#\/run\/record'\); return \[\]; \}/);
   assert.match(shoes, /Open Pluger Run from your home screen and start your run/);
   assert.match(shoes, /NFC Tools/, 'iPhones are told how to write the tag');
-  assert.match(read('src/screens/activity.js'), /const wornId = await wearingNow\(userId\);/);
+  assert.match(read('src/screens/activity.js'), /const worn = await wornNow\(userId\);/);
 });
 
 test('a link opened before logging in is kept: shoes, a shoe tag, the weekly special and the advert', () => {
-  for (const hash of ['#/run/shoes', '#/run/shoe/0f8fad5b-d9cb-469f-a165-70867728950e', '#/sell/special', '#/sell/advert']) {
+  for (const hash of ['#/run/shoes', '#/run/shoe/0f8fad5b-d9cb-469f-a165-70867728950e', '#/run/shoe/0f8fad5b-d9cb-469f-a165-70867728950e/0123456789abcdef', '#/sell/special', '#/sell/advert']) {
     assert.equal(hashFor(parseRoute(hash)), hash);
   }
 });

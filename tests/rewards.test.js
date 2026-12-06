@@ -2,14 +2,14 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { DEFAULT_LEVELS, monthStart, monthName, runCounts, countedMetres, levelFor, rewardCents, checkLevels, rewardText, progressText, createDemoRewards } from '../src/community/rewards.js';
-import { checkShoe, shoeTotals, wear, wearText, shoeLink, wornPair, runExtrasOpen, createDemoShoes, canWriteTag } from '../src/community/shoes.js';
+import { checkShoe, shoeTotals, wear, wearText, shoeLink, wornPair, runExtrasOpen, createDemoShoes, canWriteTag, tagState, startedWithTag } from '../src/community/shoes.js';
 import { financeSummary } from '../src/market/finance.js';
 import { parseRoute, resolveRoute } from '../src/router.js';
 
 const at = (text) => new Date(`${text}+02:00`);
 const memory = () => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) }; };
 const path = Array.from({ length: 12 }, (_, i) => [i, i]);
-const run = (day, km, minutes, extra = {}) => ({ source: 'gps', started_at: at(`${day}T06:00:00`).toISOString(), distance_m: km * 1000, duration_s: minutes * 60, path, created_at: at(`${day}T09:00:00`).toISOString(), ...extra });
+const run = (day, km, minutes, extra = {}) => ({ tagged: true, source: 'gps', started_at: at(`${day}T06:00:00`).toISOString(), distance_m: km * 1000, duration_s: minutes * 60, path, created_at: at(`${day}T09:00:00`).toISOString(), ...extra });
 
 test('months follow South African time', () => {
   const now = at('2026-12-06T10:00:00');
@@ -19,8 +19,10 @@ test('months follow South African time', () => {
   assert.equal(monthName(monthStart(now, 1)), 'November');
 });
 
-test('only real runs count: GPS, 1 km or more, a human pace, saved within a day', () => {
+test('only real runs count: started with the shoe’s tag, GPS, 1 km or more, a human pace, saved within a day', () => {
   assert.equal(runCounts(run('2026-11-03', 5, 30)), true);
+  assert.equal(runCounts(run('2026-11-03', 5, 30, { tagged: false })), false, 'no tag tap: kilometres on the pair, but no reward');
+  assert.equal(runCounts({ ...run('2026-11-03', 5, 30), tagged: undefined }), false);
   assert.equal(runCounts(run('2026-11-03', 5, 30, { source: 'manual' })), false);
   assert.equal(runCounts(run('2026-11-03', 0.8, 5)), false, 'under 1 km');
   assert.equal(runCounts(run('2026-11-03', 20, 20)), false, '1:00 per km is a car');
@@ -61,7 +63,7 @@ test('what the runner is told', () => {
   const base = { levels: DEFAULT_LEVELS, last_metres: 34000, this_metres: 12300, pct: 2, used: false };
   assert.equal(rewardText(base, now), 'You ran 34 km in November: 2% off one product order this month.');
   assert.equal(rewardText({ ...base, used: true }, now), 'You used your 2% runner reward this month. Keep running for next month’s.');
-  assert.equal(rewardText({ ...base, pct: 0, last_metres: 4000 }, now), 'Run 20 km in a month and get 2% off one product order the month after.');
+  assert.equal(rewardText({ ...base, pct: 0, last_metres: 4000 }, now), 'Run 20 km in a month, starting each run with a tap on your shoe’s tag, and get 2% off one product order the month after.');
   assert.equal(progressText(base), '12.3 km this month. 7.7 km more for 2% off next month.');
   assert.equal(progressText({ ...base, this_metres: 61000 }), '61 km this month. 39 km more for 5% off next month (you already have 3%).');
   assert.equal(progressText({ ...base, this_metres: 130000 }), '130 km this month: the top reward (5%) is yours next month.');
@@ -111,8 +113,7 @@ test('my shoes: kilometres per pair, wear, the pair being worn, the tag link', a
   await api2.wear('u1', y); assert.equal(wornPair(await api2.list('u1')).id, y, 'only one pair is on at a time');
   await api2.retire('u1', y, true); assert.equal(wornPair(await api2.list('u1')), null, 'a retired pair comes off');
   await api2.wear('u1', x); await api2.wear('u1', null); assert.equal(wornPair(await api2.list('u1')), null);
-  assert.equal(shoeLink('abc', { origin: 'https://x.co', pathname: '/pluger/run/' }), 'https://x.co/pluger/run/#/run/shoe/abc', 'a tag made in the Run app opens the Run app');
-  assert.equal(shoeLink('abc', { origin: 'https://x.co', pathname: '/pluger/' }), 'https://x.co/pluger/#/run/shoe/abc');
+  assert.equal(shoeLink({ id: 'abc', tag_code: '0123456789abcdef' }, { origin: 'https://x.co', pathname: '/pluger/run/' }), 'https://x.co/pluger/run/#/run/shoe/abc/0123456789abcdef', 'a tag made in the Run app opens the Run app');
   assert.equal(canWriteTag({}), false);
   assert.equal(canWriteTag({ NDEFReader: class {} }), true);
 });
@@ -120,6 +121,8 @@ test('my shoes: kilometres per pair, wear, the pair being worn, the tag link', a
 test('routes: my shoes and a shoe tag need an account', () => {
   assert.deepEqual(parseRoute('#/run/shoes'), { screen: 'run-shoes' });
   assert.deepEqual(parseRoute('#/run/shoe/0f8fad5b-d9cb-469f-a165-70867728950e'), { screen: 'run-shoe', id: '0f8fad5b-d9cb-469f-a165-70867728950e' });
+  assert.deepEqual(parseRoute('#/run/shoe/0f8fad5b-d9cb-469f-a165-70867728950e/0123456789abcdef'), { screen: 'run-shoe', id: '0f8fad5b-d9cb-469f-a165-70867728950e', code: '0123456789abcdef' });
+  assert.equal(parseRoute('#/run/shoe/0f8fad5b-d9cb-469f-a165-70867728950e/not a code').screen, 'home');
   assert.equal(resolveRoute({ screen: 'run-shoes' }, false).screen, 'signin');
   assert.equal(resolveRoute({ screen: 'run-shoe', id: 'x' }, false).screen, 'signin');
 });
@@ -158,4 +161,43 @@ test('my shoes and rewards show in the Pluger Run app only, never in the shop', 
   assert.match(read('run'), /\.\.\.\(runExtrasOpen\(\) \? \[el\('a', \{ href: '#\/run\/shoes'/);
   assert.doesNotMatch(read('admin'), /adminRewards/, 'the shop’s admin page has no rewards button');
   assert.match(readFileSync(new URL('../supabase/055_shoe_worn.sql', import.meta.url), 'utf8'), /grant update \(worn_at\) on public\.shoes to authenticated;/);
+});
+
+test('a pair needs a tracker to earn rewards: make the tag, tap it once to confirm, tap before each run', async () => {
+  const api = createDemoShoes(memory());
+  const id = await api.add('u1', checkShoe({ name: 'Blue Pegasus' }).value);
+  const pair = async () => (await api.list('u1')).find((s) => s.id === id);
+  assert.equal(tagState(await pair()), 'none');
+  await api.wear('u1', id);
+  assert.equal((await pair()).worn_by, 'hand');
+  assert.equal(startedWithTag(await pair()), false, 'chosen by hand: no reward');
+  const code = await api.makeTag('u1', id);
+  assert.match(code, /^[0-9a-f]{16}$/);
+  assert.equal(tagState(await pair()), 'made');
+  assert.equal(await api.tapTag('u1', id, 'ffffffffffffffff'), false, 'a wrong code is not the tag');
+  assert.equal(await api.tapTag('u2', id, code), false, 'someone else cannot tap it');
+  assert.equal(tagState(await pair()), 'made');
+  assert.equal(await api.tapTag('u1', id, code), true);
+  const tapped = await pair();
+  assert.deepEqual([tagState(tapped), tapped.worn_by], ['confirmed', 'tag']);
+  const tapAt = new Date(tapped.worn_at).getTime();
+  assert.equal(startedWithTag(tapped, new Date(tapAt + 10 * 60000)), true, 'started 10 minutes after the tap');
+  assert.equal(startedWithTag(tapped, new Date(tapAt + 61 * 60000)), false, 'the tap is good for an hour');
+  assert.equal(startedWithTag(tapped, new Date(tapAt - 10 * 60000)), false, 'tapping after the run started does not count');
+  // Putting it on by hand afterwards loses the tag start; a new tag must be confirmed again.
+  await api.wear('u1', id); assert.equal(startedWithTag(await pair()), false);
+  const second = await api.makeTag('u1', id);
+  assert.equal(tagState(await pair()), 'made');
+  assert.equal(await api.tapTag('u1', id, code), false, 'the old tag no longer works');
+  assert.equal(await api.tapTag('u1', id, second), true);
+});
+
+test('the database decides what a tag run is (056)', () => {
+  const sql = readFileSync(new URL('../supabase/056_tag_rewards.sql', import.meta.url), 'utf8');
+  assert.match(sql, /revoke update \(worn_at\) on public\.shoes from authenticated;/, 'the phone cannot say a pair was tapped');
+  assert.match(sql, /s\.tagged_at is not null and s\.worn_by = 'tag'\s+and s\.worn_at between new\.started_at - interval '60 minutes' and new\.started_at \+ interval '5 minutes'/);
+  assert.match(sql, /r\.source = 'gps' and r\.tagged/);
+  assert.match(sql, /s\.tag_code is not null and s\.tag_code = code/);
+  assert.match(sql, /set worn_at = now\(\), worn_by = 'hand'/);
+  assert.doesNotMatch(sql, /grant (insert|update) \([^)]*tagged[^)]*\) on public\.runs/, 'runs.tagged is never set by the phone');
 });
