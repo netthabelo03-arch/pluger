@@ -34,6 +34,8 @@ body.guest-screen .app { padding-bottom: 32px; }
 .brand:hover { color: inherit; }
 .brand__name { font-family: var(--font-heading); font-weight: 900; font-stretch: 125%; font-size: 24px; letter-spacing: -0.5px; }
 
+/* A place a screen fills in later; it takes no room of its own. */
+.slot { display: contents; }
 .topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; }
 .topbar__right { display: flex; align-items: center; gap: 10px; }
 /* Light or dark, the round button next to the account button. */

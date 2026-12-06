@@ -8,6 +8,8 @@ import { el, icon } from '../dom.js';
 import { listSalons, listBoosted, searchSalons, myBookings, sast, todayHoursText } from '../market/salon.js';
 import { premiumBanner } from './salon.js';
 import { friendlyAuthError } from '../auth/errors.js';
+import { isDemo } from '../auth/api.js';
+import { quickly } from '../quick.js';
 
 const SEARCH_ICON = '<circle cx="11" cy="11" r="7"></circle><path d="M20 20l-4-4"></path>';
 const initials = (name) => String(name ?? '').trim().split(/\s+/).slice(0, 2).map((w) => w.charAt(0).toUpperCase()).join('') || '?';
@@ -38,13 +40,13 @@ export function salonLine(shop) {
 }
 
 export async function renderSalons({ session }) {
-  const [{ profile }, salons, boostedAll, bookings, specials] = await Promise.all([
-    loadViewer(session),
-    listSalons().catch(() => []),
-    listBoosted().catch(() => []),
-    session ? myBookings(session.user.id).catch(() => []) : [],
-    specialsRow({ salons: true }).catch(() => []),
-  ]);
+  // The page shows at once with the salons seen last time; each part fills in when its answer arrives.
+  const { profile } = await loadViewer(session);
+  const slot = () => el('div', { class: 'slot' });
+  const specialsSlot = slot();
+  const nextSlot = slot();
+  const advertSlot = slot();
+  let salons = null; // null until the first answer (kept or fresh)
 
   const box = el('input', { type: 'search', id: 'salon-q', class: 'search__input', placeholder: 'Search salons or a style', 'aria-label': 'Search salons', autocomplete: 'off', enterkeyhint: 'search' });
   const form = el('form', { class: 'search', role: 'search' }, [icon(SEARCH_ICON, 18), box]);
@@ -53,13 +55,30 @@ export async function renderSalons({ session }) {
   const list = el('div', { class: 'salon-list' });
   const empty = (text) => el('div', { class: 'empty' }, [el('p', { class: 'empty__text', text })]);
   const draw = (items, none) => list.replaceChildren(...(items.length ? items.map(salonLine) : [empty(none)]));
-  draw(salons, 'No salons are on Pluger yet. Own a salon? Open it from the Sell tab.');
+  const NONE = 'No salons are on Pluger yet. Own a salon? Open it from the Sell tab.';
+  const drawAll = () => (salons === null ? list.replaceChildren(el('p', { class: 'lead', role: 'status', text: 'Loading salons…' })) : draw(salons, NONE));
+  drawAll();
+  quickly(isDemo() ? 'demo.salons.list' : 'salons.list', () => listSalons(), (items) => {
+    salons = items ?? [];
+    // Leave a search the person is in the middle of alone.
+    if (box.value.trim().length < 2) drawAll();
+  });
+  specialsRow({ salons: true }).then((nodes) => specialsSlot.replaceChildren(...nodes)).catch(() => {});
+  listBoosted().then((all) => advertSlot.replaceChildren(...[premiumBanner(all.filter((s) => s.kind === 'salon'))].filter(Boolean))).catch(() => {});
+  if (session) myBookings(session.user.id).then((bookings) => {
+    const next = nextBooking(bookings);
+    nextSlot.replaceChildren(...(next ? [el('a', { href: `#/booking/${next.id}`, class: 'reminder next-booking' }, [
+      el('span', { class: 'next-booking__tag', text: 'Your next booking' }),
+      el('b', { text: `${dayText(next.starts_at)} at ${sast(next.starts_at).time} · ${next.service_name}` }),
+      el('span', { text: next.shop?.name ?? 'The salon' }),
+    ])] : []));
+  }).catch(() => {});
 
   let latest = 0;
   async function run() {
     const words = box.value.trim();
     const mine = ++latest;
-    if (words.length < 2) { status.hidden = true; return draw(salons, 'No salons are on Pluger yet. Own a salon? Open it from the Sell tab.'); }
+    if (words.length < 2) { status.hidden = true; return drawAll(); }
     status.hidden = false;
     status.textContent = 'Searching…';
     try {
@@ -76,22 +95,15 @@ export async function renderSalons({ session }) {
   box.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(run, 300); });
   form.addEventListener('submit', (event) => { event.preventDefault(); box.blur(); run(); });
 
-  const next = nextBooking(bookings);
-  const nextCard = next ? el('a', { href: `#/booking/${next.id}`, class: 'reminder next-booking' }, [
-    el('span', { class: 'next-booking__tag', text: 'Your next booking' }),
-    el('b', { text: `${dayText(next.starts_at)} at ${sast(next.starts_at).time} · ${next.service_name}` }),
-    el('span', { text: next.shop?.name ?? 'The salon' }),
-  ]) : null;
-
   const helloBox = greetingLine(session, profile);
   return [
     topBar({ profile, session }),
     ...demoStrip(),
     helloBox,
     form,
-    ...specials,
-    ...[nextCard].filter(Boolean),
-    ...[premiumBanner(boostedAll.filter((s) => s.kind === 'salon'))].filter(Boolean),
+    specialsSlot,
+    nextSlot,
+    advertSlot,
     el('div', { class: 'section-head' }, [el('h1', { class: 'section-title', text: 'Book a salon' }), ...(session ? [el('a', { href: '#/bookings', class: 'see-all', text: 'My bookings' })] : [])]),
     status,
     list,

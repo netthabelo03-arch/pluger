@@ -103,3 +103,45 @@ test('speed helpers: a screen’s files are asked for once, links are watched, t
   assert.equal(saveForLater({ win: win({ connection: { saveData: true } }) }), false, 'not when the phone is saving data');
   assert.equal(saveForLater({ win: win() }), true);
 });
+
+test('quick: what was seen last is kept, shown first, then replaced by the fresh answer', async () => {
+  const { recall, remember, forget, quickly } = await import('../src/quick.js');
+  const store = new Map();
+  const storage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: (k) => store.delete(k) };
+  const now = 1_000_000;
+  assert.equal(recall('x', { storage, now }), null);
+  const seen = [];
+  await quickly('x', async () => ['fresh'], (data, fresh) => seen.push([data, fresh]), { storage, now });
+  assert.deepEqual(seen, [[['fresh'], true]], 'first visit: only the fresh answer');
+  seen.length = 0;
+  await quickly('x', async () => ['newer'], (data, fresh) => seen.push([data, fresh]), { storage, now });
+  assert.deepEqual(seen, [[['fresh'], false], [['newer'], true]], 'next visit: kept first, then fresh');
+  seen.length = 0;
+  await quickly('x', async () => { throw new Error('offline'); }, (data, fresh) => seen.push([data, fresh]), { storage, now });
+  assert.deepEqual(seen, [[['newer'], false]], 'offline: the kept copy stays');
+  seen.length = 0;
+  await quickly('y', async () => { throw new Error('offline'); }, (data, fresh) => seen.push([data, fresh]), { storage, now });
+  assert.deepEqual(seen, [[null, true]], 'offline with nothing kept: the screen is told');
+  assert.equal(recall('x', { storage, now: now + 8 * 24 * 3600 * 1000 }), null, 'too old is not used');
+  forget('x', { storage });
+  assert.equal(recall('x', { storage, now }), null);
+  remember('z', { a: 1 }, { storage: { setItem() { throw new Error('full'); } }, now });
+});
+
+test('the service worker opens the saved page at once and still checks fresh for updates', () => {
+  const sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
+  assert.match(sw, /request\.mode === 'navigate'\) event\.respondWith\(savedPage\(/);
+  assert.match(sw, /endsWith\('\/index\.html'\)\) event\.respondWith\(freshFirst\(/);
+});
+
+test('update: reloads once for a newer version right after opening, never twice', async () => {
+  const { reloadOnce } = await import('../src/update.js');
+  const kept = new Map(); let reloads = 0;
+  const win = { sessionStorage: { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v) }, location: { hash: '#/', reload: () => { reloads += 1; } }, document: { querySelector: () => null } };
+  assert.equal(reloadOnce('v2', win), true);
+  assert.equal(reloadOnce('v2', win), false);
+  assert.equal(reloads, 1);
+  assert.equal(reloadOnce('v3', { ...win, location: { hash: '#/run/live', reload: () => { reloads += 1; } } }), false, 'not during a live run');
+  assert.equal(reloadOnce('v4', { ...win, document: { querySelector: () => ({}) } }), false, 'not while typing');
+  assert.equal(reloads, 1);
+});

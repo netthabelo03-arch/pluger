@@ -353,3 +353,13 @@ Before every upload: `npm test`, then `npm run stamp` if any file in `src/` chan
 ## Sprint 26 (merged 6 Dec 2026): no install card on laptops
 
 - Pluger Run no longer shows the "Put Pluger Run on your phone" card on a laptop (`installAdvice` in `src/screens/run-app.js`). Phones and tablets still get it until the app is installed or the person presses "Not now".
+
+## Sprint 27 (branch `sprint-27-quick-again`, not merged): quick again
+
+Measured on the live site on 6 Dec 2026: the first open after a pause took about 4.6 s before products showed (1.9 s waiting for the page, then 2.3 s for the database's first answer); a second open took about 0.9 s. Nothing in the app had grown: both waits were the network.
+
+- **The page opens from the saved copy at once** (`sw.js`, `savedPage`), and is refreshed behind. About 1.5 s after opening, `src/update.js` checks for a newer version and reloads once by itself (`reloadOnce`; never twice for one version, never during a live run or while typing).
+- **Shop and Salons no longer wait for the database.** The page draws straight away with the products or salons seen last time (`src/quick.js`: `recall`, `remember`, `quickly`), and each part is replaced or filled in when its answer arrives.
+- **The person's name and menu are kept on the phone** between visits (`src/viewer.js`) and removed on log out.
+- Prices at checkout, the bag and bookings always come from the database, never from a kept copy.
+- **Tests:** `docs/sprint-27-test-cases.md`, and three new unit tests in `tests/speed.test.js`.

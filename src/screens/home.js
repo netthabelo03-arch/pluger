@@ -9,6 +9,7 @@ import { listProducts } from '../market/api.js';
 import { CATEGORIES } from '../market/catalog.js';
 import { productGrid, sampleNote } from '../market/ui.js';
 import { isDemo } from '../auth/api.js';
+import { quickly } from '../quick.js';
 import { listBoosted } from '../market/salon.js';
 import { boostRow, premiumBanner } from './salon.js';
 
@@ -46,13 +47,20 @@ export function emptyState(session, profile) {
 
 export async function renderHome({ session }) {
   // Products only: salons have their own tab (screens/salons.js).
-  const [{ profile }, latest, boostedAll, specials] = await Promise.all([
-    loadViewer(session),
-    listProducts({ sort: 'popular' }, 8).catch(() => []),
-    listBoosted().catch(() => []),
-    specialsRow({ salons: false }).catch(() => []),
-  ]);
-  const boosted = boostedAll.filter((s) => s.kind !== 'salon');
+  // Nothing here waits for the database: the page shows at once with the products seen last
+  // time, and each part is filled in or refreshed when its answer arrives.
+  const { profile } = await loadViewer(session);
+  const slot = () => el('div', { class: 'slot' });
+  const specialsSlot = slot();
+  const advertSlot = slot();
+  const boostSlot = slot();
+  const productsSlot = slot();
+  specialsRow({ salons: false }).then((nodes) => specialsSlot.replaceChildren(...nodes)).catch(() => {});
+  listBoosted().then((all) => {
+    const boosted = all.filter((s) => s.kind !== 'salon');
+    advertSlot.replaceChildren(...[premiumBanner(boosted)].filter(Boolean));
+    boostSlot.replaceChildren(...boostRow(boosted));
+  }).catch(() => {});
 
   const search = el('a', { href: '#/search', class: 'search search--link' }, [
     icon(SEARCH_ICON, 18),
@@ -69,22 +77,31 @@ export async function renderHome({ session }) {
   const helloBox = greetingLine(session, profile);
   const greeting = session ? helloBox : el('div', { class: 'stack' }, [el('h1', { class: 'hero', text: 'Local brands. Your streets.' }), helloBox]);
 
+  function drawProducts(list, fresh) {
+    if (list?.length) return productsSlot.replaceChildren(productGrid(list), ...sampleNote(isDemo()));
+    // Nothing kept and nothing loaded yet: say so. An empty shop is only said once the fresh answer is in.
+    if (!fresh) return productsSlot.replaceChildren(el('p', { class: 'lead', role: 'status', text: 'Loading products…' }));
+    return productsSlot.replaceChildren(el('div', { class: 'empty' }, [
+      el('h3', { class: 'empty__title', text: empty.heading }),
+      el('p', { class: 'empty__text', text: empty.text }),
+      el('a', { href: empty.action.href, class: 'button button--primary', text: empty.action.text }),
+    ]));
+  }
+  drawProducts(null, false);
+  quickly(isDemo() ? 'demo.home.products' : 'home.products', () => listProducts({ sort: 'popular' }, 8), (list, fresh) => drawProducts(list ?? [], fresh));
+
   return [
     topBar({ profile, session }),
     ...demoStrip(),
     greeting,
     search,
     chips,
-    ...specials,
-    ...[premiumBanner(boosted)].filter(Boolean),
+    specialsSlot,
+    advertSlot,
     cards,
-    ...boostRow(boosted),
-    el('div', { class: 'section-head' }, [el('h2', { class: 'section-title', text: 'Popular now' }), ...(latest.length ? [el('a', { href: '#/search', class: 'see-all', text: 'See all' })] : [])]),
-    ...(latest.length ? [productGrid(latest), ...sampleNote(isDemo())] : [el('div', { class: 'empty' }, [
-      el('h3', { class: 'empty__title', text: empty.heading }),
-      el('p', { class: 'empty__text', text: empty.text }),
-      el('a', { href: empty.action.href, class: 'button button--primary', text: empty.action.text }),
-    ])]),
+    boostSlot,
+    el('div', { class: 'section-head' }, [el('h2', { class: 'section-title', text: 'Popular now' }), el('a', { href: '#/search', class: 'see-all', text: 'See all' })]),
+    productsSlot,
     ...(!session ? [el('a', { href: '#/signup', class: 'button button--quiet', text: 'Create a free account' })] : []),
     el('p', { class: 'footer-links' }, [el('a', { href: '#/terms', text: 'Terms' }), ' · ', el('a', { href: '#/returns', text: 'Returns' }), ' · ', el('a', { href: '#/privacy', text: 'Privacy' })]),
     tabBar('home'),

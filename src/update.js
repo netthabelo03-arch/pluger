@@ -1,11 +1,13 @@
 // Picks up a new version of Pluger in a tab that was already open.
-// A page load always gets the newest files, but an open tab keeps running the
-// code it started with. So when the person comes back to the tab, or moves to
+// Opening the app shows the saved page at once, which may be one version behind, and an
+// open tab keeps running the code it started with. So when the person comes back to the tab, or moves to
 // another screen, check whether index.html lists different file versions.
 // If it does: reload on the next screen change (nothing typed is lost there),
 // and show a bar with "Update now" in the meantime.
 
 const CHECK_EVERY_MS = 2 * 60 * 1000;
+const OPENING_CHECK_MS = 1500;
+const RELOADED_KEY = 'pluger.update.reloaded';
 // Screens where a reload would interrupt something live: only the bar shows.
 const NO_AUTO_RELOAD = ['#/run/live', '#/live/'];
 
@@ -46,12 +48,16 @@ export function watchForUpdates({ win = window, doc = document, fetchPage } = {}
     doc.body.prepend(bar);
   }
 
-  async function check() {
+  async function check({ opening = false } = {}) {
     if (ready || Date.now() - lastCheck < CHECK_EVERY_MS) return;
     lastCheck = Date.now();
     try {
-      if (isNewer(current, versionOf(await load()))) {
+      const latest = versionOf(await load());
+      if (isNewer(current, latest)) {
         ready = true;
+        // The app opens from the saved page, which may be one version behind. Right after
+        // opening, move to the newest once by itself (never twice for the same version).
+        if (opening && reloadOnce(latest, win)) return;
         showBar();
       }
     } catch {
@@ -69,5 +75,18 @@ export function watchForUpdates({ win = window, doc = document, fetchPage } = {}
   doc.addEventListener('visibilitychange', () => {
     if (doc.visibilityState === 'visible') check();
   });
-  win.addEventListener('focus', check);
+  win.addEventListener('focus', () => check());
+  win.setTimeout(() => check({ opening: true }), OPENING_CHECK_MS);
+}
+
+/** Reload for this version if that has not been tried yet in this tab. True when reloading. */
+export function reloadOnce(latest, win = window) {
+  try {
+    const mark = String(latest).length + ':' + String(latest).slice(-80);
+    if (win.sessionStorage.getItem(RELOADED_KEY) === mark) return false;
+    if (!canAutoReload(win.location.hash) || win.document?.querySelector?.('input:focus, textarea:focus')) return false;
+    win.sessionStorage.setItem(RELOADED_KEY, mark);
+    win.location.reload();
+    return true;
+  } catch { return false; }
 }

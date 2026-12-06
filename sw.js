@@ -4,14 +4,16 @@
 // Every app file has a versioned address (?v=<hash of its contents>, written by
 // tools/stamp.mjs). A file at such an address never changes, so:
 //   * versioned files are answered straight from the phone's saved copy (no network at all);
-//   * the page itself (index.html, which lists the versions) is fetched fresh, with the
-//     saved copy as the answer if the network takes longer than 3 seconds or is down;
+//   * opening the app answers with the saved page at once and fetches the fresh one behind it
+//     (the page then checks for a newer version itself and reloads once, see src/update.js);
+//     when the page asks for itself to check for a newer version, that is fetched fresh;
 //   * icons, the manifest, the Supabase library and the fonts are answered from the saved
 //     copy at once and refreshed in the background.
 // The page can also ask for the whole app to be saved ("save-app"), so screens that have
 // never been opened are already on the phone.
 
 const CACHE = 'pluger-shell-v2';
+// sw 3: the page opens from the saved copy at once.
 const PAGE_WAIT_MS = 3000;
 const OUTSIDE = ['https://cdn.jsdelivr.net', 'https://fonts.googleapis.com', 'https://fonts.gstatic.com'];
 
@@ -70,13 +72,23 @@ async function freshFirst(request) {
   return saved;
 }
 
+/** Opening the app: the saved page at once (refreshed behind), or the network when nothing is saved. */
+async function savedPage(request, event) {
+  const saved = await caches.match(request, { ignoreSearch: true });
+  const fresh = fetch(request, { cache: 'no-cache' }).then((response) => { keep(request, response.clone()).catch(() => {}); return response; });
+  if (!saved) return fresh;
+  event.waitUntil(fresh.catch(() => {}));
+  return saved;
+}
+
 self.addEventListener('fetch', (event) => {
   const request = event.request;
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
   if (url.origin === self.location.origin) {
     if (url.searchParams.has('v')) event.respondWith(savedFirst(request));
-    else if (request.mode === 'navigate' || url.pathname.endsWith('/') || url.pathname.endsWith('/index.html')) event.respondWith(freshFirst(request).catch(() => caches.match(request, { ignoreSearch: true }).then((saved) => saved ?? Response.error())));
+    else if (request.mode === 'navigate') event.respondWith(savedPage(request, event).catch(() => caches.match(request, { ignoreSearch: true }).then((saved) => saved ?? Response.error())));
+    else if (url.pathname.endsWith('/') || url.pathname.endsWith('/index.html')) event.respondWith(freshFirst(request).catch(() => caches.match(request, { ignoreSearch: true }).then((saved) => saved ?? Response.error())));
     else event.respondWith(savedThenRefresh(request, event).catch(() => Response.error()));
     return;
   }
