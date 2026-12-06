@@ -1,6 +1,6 @@
 # Sprint 27 test cases: quick again
 
-Branch `sprint-27-quick-again`. Not merged. No database change.
+Merged 6 Dec 2026. No database change.
 
 | ID | Test Scenario | Test Case Description | Test Steps | Expected Result | Actual Result |
 |---|---|---|---|---|---|

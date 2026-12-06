@@ -354,7 +354,7 @@ Before every upload: `npm test`, then `npm run stamp` if any file in `src/` chan
 
 - Pluger Run no longer shows the "Put Pluger Run on your phone" card on a laptop (`installAdvice` in `src/screens/run-app.js`). Phones and tablets still get it until the app is installed or the person presses "Not now".
 
-## Sprint 27 (branch `sprint-27-quick-again`, not merged): quick again
+## Sprint 27 (merged 6 Dec 2026): quick again
 
 Measured on the live site on 6 Dec 2026: the first open after a pause took about 4.6 s before products showed (1.9 s waiting for the page, then 2.3 s for the database's first answer); a second open took about 0.9 s. Nothing in the app had grown: both waits were the network.
 
