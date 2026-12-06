@@ -110,3 +110,13 @@ test('a link opened before logging in is kept: shoes, a shoe tag, the weekly spe
     assert.equal(hashFor(parseRoute(hash)), hash);
   }
 });
+
+test('the shop sends Run safe to the Pluger Run app', async () => {
+  const { runAddress } = await import('../src/mode.js');
+  assert.equal(runAddress({ origin: 'https://x.co', pathname: '/pluger/' }), 'https://x.co/pluger/run/');
+  assert.equal(runAddress({ origin: 'https://x.co', pathname: '/pluger/index.html' }), 'https://x.co/pluger/run/');
+  const { menuLinks } = await import('../src/shell.js');
+  const { featureCards } = await import('../src/screens/home.js');
+  assert.match(menuLinks({}, false).find((l) => l.text === 'Run safe').href, /run\/$/);
+  assert.match(featureCards().find((c) => c.title === 'Run safe').href, /run\/$/);
+});

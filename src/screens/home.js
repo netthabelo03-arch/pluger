@@ -5,6 +5,7 @@ import { loadViewer } from '../viewer.js';
 import { topBar, tabBar, demoStrip } from '../shell.js';
 import { greetingLine } from './greet.js';
 import { el, icon } from '../dom.js';
+import { runAddress } from '../mode.js';
 import { listProducts } from '../market/api.js';
 import { CATEGORIES } from '../market/catalog.js';
 import { productGrid, sampleNote } from '../market/ui.js';
@@ -18,7 +19,8 @@ const SEARCH_ICON = '<circle cx="11" cy="11" r="7"></circle><path d="M20 20l-4-4
 export function featureCards() {
   return [
     { title: 'Studio', about: 'Vote on member designs', href: '#/studio' },
-    { title: 'Run safe', about: 'Crews, safe routes, SOS', href: '#/run' },
+    // Run safe opens in its own app, Pluger Run (there it asks to be put on the phone).
+    { title: 'Run safe', about: 'Opens the Pluger Run app', href: runAddress() },
   ];
 }
 

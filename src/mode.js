@@ -19,6 +19,9 @@ export function runAppRoute(route) {
 /** The address of the shop, from inside the Run app (one folder up). */
 export const shopAddress = (loc = globalThis.location) => `${loc.origin}${loc.pathname.replace(/run\/(index\.html)?$/, '')}`;
 
+/** The address of the Pluger Run app, from inside the shop (the run/ folder next to it). */
+export const runAddress = (loc = globalThis.location) => (loc?.origin ? `${loc.origin}${loc.pathname.replace(/(index\.html)?$/, '')}run/` : 'run/');
+
 /** Is this page running as an installed app (opened from the home screen)? */
 export const isInstalled = (win = globalThis.window) => Boolean(win?.navigator?.standalone) || Boolean(win?.matchMedia?.('(display-mode: standalone)').matches);
 /** iPhone or iPad (iPads say "Macintosh" but have touch). */

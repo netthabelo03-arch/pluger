@@ -81,7 +81,7 @@ test('people are greeted by first name, then email name', () => {
 });
 
 test('Home links to Studio and Run safe, and shows the right empty state', () => {
-  assert.deepEqual(featureCards().map((c) => [c.title, c.href]), [['Studio', '#/studio'], ['Run safe', '#/run']]);
+  assert.deepEqual(featureCards().map((c) => [c.title, c.href]), [['Studio', '#/studio'], ['Run safe', 'run/']]);
   assert.equal(emptyState(null, null).action.href, '#/signup');
   const session = { user: { id: 'u', email: 'a@b.co' } };
   assert.equal(emptyState(session, { role: 'seller' }).action.href, '#/sell');
