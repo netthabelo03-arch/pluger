@@ -330,7 +330,7 @@ Before every upload: `npm test`, then `npm run stamp` if any file in `src/` chan
 - Both app icons are now a gold tile with a black picture that fills it: the bag with a P for Pluger, the pin with the heartbeat for Pluger Run. iPhone and browser icons fill the tile; Android's maskable icons keep the picture inside the safe circle so it is not cut.
 - The small marks in the top bar are unchanged (gold on the page colour).
 
-## Sprint 24 (branch `sprint-24-run-in-app`, not merged): Run safe opens the Pluger Run app
+## Sprint 24 (merged 6 Dec 2026): Run safe opens the Pluger Run app
 
 - In the shop, the Run safe card on the Shop page and "Run safe" in the menu now open the Pluger Run app (`run/`), where the person stays logged in and is asked to put the app on their phone.
 - An old link to `#/run` in the shop still works and shows a card with "Open Pluger Run".
