@@ -343,7 +343,7 @@ Before every upload: `npm test`, then `npm run stamp` if any file in `src/` chan
 - **Test on the live database, rolled back:** before, a visitor got the permission error; after, a visitor sees 2 services and 2 stylists, and the owner still sees all of their own.
 - **After applying:** on the live site, signed out, the salon's page lists its services with prices, Book buttons and stylists.
 
-## Sprint 25 (branch `sprint-25-run-only-in-app`, not merged): Run safe only in the Pluger Run app
+## Sprint 25 (merged 6 Dec 2026): Run safe only in the Pluger Run app
 
 - The shop shows nothing of Run safe: no card on the Shop page and no "Run safe" in the menu.
 - Every Run safe address opened in the shop (`#/run…`, `#/live/<id>`, `#/circle/<code>`) opens the same page in the Pluger Run app instead, so old links, shared live maps and safety-circle invites keep working (`isRunOnly` in `src/mode.js`, used in `src/app.js`).
