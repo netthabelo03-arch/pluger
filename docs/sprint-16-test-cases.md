@@ -1,6 +1,6 @@
 # Sprint 16 test cases: my shoes and runner rewards
 
-Merged to main on 6 Dec 2026. `supabase/054_runner_rewards.sql` is applied. Runner rewards stay offline until an admin presses “Put runner rewards online”. My shoes is available straight away.
+Merged to main on 6 Dec 2026. `supabase/054_runner_rewards.sql` is applied. Runner rewards stay offline until an admin presses “Put runner rewards online”. **Switched off on 6 Dec 2026**: My shoes and runner rewards wait for Run safe to become an app by itself, so none of the cases below can be run on the live site until `RUN_EXTRAS_OPEN` is set to true. While it is off: Run safe has no “My shoes” link, `#/run/shoes` and a shoe tag link go back to Run safe, Checkout offers no reward, and Admin › Launch has no Runner rewards section.
 
 | ID | Test Scenario | Test Case Description | Test Steps | Expected Result | Actual Result |
 |----|---------------|-----------------------|------------|-----------------|---------------|

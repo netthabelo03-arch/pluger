@@ -13,6 +13,7 @@ import { topBar } from '../shell.js';
 import { el, messageBox, whileBusy } from '../dom.js';
 import { paymentSettings, placeOrder, payTest, startPayment, postToPayFast, useRunnerReward } from '../market/orders-api.js';
 import { myReward, rewardCents } from '../community/rewards.js';
+import { RUN_EXTRAS_OPEN } from '../community/shoes.js';
 import { PAYMENT_METHODS } from '../market/orders.js';
 import { writeBag } from '../market/bag.js';
 
@@ -59,7 +60,7 @@ export async function renderCheckout({ session }) {
   });
 
   // Runner reward: last month's kilometres, as a percentage off this order (Pluger pays; the shop earns the same).
-  const reward = await myReward(userId);
+  const reward = RUN_EXTRAS_OPEN ? await myReward(userId) : null;
   const rewardOff = reward?.pct && !reward.used ? rewardCents(bag.subtotal, bag.groups.reduce((sum, g) => sum + Math.round(g.subtotal * COMMISSION_RATE), 0), reward.pct, bag.total) : 0;
   const useReward = el('input', { type: 'checkbox', id: 'use-reward', class: 'check__box' });
   useReward.checked = rewardOff > 0;

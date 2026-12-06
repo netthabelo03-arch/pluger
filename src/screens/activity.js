@@ -4,7 +4,7 @@
 //   #/run/activity/<id>   one run: route, distance, time, pace, kilometre splits
 // Runs are private to the runner.
 
-import { wearing } from '../community/shoes.js';
+import { wearing, RUN_EXTRAS_OPEN } from '../community/shoes.js';
 import {
   acceptPoint, paceText, kmText, timeText, thinPath, kmSplits, totals, weeklyKm, personalBests, runName,
   weekStart, FEELS, feelName, listRuns, getRun, saveRun, renameRun, deleteRun,
@@ -303,7 +303,7 @@ export async function renderRecord({ session, navigate }) {
       shareBox,
       discard,
     ]),
-    el('p', { class: 'field__hint' }, [wearing(userId) ? 'This run counts on the pair you chose in ' : 'Count the kilometres on your shoes: ', el('a', { href: '#/run/shoes', class: 'text-link', text: 'My shoes' }), '.']),
+    ...(RUN_EXTRAS_OPEN ? [el('p', { class: 'field__hint' }, [wearing(userId) ? 'This run counts on the pair you chose in ' : 'Count the kilometres on your shoes: ', el('a', { href: '#/run/shoes', class: 'text-link', text: 'My shoes' }), '.'])] : []),
     el('p', { class: 'field__hint', text: 'Keep this screen open while you run: phones stop GPS for closed screens. Your route stays private to you. When you share your location, your buddy sees you only until you finish or stop sharing.' }),
   ];
 }

@@ -7,6 +7,11 @@
 import { getClient } from '../auth/client.js';
 import { isConfigured } from '../config.js';
 
+// Switched off (6 Dec 2026): My shoes and runner rewards wait for Run safe to become an app
+// by itself. While this is false nothing about shoes or rewards shows anywhere: no link, no
+// screen, no admin button, and runs are saved without a pair. Set it to true to bring both back.
+export const RUN_EXTRAS_OPEN = false;
+
 export const DEFAULT_RETIRE_KM = 600;
 export const SHOES_KEY = 'pluger.shoes.v1';
 
@@ -48,7 +53,7 @@ export function wearText(shoe) {
 
 /** The pair the runner is wearing now, remembered on this phone. */
 const wearingKey = (userId) => `pluger.shoe.${userId}`;
-export function wearing(userId, store = globalThis.localStorage) { try { return store.getItem(wearingKey(userId)) || null; } catch { return null; } }
+export function wearing(userId, store = globalThis.localStorage, open = RUN_EXTRAS_OPEN) { if (!open) return null; try { return store.getItem(wearingKey(userId)) || null; } catch { return null; } }
 export function setWearing(userId, shoeId, store = globalThis.localStorage) {
   try { if (shoeId) store.setItem(wearingKey(userId), shoeId); else store.removeItem(wearingKey(userId)); } catch { /* private mode */ }
 }

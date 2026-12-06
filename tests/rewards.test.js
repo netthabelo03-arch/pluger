@@ -103,8 +103,9 @@ test('my shoes: kilometres per pair, wear, the pair being worn, the tag link', a
   await api.retire('u1', b, true);
   assert.equal(shoeTotals(await api.list('u1'), []).at(-1).id, b, 'retired pairs go last');
   assert.equal((await api.list('u2')).length, 0, 'each runner sees only their own pairs');
-  setWearing('u1', a, store); assert.equal(wearing('u1', store), a);
-  setWearing('u1', null, store); assert.equal(wearing('u1', store), null);
+  setWearing('u1', a, store); assert.equal(wearing('u1', store, true), a);
+  assert.equal(wearing('u1', store, false), null, 'switched off: no pair is worn');
+  setWearing('u1', null, store); assert.equal(wearing('u1', store, true), null);
   assert.equal(shoeLink('abc', { origin: 'https://x.co', pathname: '/pluger/' }), 'https://x.co/pluger/#/run/shoe/abc');
   assert.equal(canWriteTag({}), false);
   assert.equal(canWriteTag({ NDEFReader: class {} }), true);
@@ -137,4 +138,16 @@ test('the database applies the same rules (054)', () => {
   assert.match(sql, /if ord\.status <> 'awaiting_payment' or ord\.reward_cents > 0 then return 0; end if;/);
   assert.doesNotMatch(sql, /seller_earns_cents\s*=/, 'the seller earns the same');
   assert.doesNotMatch(sql, /update public\.app_settings set [^;]*(?<!where id);/);
+});
+
+test('switched off until Run safe is its own app: nothing about shoes or rewards shows', async () => {
+  const { RUN_EXTRAS_OPEN } = await import('../src/community/shoes.js');
+  assert.equal(RUN_EXTRAS_OPEN, false);
+  const read = (f) => readFileSync(new URL(`../src/screens/${f}.js`, import.meta.url), 'utf8');
+  assert.match(read('shoes'), /export async function renderShoes\(\{ session, navigate \}\) \{\n  if \(!RUN_EXTRAS_OPEN\) \{ navigate\('#\/run'\); return \[\]; \}/);
+  assert.match(read('shoes'), /export async function renderShoeTag\(\{ session, navigate, route \}\) \{\n  if \(!RUN_EXTRAS_OPEN\) \{ navigate\('#\/run'\); return \[\]; \}/);
+  assert.match(read('shoes'), /if \(!userId \|\| !RUN_EXTRAS_OPEN\) return \[\];/);
+  assert.match(read('shoes'), /export async function adminRewards\(\) \{\n  if \(!RUN_EXTRAS_OPEN\) return el\('span', \{ hidden: '' \}\);/);
+  assert.match(read('run'), /\.\.\.\(RUN_EXTRAS_OPEN \? \[el\('a', \{ href: '#\/run\/shoes'/);
+  assert.match(read('checkout'), /const reward = RUN_EXTRAS_OPEN \? await myReward\(userId\) : null;/);
 });

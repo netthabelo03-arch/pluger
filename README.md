@@ -255,7 +255,9 @@ Before every upload: `npm test`, then `npm run stamp` if any file in `src/` chan
 - **Admin switch:** Admin › Launch › "Put adverts online". Offline until it is pressed.
 - **Database:** `supabase/053_adverts.sql` (the switch, and a to-do for a short web address to print on adverts).
 
-## Sprint 16: my shoes and runner rewards (merged 6 Dec, rewards offline)
+## Sprint 16: my shoes and runner rewards (merged 6 Dec, SWITCHED OFF)
+
+**Switched off on 6 Dec 2026** by `RUN_EXTRAS_OPEN = false` in `src/community/shoes.js`: no My shoes link or screen, no shoe on a run, no reward card, no reward at checkout and no admin button. Both wait for Run safe to become an app by itself. The code and the database part stay in place; set the switch to `true` to bring them back.
 
 - **My shoes** (`#/run/shoes`): a runner adds each pair, chooses the pair for the next run, and Pluger counts the kilometres on it and warns when it is worn out (600 km unless changed).
 - **Shoe tag:** a pair's link (`#/run/shoe/<id>`) can be written to an NFC sticker in the shoe. Tapping the phone on it opens Pluger with that pair chosen and goes to the run screen. Writing the tag from the page works in Chrome on Android; elsewhere the link is copied for any NFC app. The phone's GPS still measures the run.

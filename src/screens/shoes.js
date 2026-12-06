@@ -4,7 +4,7 @@
 // adminRewards     Admin › Launch: the switch and the levels
 
 import { listRuns } from '../community/runs.js';
-import { listShoes, addShoe, retireShoe, checkShoe, shoeTotals, wear, wearText, wearing, setWearing, shoeLink, canWriteTag, writeTag, DEFAULT_RETIRE_KM } from '../community/shoes.js';
+import { listShoes, addShoe, retireShoe, checkShoe, shoeTotals, wear, wearText, wearing, setWearing, shoeLink, canWriteTag, writeTag, DEFAULT_RETIRE_KM, RUN_EXTRAS_OPEN } from '../community/shoes.js';
 import { myReward, rewardSettings, setRewardsOn, setRewardLevels, checkLevels, rewardText, progressText, levelFor, MAX_PCT, COMMISSION_PCT } from '../community/rewards.js';
 import { friendlyAuthError } from '../auth/errors.js';
 import { loadViewer } from '../viewer.js';
@@ -15,7 +15,7 @@ const km = (metres) => (metres / 1000).toFixed(1).replace(/\.0$/, '');
 
 /** Run safe: what the runner has earned and how far to the next level. Empty while rewards are off. */
 export async function rewardCard(userId) {
-  if (!userId) return [];
+  if (!userId || !RUN_EXTRAS_OPEN) return [];
   const reward = await myReward(userId);
   if (!reward) return [];
   const { next } = levelFor(reward.this_metres, reward.levels);
@@ -31,6 +31,7 @@ export async function rewardCard(userId) {
 
 /** Admin › Launch: put runner rewards online, and set the levels. */
 export async function adminRewards() {
+  if (!RUN_EXTRAS_OPEN) return el('span', { hidden: '' }); // waits for the Run safe app
   const { on, levels } = await rewardSettings();
   const message = messageBox();
   const button = el('button', { type: 'button', class: on ? 'button button--quiet' : 'button button--primary', text: on ? 'Take runner rewards offline' : 'Put runner rewards online' });
@@ -72,13 +73,15 @@ export async function adminRewards() {
 
 /** What a shoe tag opens: choose that pair, then go to the run screen. */
 export async function renderShoeTag({ session, navigate, route }) {
+  if (!RUN_EXTRAS_OPEN) { navigate('#/run'); return []; }
   const shoes = await listShoes(session.user.id).catch(() => []);
   const shoe = shoes.find((s) => s.id === route.id && !s.retired);
   if (shoe) { setWearing(session.user.id, shoe.id); navigate('#/run/record'); } else navigate('#/run/shoes');
   return [];
 }
 
-export async function renderShoes({ session }) {
+export async function renderShoes({ session, navigate }) {
+  if (!RUN_EXTRAS_OPEN) { navigate('#/run'); return []; }
   const userId = session.user.id;
   const [{ profile }, shoes, runs] = await Promise.all([loadViewer(session), listShoes(userId), listRuns(userId).catch(() => [])]);
   const bar = topBar({ profile, session });
