@@ -1,9 +1,10 @@
-// Profile: name, shop or sell, emails, the cell number (screens/cell.js), low-data mode and log out.
+// Profile: name, shop or sell (in the Run app: runner or trainer), emails, the cell number (screens/cell.js), low-data mode and log out.
 
 import { updateProfile, signOut, deleteMyAccount } from '../auth/api.js';
 import { notificationsCard } from './contacts.js';
 import { loadViewer, forgetViewer } from '../viewer.js';
-import { ROLES, checkOptionalName } from '../auth/validate.js';
+import { ROLES, RUN_ROLES, runRole as savedRunRole, runRoleName, checkOptionalName } from '../auth/validate.js';
+import { isRunApp } from '../mode.js';
 import { cellSection } from './cell.js';
 import { friendlyAuthError } from '../auth/errors.js';
 import { isLowData, setLowData } from '../settings.js';
@@ -57,8 +58,12 @@ export function informationSection() {
 export async function renderProfile({ session }) {
   const message = messageBox();
   const { profile, admin } = await loadViewer(session);
+  // In the Pluger Run app the profile says what the person is there: a runner or a trainer.
+  const inRunApp = isRunApp();
+  const badge = el('span', { class: 'run-role-badge', text: runRoleName(profile) });
+  badge.dataset.role = savedRunRole(profile);
   const heading = el('div', { class: 'stack' }, [
-    el('h1', { class: 'title', text: 'Profile' }),
+    el('h1', { class: 'title' }, ['Profile', ...(inRunApp && profile ? [' ', badge] : [])]),
     el('p', { class: 'lead', text: session.user.email ?? '' }),
   ]);
 
@@ -80,16 +85,22 @@ export async function renderProfile({ session }) {
 
   let bar = topBar({ profile, session });
   let role = profile.role;
-  const options = ROLES.map((item) => {
+  let runRole = savedRunRole(profile);
+  const choices = inRunApp ? RUN_ROLES : ROLES;
+  const chosen = () => (inRunApp ? runRole : role);
+  const options = choices.map((item) => {
     const button = el('button', { type: 'button', class: 'role-option' }, [
       el('span', { class: 'role-option__name', text: item.name }),
       el('span', { class: 'role-option__about', text: item.about }),
     ]);
-    button.addEventListener('click', () => { role = item.id; updateRole(); });
+    button.addEventListener('click', () => {
+      if (inRunApp) runRole = item.id; else role = item.id;
+      updateRole();
+    });
     return { item, button };
   });
   function updateRole() {
-    for (const { item, button } of options) button.setAttribute('aria-pressed', String(item.id === role));
+    for (const { item, button } of options) button.setAttribute('aria-pressed', String(item.id === chosen()));
   }
   updateRole();
 
@@ -103,7 +114,7 @@ export async function renderProfile({ session }) {
   const form = el('form', { class: 'form', novalidate: '' }, [
     name.node,
     el('div', { class: 'field' }, [
-      el('span', { class: 'field__label', id: 'role-label', text: 'I am here to' }),
+      el('span', { class: 'field__label', id: 'role-label', text: inRunApp ? 'On Pluger Run I am a' : 'I am here to' }),
       el('div', { class: 'role-options', role: 'group', 'aria-labelledby': 'role-label' }, options.map(({ button }) => button)),
     ]),
     emails.row,
@@ -119,10 +130,13 @@ export async function renderProfile({ session }) {
     if (nameError) return;
     await whileBusy(save, 'Saving…', async () => {
       try {
-        const saved = await updateProfile(session.user.id, { fullName: name.input.value, role, emailNotifications: emails.box.checked });
+        const saved = await updateProfile(session.user.id, { fullName: name.input.value, role, ...(inRunApp ? { runRole } : {}), emailNotifications: emails.box.checked });
         name.input.value = saved.full_name;
         emails.box.checked = saved.email_notifications !== false;
         role = saved.role;
+        runRole = savedRunRole(saved);
+        badge.textContent = runRoleName(saved);
+        badge.dataset.role = runRole;
         updateRole();
         forgetViewer();
         const fresh = topBar({ profile: saved, session });

@@ -79,3 +79,14 @@ test('service errors become plain sentences', () => {
   assert.equal(friendlyAuthError({ code: 'toString' }), GENERIC_ERROR);
   assert.equal(friendlyAuthError(null), GENERIC_ERROR);
 });
+
+test('run role: runner unless trainer is saved', async () => {
+  const { RUN_ROLES, runRole, runRoleName } = await import('../src/auth/validate.js');
+  assert.deepEqual(RUN_ROLES.map((r) => r.id), ['runner', 'trainer']);
+  assert.equal(runRole(null), 'runner');
+  assert.equal(runRole({}), 'runner');
+  assert.equal(runRole({ run_role: 'boss' }), 'runner');
+  assert.equal(runRole({ run_role: 'trainer' }), 'trainer');
+  assert.equal(runRoleName({ run_role: 'trainer' }), 'Trainer');
+  assert.equal(runRoleName({}), 'Runner');
+});

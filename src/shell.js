@@ -5,6 +5,7 @@ import { isRunApp, shopAddress } from './mode.js';
 import { toggleTheme } from './theme.js';
 import { el, icon, brand, whileBusy } from './dom.js';
 import { isDemo, signOut } from './auth/api.js';
+import { runRole, runRoleName } from './auth/validate.js';
 import { friendlyAuthError } from './auth/errors.js';
 import { loadViewer } from './viewer.js';
 import { readBag, bagCount } from './market/bag.js';
@@ -214,6 +215,14 @@ export function refreshSalonCounts() { countsCache = { userId: null, at: 0, coun
  * always open (app.js adds it; CSS shows it from 1024 px wide, where the
  * round button's dropdown is hidden).
  */
+/** In the Pluger Run app the menu says "Runner" or "Trainer" under the name. */
+function runRoleLine(profile) {
+  if (!isRunApp() || !profile) return [];
+  const badge = el('span', { class: 'run-role-badge', text: runRoleName(profile) });
+  badge.dataset.role = runRole(profile);
+  return [badge];
+}
+
 export function sideNav({ profile, session, admin = false }) {
   const name = displayName(profile, session);
   const logOut = el('button', { type: 'button', class: 'user-menu__item user-menu__item--danger side-nav__logout', text: 'Log out' });
@@ -224,6 +233,7 @@ export function sideNav({ profile, session, admin = false }) {
     el('div', { class: 'user-menu__head side-nav__head' }, [
       el('span', { class: 'avatar side-nav__avatar', 'aria-hidden': 'true', text: initial(profile, session) }),
       el('b', { text: profile?.full_name?.trim() || name }),
+      ...runRoleLine(profile),
       el('span', { text: session.user?.email ?? '' }),
     ]),
     ...navGroups(menuLinks(profile, admin === true), session),
@@ -253,6 +263,7 @@ export function topBar({ profile, session, admin = null }) {
 
   const head = el('div', { class: 'user-menu__head' }, [
     el('b', { text: profile?.full_name?.trim() || name }),
+    ...runRoleLine(profile),
     el('span', { text: session.user?.email ?? '' }),
   ]);
   const items = el('div', { class: 'user-menu__items' });

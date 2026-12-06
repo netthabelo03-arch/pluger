@@ -116,6 +116,9 @@ a.button--quiet:hover { color: var(--color-text); }
 }
 .role-option[aria-pressed="true"] { border: 2px solid var(--color-accent-line); background: var(--color-accent-soft); }
 .role-option__name { font-weight: 700; }
+/* Runner or Trainer, next to the name in the Pluger Run app. */
+.run-role-badge { display: inline-block; align-self: flex-start; vertical-align: middle; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; letter-spacing: .02em; line-height: 1.5; border: 1px solid var(--color-accent-line); background: var(--color-accent-soft); color: var(--color-text); }
+.run-role-badge[data-role="trainer"] { background: var(--color-text); color: var(--color-surface); border-color: var(--color-text); }
 .role-option__about { font-size: 13px; color: var(--color-text-muted); }
 .settings { padding-top: 8px; border-top: 1px solid var(--color-line); }
 

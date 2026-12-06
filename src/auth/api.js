@@ -9,7 +9,7 @@ import { cleanEmail, normalizePhone, cleanAnswer } from './validate.js';
 import { isConfigured } from '../config.js';
 import { LEGAL_VERSION } from '../legal/version.js';
 
-const PROFILE_COLUMNS = 'id, full_name, role, phone, email_notifications';
+const PROFILE_COLUMNS = 'id, full_name, role, run_role, phone, email_notifications';
 
 /** The address people are sent back to from an email link. */
 function appUrl() {
@@ -196,11 +196,13 @@ export function getProfile(userId) {
   return use().getProfile(userId);
 }
 
-/** Name, role and email setting. The cell number has its own, guarded steps below. */
-export function updateProfile(userId, { fullName, role, emailNotifications = true }) {
+/** Name, role, runner or trainer, and email setting. The cell number has its own, guarded steps below. */
+export function updateProfile(userId, { fullName, role, runRole, emailNotifications = true }) {
   return use().updateProfile(userId, {
     full_name: String(fullName ?? '').trim(),
     role,
+    // Runner or trainer: only sent from the Pluger Run app, where it is chosen.
+    ...(runRole === undefined ? {} : { run_role: runRole === 'trainer' ? 'trainer' : 'runner' }),
     email_notifications: Boolean(emailNotifications),
   });
 }

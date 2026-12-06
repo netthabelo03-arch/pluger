@@ -10,6 +10,20 @@ export const ROLES = [
   { id: 'seller', name: 'Shop and sell', short: 'Seller', about: 'Open a shop and list your products' },
 ];
 
+/** What a person is in the Pluger Run app. Everyone starts as a runner. */
+export const RUN_ROLES = [
+  { id: 'runner', name: 'Runner', about: 'I run, alone or with a crew' },
+  { id: 'trainer', name: 'Trainer', about: 'I train or coach runners' },
+];
+
+/** The run role of a profile, 'runner' when none or an unknown one is saved. */
+export function runRole(profile) {
+  return RUN_ROLES.some((r) => r.id === profile?.run_role) ? profile.run_role : 'runner';
+}
+
+/** "Runner" or "Trainer", for showing next to a name. */
+export const runRoleName = (profile) => RUN_ROLES.find((r) => r.id === runRole(profile)).name;
+
 export function isRole(id) {
   return ROLES.some((role) => role.id === id);
 }
