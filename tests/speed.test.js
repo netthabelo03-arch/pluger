@@ -167,6 +167,8 @@ test('update: the fresh page is asked for past every saved copy, and a failed sc
   const sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
   assert.match(sw, /fetch\(`\$\{key\}\?sw=\$\{Date\.now\(\)\}`, \{ cache: 'no-store'/, 'the service worker also asks past saved copies');
   assert.match(sw, /cache\.put\(key, response\.clone\(\)\)/, 'and keeps the page under its own address');
+  assert.match(sw, /\.then\(dropOldPages\)/, 'extra copies of the page from earlier versions are removed');
+  assert.doesNotMatch(sw, /ignoreSearch/, 'the page is never looked up by a loose match');
   const app = readFileSync(new URL('../src/app.js', import.meta.url), 'utf8');
   assert.match(app, /if \(await reloadIfNewer\(\)\) return;/);
 });

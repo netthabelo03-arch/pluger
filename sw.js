@@ -25,9 +25,23 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
       .then((names) => Promise.all(names.filter((name) => name !== CACHE).map((name) => caches.delete(name))))
+      .then(dropOldPages)
       .then(() => self.clients.claim()),
   );
 });
+
+/**
+ * Earlier versions kept a copy of the page for every address it was asked by ("?…"), and could
+ * then answer with the oldest one. Only the copy under the page's plain address is kept.
+ */
+async function dropOldPages() {
+  const cache = await caches.open(CACHE);
+  for (const request of await cache.keys()) {
+    const url = new URL(request.url);
+    const isPage = url.pathname.endsWith('/') || url.pathname.endsWith('/index.html');
+    if (url.origin === self.location.origin && isPage && url.search) await cache.delete(request);
+  }
+}
 
 /** Save a good answer. For a versioned file, drop the older versions of the same file. */
 async function keep(request, response) {
