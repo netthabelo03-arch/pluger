@@ -83,7 +83,7 @@ export function ranked(rows) {
     .map((row, i) => ({ ...row, place: i + 1 }));
 }
 
-/** "Thandi M." from "Thandi Mokoena": what the all-runners board shows. */
+/** "Thandi M." from "Thandi Mokoena": what the all-runners board shows for a runner with no user name. */
 export function shortName(full) {
   const words = String(full ?? '').trim().split(/\s+/).filter(Boolean);
   if (!words.length) return 'A runner';
@@ -173,7 +173,7 @@ export function createDemoBoard({ myRuns, me, clock = () => new Date(), hidden =
       const t = tally(sampleRuns(km, gap, season, now), season);
       return { user_id: id, name, crew, metres: t.metres, runs: t.runs, last_run: t.last_run, list: t.list, me: false };
     });
-    rows.push({ user_id: me().id, name: me().name, crew: 'Soweto Striders', metres: mine.metres, runs: mine.runs, last_run: mine.last_run, list: mine.list, me: true });
+    rows.push({ user_id: me().id, name: me().name, username: me().username || null, crew: 'Soweto Striders', metres: mine.metres, runs: mine.runs, last_run: mine.last_run, list: mine.list, me: true });
     return { season, rows };
   }
   const head = (season) => ({ season: season.season, startsAt: season.startsAt, endsAt: season.endsAt, final: season.final });
@@ -182,7 +182,7 @@ export function createDemoBoard({ myRuns, me, clock = () => new Date(), hidden =
       const { season, rows } = await everyone();
       // The demo crew: the person and the three sample runners of Soweto Striders and friends.
       const crew = rows.filter((r) => r.me || ['s1', 's2', 's3'].includes(r.user_id));
-      return { ...head(season), rows: ranked(crew.map(({ list: _l, crew: _c, ...r }) => r)) };
+      return { ...head(season), rows: ranked(crew.map(({ list: _l, crew: _c, username, ...r }) => ({ ...r, name: username ?? r.name }))) };
     },
     async crewBoardRuns(_crewId, runnerId) {
       const { rows } = await everyone();
@@ -191,7 +191,7 @@ export function createDemoBoard({ myRuns, me, clock = () => new Date(), hidden =
     async runnerBoard() {
       const { season, rows } = await everyone();
       const isHidden = Boolean(hidden());
-      const all = ranked(rows.filter((r) => r.metres > 0 && !(r.me && isHidden)).map(({ list: _l, ...r }) => ({ ...r, name: shortName(r.name) })));
+      const all = ranked(rows.filter((r) => r.metres > 0 && !(r.me && isHidden)).map(({ list: _l, username, ...r }) => ({ ...r, name: username ?? shortName(r.name) })));
       const mine = all.find((r) => r.me);
       return {
         ...head(season), total: all.length, hidden: isHidden,

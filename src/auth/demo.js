@@ -124,9 +124,16 @@ export function createDemoBackend(store = pickStore()) {
       if (!user) throw { code: 42501 };
       // As on the server: the cell number cannot be changed with a plain profile update.
       const { phone: _ignored, ...allowed } = changes;
+      // As on the server: no two people can have the same user name, whatever the capitals.
+      if (allowed.username && Object.values(data.users).some((u) => u.id !== userId && String(u.profile?.username ?? '').toLowerCase() === allowed.username.toLowerCase())) throw { code: '23505', message: 'duplicate key value violates unique constraint "profiles_username_unique"' };
       user.profile = { ...user.profile, ...allowed };
       save(data);
       return { id: user.id, ...user.profile };
+    },
+    async usernameFree(name) {
+      const data = load();
+      const mine = me(data)?.id;
+      return !Object.values(data.users).some((u) => u.id !== mine && String(u.profile?.username ?? '').toLowerCase() === String(name ?? '').trim().toLowerCase());
     },
     async securityQuestion() {
       return me(load())?.security?.question ?? null;

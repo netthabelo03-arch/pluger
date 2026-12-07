@@ -6,6 +6,7 @@
 --     and no more than a marathon (42.2 km) a day.
 --   * A season is a year. Its winner is shown on 30 and 31 December, so the season closes at
 --     the end of 29 December; runs on 30 and 31 December count toward the next season.
+--   * A runner can choose a user name (profiles.username, no two the same) to show on the boards.
 --   * A runner can stay off the all-runners board (profiles.board_hidden). Crew boards always
 --     show the crew's own runners.
 -- Nobody can read another runner's runs directly: these functions hand out only the name,
@@ -14,6 +15,25 @@
 
 alter table public.profiles add column if not exists board_hidden boolean not null default false;
 grant update (board_hidden) on public.profiles to authenticated;
+
+-- A user name the runner chooses, shown on the scoreboards in place of their name.
+-- 3 to 20 letters, numbers or underscores, starting with a letter. No two runners can have
+-- the same one, whatever the capitals ("Thandi" and "thandi" are the same name).
+alter table public.profiles add column if not exists username text;
+alter table public.profiles drop constraint if exists profiles_username_check;
+alter table public.profiles add constraint profiles_username_check check (
+  username is null or (username ~ '^[A-Za-z][A-Za-z0-9_]{2,19}$'
+    and lower(username) not in ('admin', 'administrator', 'pluger', 'plugerrun', 'pluger_run', 'support', 'help', 'moderator', 'staff', 'official', 'system', 'winner')));
+create unique index if not exists profiles_username_unique on public.profiles (lower(username));
+grant update (username) on public.profiles to authenticated;
+
+-- Is this user name free (for anyone but the person asking)? So the app can say before saving.
+create or replace function public.username_free(name text)
+returns boolean language sql stable security definer set search_path = '' as $$
+  select not exists (select 1 from public.profiles p where lower(p.username) = lower(btrim(name)) and p.id is distinct from auth.uid());
+$$;
+revoke all on function public.username_free(text) from public, anon;
+grant execute on function public.username_free(text) to authenticated;
 
 -- The season a moment falls in (South African time), and whether its winner is being shown.
 create or replace function public.board_season(at timestamptz default now())
@@ -71,7 +91,7 @@ begin
     into list
   from (
     select m.user_id,
-           case when coalesce(btrim(p.full_name), '') = '' then 'A runner' else btrim(p.full_name) end as name,
+           coalesce(p.username, case when coalesce(btrim(p.full_name), '') = '' then 'A runner' else btrim(p.full_name) end) as name,
            coalesce(t.metres, 0) as metres, coalesce(t.runs, 0) as runs, t.last_run
     from (select c.owner_id as user_id from public.crews c where c.id = crew
           union
@@ -108,7 +128,8 @@ revoke all on function public.crew_board_runs(uuid, uuid) from public, anon;
 grant execute on function public.crew_board_runs(uuid, uuid) to authenticated;
 
 -- The board of all runners: the top 50, how many runners are on it, and the caller's own place.
--- Names are short ("Thandi M."). Runners who chose to stay off the board are left out.
+-- A runner shows by their user name, or without one by a short name ("Thandi M."). Runners who
+-- chose to stay off the board are left out.
 create or replace function public.runner_board()
 returns jsonb language plpgsql stable security definer set search_path = '' as $$
 declare s record; me uuid := auth.uid(); top jsonb; total integer; mine jsonb; hidden boolean;
@@ -125,7 +146,7 @@ begin
   select (select count(*)::integer from ranked),
          (select coalesce(jsonb_agg(jsonb_build_object(
                    'place', b.place, 'metres', b.metres, 'runs', b.runs, 'me', b.user_id = me,
-                   'name', case when coalesce(btrim(p.full_name), '') = '' then 'A runner' else public.short_name(p.full_name) end,
+                   'name', coalesce(p.username, case when coalesce(btrim(p.full_name), '') = '' then 'A runner' else public.short_name(p.full_name) end),
                    'crew', (select c.name from public.crews c
                             where not c.hidden and (c.owner_id = b.user_id
                                or exists (select 1 from public.crew_members cm where cm.crew_id = c.id and cm.user_id = b.user_id and cm.status = 'approved'))

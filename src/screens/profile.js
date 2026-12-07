@@ -1,9 +1,9 @@
 // Profile: name, shop or sell (in the Run app: runner or trainer), emails, the cell number (screens/cell.js), low-data mode and log out.
 
-import { updateProfile, signOut, deleteMyAccount } from '../auth/api.js';
+import { updateProfile, usernameFree, signOut, deleteMyAccount } from '../auth/api.js';
 import { notificationsCard } from './contacts.js';
 import { loadViewer, forgetViewer } from '../viewer.js';
-import { ROLES, RUN_ROLES, runRole as savedRunRole, runRoleName, checkOptionalName } from '../auth/validate.js';
+import { ROLES, RUN_ROLES, runRole as savedRunRole, runRoleName, checkOptionalName, checkUsername } from '../auth/validate.js';
 import { isRunApp } from '../mode.js';
 import { cellSection } from './cell.js';
 import { friendlyAuthError } from '../auth/errors.js';
@@ -55,6 +55,9 @@ export function informationSection() {
   ]);
 }
 
+const USERNAME_HELP = '3 to 20 letters, numbers or underscores, starting with a letter. It shows on the scoreboards in place of your name.';
+const TAKEN = 'That user name is taken. Try another.';
+
 export async function renderProfile({ session }) {
   const message = messageBox();
   const { profile, admin } = await loadViewer(session);
@@ -105,8 +108,32 @@ export async function renderProfile({ session }) {
   updateRole();
 
   const name = field({ id: 'full-name', label: 'Your name (optional)', autocomplete: 'name', value: profile.full_name });
+  // Pluger Run only: the user name shown on the scoreboards. No two runners can have the same one.
+  const username = field({ id: 'username', label: 'User name for the scoreboard (optional)', autocomplete: 'nickname', value: profile.username ?? '' });
+  username.input.setAttribute('maxlength', '21');
+  username.input.setAttribute('autocapitalize', 'none');
+  username.input.setAttribute('spellcheck', 'false');
+  const usernameHint = el('p', { class: 'field__hint', id: 'username-hint', role: 'status', text: USERNAME_HELP });
+  username.input.setAttribute('aria-describedby', 'username-hint');
+  username.node.append(usernameHint);
+  let askedFor = '';
+  async function checkFree() {
+    const check = checkUsername(username.input.value);
+    username.setError(check.error);
+    usernameHint.textContent = USERNAME_HELP;
+    if (!check.ok || !check.value || check.value.toLowerCase() === String(profile.username ?? '').toLowerCase()) return;
+    askedFor = check.value;
+    try {
+      const free = await usernameFree(check.value);
+      if (askedFor !== check.value || checkUsername(username.input.value).value !== check.value) return;
+      if (free) usernameHint.textContent = `“${check.value}” is free.`;
+      else username.setError(TAKEN);
+    } catch { /* the database checks again when saving */ }
+  }
+  username.input.addEventListener('blur', checkFree);
+  username.input.addEventListener('input', () => { username.setError(null); usernameHint.textContent = USERNAME_HELP; });
   // Pluger Run only: a runner may stay off the board of all runners (crew boards still show them).
-  const onBoard = checkbox('on-board', 'Show me on the scoreboard of all runners', 'Other runners see your first name, the first letter of your surname, your kilometres and your runs. Your crews’ scoreboards always show you.', profile.board_hidden !== true);
+  const onBoard = checkbox('on-board', 'Show me on the scoreboard of all runners', 'Other runners see your user name (or, without one, your first name and the first letter of your surname), your kilometres and your runs. Your crews’ scoreboards always show you.', profile.board_hidden !== true);
   const emails = checkbox('email-notifications', 'Email me about my orders', 'Order paid, shipped and delivered, and payouts for sellers.', profile.email_notifications !== false);
   const lowData = checkbox('low-data', 'Low-data mode (this phone)', 'Loads no web fonts and, from Sprint 1, shows product photos only when you tap them.', isLowData());
   // Low-data mode is a setting of this phone, so it applies at once without saving.
@@ -119,7 +146,7 @@ export async function renderProfile({ session }) {
       el('span', { class: 'field__label', id: 'role-label', text: inRunApp ? 'On Pluger Run I am a' : 'I am here to' }),
       el('div', { class: 'role-options', role: 'group', 'aria-labelledby': 'role-label' }, options.map(({ button }) => button)),
     ]),
-    ...(inRunApp ? [onBoard.row] : []),
+    ...(inRunApp ? [username.node, onBoard.row] : []),
     emails.row,
     message.node,
     el('div', { class: 'push-down' }, [save]),
@@ -130,13 +157,18 @@ export async function renderProfile({ session }) {
     message.clear();
     const nameError = checkOptionalName(name.input.value);
     name.setError(nameError);
-    if (nameError) return;
+    const picked = inRunApp ? checkUsername(username.input.value) : { ok: true, value: undefined, error: null };
+    if (inRunApp) username.setError(picked.error);
+    if (nameError || !picked.ok) return;
     await whileBusy(save, 'Saving…', async () => {
       try {
-        const saved = await updateProfile(session.user.id, { fullName: name.input.value, role, ...(inRunApp ? { runRole, boardHidden: !onBoard.box.checked } : {}), emailNotifications: emails.box.checked });
+        const saved = await updateProfile(session.user.id, { fullName: name.input.value, role, ...(inRunApp ? { runRole, boardHidden: !onBoard.box.checked, username: picked.value ?? '' } : {}), emailNotifications: emails.box.checked });
         name.input.value = saved.full_name;
         emails.box.checked = saved.email_notifications !== false;
         onBoard.box.checked = saved.board_hidden !== true;
+        username.input.value = saved.username ?? '';
+        usernameHint.textContent = USERNAME_HELP;
+        Object.assign(profile, { username: saved.username ?? null });
         role = saved.role;
         runRole = savedRunRole(saved);
         badge.textContent = runRoleName(saved);
@@ -148,7 +180,8 @@ export async function renderProfile({ session }) {
         bar = fresh;
         message.show('Saved.', 'success');
       } catch (error) {
-        message.show(friendlyAuthError(error));
+        // The database refuses a user name someone else has (whatever the capitals).
+        if (String(error?.code) === '23505' && inRunApp) { username.setError(TAKEN); username.input.focus(); } else if (String(error?.code) === '23514' && inRunApp) { username.setError('That user name is not allowed. Choose another.'); username.input.focus(); } else message.show(friendlyAuthError(error));
       }
     });
   });

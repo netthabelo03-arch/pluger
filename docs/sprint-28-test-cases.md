@@ -1,6 +1,6 @@
 # Sprint 28 test cases: the Pluger Run scoreboard
 
-Branch `sprint-28-scoreboard`. Not merged. Needs `supabase/059_scoreboard.sql`, run before the code goes live.
+Merged 7 Dec 2026. `supabase/059_scoreboard.sql` is applied.
 
 | ID | Test Scenario | Test Case Description | Test Steps | Expected Result | Actual Result |
 |---|---|---|---|---|---|
@@ -25,4 +25,10 @@ Branch `sprint-28-scoreboard`. Not merged. Needs `supabase/059_scoreboard.sql`, 
 | S28-19 | Season | Runs on 30 and 31 December | 1. Record a run on 30 December. | It counts toward the new season, not the closed one. | Pass (unit test) |
 | S28-20 | Small phones | Nothing runs off the screen | 1. Open the crew scoreboard on a 360-wide phone. | No sideways scrolling. | Pass (demo copy, 360 and 390 wide) |
 | S28-21 | The shop | The shop is unchanged | 1. Open the Pluger shop Profile. | No scoreboard switch. | Pass (demo copy) |
+| S28-23 | User name | Choose a user name | 1. Pluger Run, Profile. 2. Type "Thandi_Runs" in User name. 3. Leave the box. 4. Save changes. | On leaving the box: "Thandi_Runs is free". After saving: "Saved." | Pass (demo copy) |
+| S28-24 | User name | It shows on the scoreboards | 1. After S28-23 open the Scoreboard, then My crews. | Your row shows "Thandi_Runs (you)" on both boards, and the "Choose a user name" hint is gone. | Pass (demo copy and live database, rolled back) |
+| S28-25 | User name | No duplicates | 1. As another runner, type a user name someone already has, in different capitals ("fastsipho" for "FastSipho"). | On leaving the box and on saving: "That user name is taken. Try another." Nothing is saved. | Pass (demo copy and live database, rolled back) |
+| S28-26 | User name | The rules | 1. Try "ab", "9lives", "thandi m" and "admin". | Each is refused with its reason: too short, must start with a letter, no spaces, not allowed. | Pass (demo copy and live database, rolled back) |
+| S28-27 | User name | Nobody can change another runner's user name | 1. As one runner, try to set another runner's user name. | Nothing changes. | Pass (live database, rolled back) |
+| S28-28 | User name | It can be removed | 1. Empty the box and save. | Saved; the boards show your name again. | Pass (demo copy) |
 | S28-22 | Real phones | Scoreboard on the live app, logged in | 1. On a phone, open a crew scoreboard and the all-runners board. | As above. | Not run (needs the merge and a log in) |

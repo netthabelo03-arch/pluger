@@ -22,7 +22,7 @@ function demoSetup(session, profile) {
   if (!isDemo() || !session) return;
   useDemoBoard({
     myRuns: () => listRuns(session.user.id),
-    me: () => ({ id: session.user.id, name: profile?.full_name?.trim() || session.user.user_metadata?.full_name || displayName(profile, session) }),
+    me: () => ({ id: session.user.id, username: profile?.username || null, name: profile?.full_name?.trim() || session.user.user_metadata?.full_name || displayName(profile, session) }),
     hidden: () => Boolean(profile?.board_hidden),
   });
 }
@@ -172,7 +172,8 @@ export async function renderRunBoard({ session }) {
       ...(podium ? [podium] : []),
       ...(listRows.length ? [boardHead(), el('div', { class: 'board__list', role: 'list' }, listRows.map((r) => boardRow({ ...r, sub: `${runsText(r.runs)} · ${r.crew ?? 'no crew'}` })))] : []),
       mineLine,
-      el('p', { class: 'field__hint', text: `${RULES} The board shows first names and starts again on 1 January.${board.total > rows.length ? ` Showing the top ${rows.length} of ${board.total}.` : ''}` }),
+      ...(!profile?.username && !board.hidden ? [el('p', { class: 'field__hint' }, ['You show as your first name here. ', el('a', { href: '#/profile', class: 'text-link', text: 'Choose a user name' }), ' on your Profile to show that instead.'])] : []),
+      el('p', { class: 'field__hint', text: `${RULES} The board starts again on 1 January.${board.total > rows.length ? ` Showing the top ${rows.length} of ${board.total}.` : ''}` }),
       ...sampleNote(isDemo()),
     );
   }

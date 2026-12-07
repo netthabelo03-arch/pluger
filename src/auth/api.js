@@ -9,7 +9,7 @@ import { cleanEmail, normalizePhone, cleanAnswer } from './validate.js';
 import { isConfigured } from '../config.js';
 import { LEGAL_VERSION } from '../legal/version.js';
 
-const PROFILE_COLUMNS = 'id, full_name, role, run_role, board_hidden, phone, email_notifications';
+const PROFILE_COLUMNS = 'id, full_name, role, run_role, board_hidden, username, phone, email_notifications';
 
 /** The address people are sent back to from an email link. */
 function appUrl() {
@@ -81,6 +81,12 @@ const supabaseBackend = {
     const { data, error } = await client.from('profiles').update(changes).eq('id', userId).select(PROFILE_COLUMNS).single();
     if (error) throw error;
     return data;
+  },
+  async usernameFree(name) {
+    const client = await getClient();
+    const { data, error } = await client.rpc('username_free', { name });
+    if (error) throw error;
+    return data === true;
   },
   async securityQuestion() {
     const client = await getClient();
@@ -197,7 +203,7 @@ export function getProfile(userId) {
 }
 
 /** Name, role, runner or trainer, and email setting. The cell number has its own, guarded steps below. */
-export function updateProfile(userId, { fullName, role, runRole, boardHidden, emailNotifications = true }) {
+export function updateProfile(userId, { fullName, role, runRole, boardHidden, username, emailNotifications = true }) {
   return use().updateProfile(userId, {
     full_name: String(fullName ?? '').trim(),
     role,
@@ -205,8 +211,15 @@ export function updateProfile(userId, { fullName, role, runRole, boardHidden, em
     ...(runRole === undefined ? {} : { run_role: runRole === 'trainer' ? 'trainer' : 'runner' }),
     // Stay off the all-runners scoreboard: also only sent from the Pluger Run app.
     ...(boardHidden === undefined ? {} : { board_hidden: Boolean(boardHidden) }),
+    // The user name for the scoreboards (null clears it). The database refuses one that is taken.
+    ...(username === undefined ? {} : { username: username || null }),
     email_notifications: Boolean(emailNotifications),
   });
+}
+
+/** Is this user name free for the signed-in person to take? (The database decides again when saving.) */
+export function usernameFree(name) {
+  return use().usernameFree(name);
 }
 
 /** The signed-in person's security question id, or null when none is set yet. */

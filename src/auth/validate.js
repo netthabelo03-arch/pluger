@@ -46,6 +46,23 @@ export function checkOptionalName(value) {
   return String(value ?? '').trim().length === 0 ? null : checkName(value);
 }
 
+export const USERNAME_RESERVED = ['admin', 'administrator', 'pluger', 'plugerrun', 'pluger_run', 'support', 'help', 'moderator', 'staff', 'official', 'system', 'winner'];
+
+/**
+ * The user name a runner chooses for the scoreboards. Optional.
+ * @returns {{ ok: boolean, value: string | null, error: string | null }} value is null when left empty
+ */
+export function checkUsername(value) {
+  const name = String(value ?? '').trim().replace(/^@/, '');
+  if (name.length === 0) return { ok: true, value: null, error: null };
+  if (name.length < 3) return { ok: false, value: null, error: 'Use at least 3 characters.' };
+  if (name.length > 20) return { ok: false, value: null, error: 'Use 20 characters or fewer.' };
+  if (!/^[A-Za-z]/.test(name)) return { ok: false, value: null, error: 'Start with a letter.' };
+  if (!/^[A-Za-z0-9_]+$/.test(name)) return { ok: false, value: null, error: 'Use only letters, numbers and underscores, with no spaces.' };
+  if (USERNAME_RESERVED.includes(name.toLowerCase())) return { ok: false, value: null, error: 'That user name is not allowed. Choose another.' };
+  return { ok: true, value: name, error: null };
+}
+
 export function checkEmail(value) {
   const email = String(value ?? '').trim();
   if (email.length === 0) return 'Enter your email address.';

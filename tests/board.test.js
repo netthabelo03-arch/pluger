@@ -109,3 +109,42 @@ test('the database uses the same rules', () => {
   assert.match(sql, /revoke all on function public\.board_runs\(timestamptz, timestamptz\) from public, anon, authenticated/);
   assert.doesNotMatch(sql, /'path'/, 'the path is never handed out');
 });
+
+test('user name: the rules, and it shows on both boards in place of the name', async () => {
+  const { checkUsername } = await import('../src/auth/validate.js');
+  assert.deepEqual(checkUsername(''), { ok: true, value: null, error: null }, 'optional');
+  assert.deepEqual(checkUsername('  @Thandi_Runs9 '), { ok: true, value: 'Thandi_Runs9', error: null });
+  for (const bad of ['ab', 'a'.repeat(21), '9lives', '_thandi', 'thandi m', 'thandi-m', 'thandi.m', 'Admin', 'PLUGER', 'support']) assert.equal(checkUsername(bad).ok, false, bad);
+  assert.equal(checkUsername('abc').ok, true);
+  assert.equal(checkUsername('a'.repeat(20)).ok, true);
+
+  const now = new Date('2026-12-07T13:00:00Z');
+  const myRuns = async () => [run({ started_at: '2026-12-05T05:00:00Z' })];
+  const board = createDemoBoard({ myRuns, me: () => ({ id: 'u1', name: 'Thandi Mokoena', username: 'FastThandi' }), clock: () => now });
+  assert.equal((await board.runnerBoard()).rows.find((r) => r.me).name, 'FastThandi');
+  assert.equal((await board.crewBoard('c1')).rows.find((r) => r.me).name, 'FastThandi');
+
+  const sql = readFileSync(new URL('../supabase/059_scoreboard.sql', import.meta.url), 'utf8');
+  assert.match(sql, /create unique index if not exists profiles_username_unique on public\.profiles \(lower\(username\)\)/, 'no two the same, whatever the capitals');
+  assert.match(sql, /\^\[A-Za-z\]\[A-Za-z0-9_\]\{2,19\}\$/);
+  assert.equal((sql.match(/coalesce\(p\.username,/g) ?? []).length, 2, 'both boards show the user name');
+});
+
+test('user name in the demo copy: a second person cannot take the same one, whatever the capitals', async () => {
+  const { createDemoBackend } = await import('../src/auth/demo.js');
+  const kept = new Map();
+  const store = { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, String(v)), removeItem: (k) => kept.delete(k) };
+  const demo = createDemoBackend(store);
+  await demo.signUp({ email: "a@x.co", password: "Long-enough-1" });
+  const first = (await demo.currentSession()).user.id;
+  await demo.updateProfile(first, { username: 'FastThandi' });
+  assert.equal(await demo.usernameFree('fastthandi'), true, 'my own name is free for me');
+  await demo.signOut();
+  await demo.signUp({ email: "b@x.co", password: "Long-enough-2" });
+  const second = (await demo.currentSession()).user.id;
+  assert.equal(await demo.usernameFree('FASTTHANDI'), false);
+  assert.equal(await demo.usernameFree('SlowSipho'), true);
+  await assert.rejects(() => demo.updateProfile(second, { username: 'fastTHANDI' }), (e) => String(e.code) === '23505');
+  assert.equal((await demo.updateProfile(second, { username: 'SlowSipho' })).username, 'SlowSipho');
+  assert.equal((await demo.updateProfile(second, { username: null })).username, null, 'it can be cleared');
+});

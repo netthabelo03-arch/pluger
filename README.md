@@ -364,13 +364,14 @@ Measured on the live site on 6 Dec 2026: the first open after a pause took about
 - Prices at checkout, the bag and bookings always come from the database, never from a kept copy.
 - **Tests:** `docs/sprint-27-test-cases.md`, and three new unit tests in `tests/speed.test.js`.
 
-## Sprint 28 (branch `sprint-28-scoreboard`, not merged): the Pluger Run scoreboard
+## Sprint 28 (merged 7 Dec 2026): the Pluger Run scoreboard
 
 - **Crew board:** each crew row has Chat and Scoreboard, as two tabs of one panel (`src/screens/run.js`). The board ranks the crew's runners by kilometres this season; tapping a runner shows each run (date, distance, time, pace).
 - **All runners:** `#/run/board` (`src/screens/board.js`), opened from a card on the Run page. Podium for the top three, the top 50 listed, your own place and the gap to the next one, and a My crews tab.
 - **What counts** (`src/community/board.js`, repeated in the database): recorded with GPS, at least 1 km, at running pace (2:30 to 9:00 per km on average, so walks do not count), saved within a day, at most 42.2 km a day. A run's page says whether it counts and why not.
 - **Season:** a year. The winner shows on 30 and 31 December, so the season closes at the end of 29 December; runs on 30 and 31 December count toward the next season; the board starts again on 1 January.
-- **Privacy:** the all-runners board shows first name and surname initial. A switch on the Pluger Run profile keeps a runner off it (`profiles.board_hidden`); crew boards always show the crew's runners. Nobody can read another runner's runs: the database hands out totals, dates, distances and times only, never the path.
+- **User name:** a runner can choose a user name on the Pluger Run profile (3 to 20 letters, numbers or underscores, starting with a letter). It shows on both boards in place of their name. No two runners can have the same one, whatever the capitals: a unique index on `lower(username)` in the database refuses it, and the profile says "That user name is taken" before and at saving (`username_free`).
+- **Privacy:** without a user name, the all-runners board shows first name and surname initial. A switch on the Pluger Run profile keeps a runner off it (`profiles.board_hidden`); crew boards always show the crew's runners. Nobody can read another runner's runs: the database hands out totals, dates, distances and times only, never the path.
 - **Runner rewards are unchanged:** they still allow up to 15:00 per km and need the shoe's tag.
-- **Database:** `supabase/059_scoreboard.sql` (`board_season`, `crew_board`, `crew_board_runs`, `runner_board`). It must be run before this branch goes live, because the app reads `profiles.board_hidden`.
+- **Database:** `supabase/059_scoreboard.sql` (`board_season`, `crew_board`, `crew_board_runs`, `runner_board`, `username_free`, `profiles.board_hidden`, `profiles.username`), applied 7 Dec 2026.
 - **Tests:** `docs/sprint-28-test-cases.md`, `tests/board.test.js`.
