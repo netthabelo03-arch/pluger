@@ -13,7 +13,7 @@
 // never been opened are already on the phone.
 
 const CACHE = 'pluger-shell-v2';
-// sw 3: the page opens from the saved copy at once.
+// sw 4: the page opens from the saved copy at once; a fresh page is always fetched past the host's saved copies.
 const PAGE_WAIT_MS = 3000;
 const OUTSIDE = ['https://cdn.jsdelivr.net', 'https://fonts.googleapis.com', 'https://fonts.gstatic.com'];
 
@@ -60,10 +60,28 @@ async function savedThenRefresh(request, event) {
   return saved;
 }
 
-/** The page: fresh from the network, or the saved copy when the network is slow or down. */
+/** The page's own address, without anything after "?": every copy of the page is kept under it. */
+const pageKey = (request) => { const url = new URL(request.url); return url.origin + url.pathname; };
+
+/**
+ * The page as the server has it right now. The address carries the time, so the host's own
+ * saved copy cannot answer with an older page; the answer is kept under the page's address.
+ */
+function fetchPage(request) {
+  const key = pageKey(request);
+  return fetch(`${key}?sw=${Date.now()}`, { cache: 'no-store', credentials: 'same-origin' }).then(async (response) => {
+    if (response.ok) {
+      const cache = await caches.open(CACHE);
+      await cache.put(key, response.clone());
+    }
+    return response;
+  });
+}
+
+/** The page asked for by the app itself (to check for a newer version): fresh, or the saved copy when the network is slow or down. */
 async function freshFirst(request) {
-  const saved = await caches.match(request, { ignoreSearch: true });
-  const fresh = fetch(request, { cache: 'no-cache' }).then((response) => { keep(request, response.clone()).catch(() => {}); return response; });
+  const saved = await caches.match(pageKey(request));
+  const fresh = fetchPage(request);
   if (!saved) return fresh;
   const slow = new Promise((resolve) => { setTimeout(() => resolve(null), PAGE_WAIT_MS); });
   const first = await Promise.race([fresh.catch(() => null), slow]);
@@ -74,8 +92,8 @@ async function freshFirst(request) {
 
 /** Opening the app: the saved page at once (refreshed behind), or the network when nothing is saved. */
 async function savedPage(request, event) {
-  const saved = await caches.match(request, { ignoreSearch: true });
-  const fresh = fetch(request, { cache: 'no-cache' }).then((response) => { keep(request, response.clone()).catch(() => {}); return response; });
+  const saved = await caches.match(pageKey(request));
+  const fresh = fetchPage(request);
   if (!saved) return fresh;
   event.waitUntil(fresh.catch(() => {}));
   return saved;
@@ -87,8 +105,8 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   if (url.origin === self.location.origin) {
     if (url.searchParams.has('v')) event.respondWith(savedFirst(request));
-    else if (request.mode === 'navigate') event.respondWith(savedPage(request, event).catch(() => caches.match(request, { ignoreSearch: true }).then((saved) => saved ?? Response.error())));
-    else if (url.pathname.endsWith('/') || url.pathname.endsWith('/index.html')) event.respondWith(freshFirst(request).catch(() => caches.match(request, { ignoreSearch: true }).then((saved) => saved ?? Response.error())));
+    else if (request.mode === 'navigate') event.respondWith(savedPage(request, event).catch(() => caches.match(pageKey(request)).then((saved) => saved ?? Response.error())));
+    else if (url.pathname.endsWith('/') || url.pathname.endsWith('/index.html')) event.respondWith(freshFirst(request).catch(() => caches.match(pageKey(request)).then((saved) => saved ?? Response.error())));
     else event.respondWith(savedThenRefresh(request, event).catch(() => Response.error()));
     return;
   }

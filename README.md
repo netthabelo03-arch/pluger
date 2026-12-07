@@ -390,3 +390,11 @@ Measured on the live site on 6 Dec 2026: the first open after a pause took about
 - **Run home:** the "Share my location" and "My activity" cards are gone. The page has one round **Start my run** button, and right under it the scoreboard: the top three of all runners, your own place, and "Open scoreboard" (`boardPreview` in `src/screens/board.js`). Sharing a live location is on the Start screen; past runs are the My runs tab; emergency contacts the SOS tab. On a laptop the Start button is replaced by a line saying a run needs a phone.
 - **Database:** `supabase/061_board_week_pace.sql` replaces `board_runs` (2 km), `board_tally` (two new columns, so it is dropped and made again), `crew_board` and `runner_board`. The app works with or without it: without it the weekly line reads "no runs yet".
 - **Tests:** `tests/board.test.js`; on the live database, rolled back: this week's 5 km in 25:00, 10 km in 60:00 and 2 km in 11:20 gave 17 km in 5 780 s (5:40 per km), a run from last week counted for the season but not the week, and a 1.5 km run did not count.
+
+## Fix (branch `fix-stale-page-after-update`, not merged): a screen could fail for a few minutes after an update
+
+- **Defect:** right after Sprints 29 and 30 went live, Pluger Run's home showed "This screen could not be shown" in a browser that had the app saved. Since Sprint 27 the app opens from the saved page and then checks for a newer one. GitHub Pages can keep handing out the old page for some minutes after an update, so the check saw nothing new, while a file the old page had not saved yet was fetched in its new form. Old page plus new file did not fit.
+- **Fix:**
+  - The page is always asked for with the time in its address (`?sw=…` in `sw.js`, `?fresh=…` in `src/update.js`), so no saved copy in between can answer with an older page. The service worker keeps the page under its own plain address.
+  - When a screen fails to load, the app first checks for a newer version and moves to it once (`reloadIfNewer` in `src/update.js`, used in `src/app.js`) instead of showing the error.
+- **Tested** with a real service worker behind a test host that hands out the old page: before the fix the app stayed on the old version; after it, it was on the new version within 2.5 seconds.

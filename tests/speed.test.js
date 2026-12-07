@@ -68,7 +68,7 @@ test('the service worker answers versioned files from the phone and never waits 
   const sw = read('sw.js');
   assert.match(sw, /if \(url\.searchParams\.has\('v'\)\) event\.respondWith\(savedFirst\(request\)\)/);
   assert.match(sw, /const PAGE_WAIT_MS = 3000;/);
-  assert.match(sw, /fetch\(request, \{ cache: 'no-cache' \}\)/, 'the page itself is always checked, so updates still arrive');
+  assert.match(sw, /fetch\(`\$\{key\}\?sw=\$\{Date\.now\(\)\}`, \{ cache: 'no-store'/, 'the page itself is always checked, so updates still arrive');
   assert.match(sw, /event\.data\?\.type !== 'save-app'/);
   assert.doesNotMatch(sw, /supabase\.co/, 'the database and photos are never answered from a saved copy');
   assert.match(sw, /if \(request\.method !== 'GET'\) return;/);
@@ -144,4 +144,29 @@ test('update: reloads once for a newer version right after opening, never twice'
   assert.equal(reloadOnce('v3', { ...win, location: { hash: '#/run/live', reload: () => { reloads += 1; } } }), false, 'not during a live run');
   assert.equal(reloadOnce('v4', { ...win, document: { querySelector: () => ({}) } }), false, 'not while typing');
   assert.equal(reloads, 1);
+});
+
+test('update: the fresh page is asked for past every saved copy, and a failed screen moves to a newer version', async () => {
+  const { freshPage, reloadIfNewer } = await import('../src/update.js');
+  const asked = [];
+  const text = await freshPage({ fetch: async (url, options) => { asked.push([url, options.cache]); return { ok: true, text: async () => 'page' }; } });
+  assert.equal(text, 'page');
+  assert.match(asked[0][0], /^\.\/\?fresh=\d+$/, 'the address carries the time');
+  assert.equal(asked[0][1], 'no-store');
+
+  const page = (v) => `<html><script type="importmap">{"imports":{"a":"a.js?v=${v}"}}</script></html>`;
+  const kept = new Map(); let reloads = 0;
+  const win = { sessionStorage: { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v) }, location: { hash: '#/salons', reload: () => { reloads += 1; } }, document: { querySelector: () => ({}) } };
+  const doc = { documentElement: { outerHTML: page(1) } };
+  assert.equal(await reloadIfNewer({ win, doc, fetchPage: async () => page(1) }), false, 'the same version: show the error');
+  assert.equal(await reloadIfNewer({ win, doc, fetchPage: async () => page(2) }), true, 'a newer version: move to it, even with a box in focus');
+  assert.equal(await reloadIfNewer({ win, doc, fetchPage: async () => page(2) }), false, 'never twice for the same version');
+  assert.equal(await reloadIfNewer({ win, doc, fetchPage: async () => { throw new Error('offline'); } }), false);
+  assert.equal(reloads, 1);
+
+  const sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
+  assert.match(sw, /fetch\(`\$\{key\}\?sw=\$\{Date\.now\(\)\}`, \{ cache: 'no-store'/, 'the service worker also asks past saved copies');
+  assert.match(sw, /cache\.put\(key, response\.clone\(\)\)/, 'and keeps the page under its own address');
+  const app = readFileSync(new URL('../src/app.js', import.meta.url), 'utf8');
+  assert.match(app, /if \(await reloadIfNewer\(\)\) return;/);
 });

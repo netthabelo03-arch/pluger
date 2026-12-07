@@ -8,7 +8,7 @@ import { forgetViewer, loadViewer } from './viewer.js';
 import { sideNav } from './shell.js';
 import { isLowData } from './settings.js';
 import { el, brand } from './dom.js';
-import { watchForUpdates } from './update.js';
+import { watchForUpdates, reloadIfNewer } from './update.js';
 import { preloadScreen, watchLinks, saveForLater } from './speed.js';
 import { tidyAddress } from './share.js';
 import { isRunApp, runAppRoute, isRunOnly, runAddress } from './mode.js';
@@ -132,6 +132,9 @@ async function show() {
   try {
     content = await pending;
   } catch {
+    // Right after an update this tab may be one version behind and have asked for a file that
+    // has changed since: move to the new version instead of showing an error.
+    if (await reloadIfNewer()) return;
     const retry = el('button', { type: 'button', class: 'button button--primary', text: 'Try again' });
     retry.addEventListener('click', show);
     content = [

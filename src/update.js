@@ -29,7 +29,7 @@ export function canAutoReload(hash) {
 export function watchForUpdates({ win = window, doc = document, fetchPage } = {}) {
   const current = versionOf(doc.documentElement.outerHTML);
   if (!current) return;
-  const load = fetchPage ?? (() => win.fetch('./', { cache: 'no-cache' }).then((r) => (r.ok ? r.text() : '')));
+  const load = fetchPage ?? (() => freshPage(win));
   let lastCheck = 0;
   let ready = false;
   let bar = null;
@@ -79,12 +79,33 @@ export function watchForUpdates({ win = window, doc = document, fetchPage } = {}
   win.setTimeout(() => check({ opening: true }), OPENING_CHECK_MS);
 }
 
+/**
+ * The page as the server has it right now. The address carries the time, so no saved copy in
+ * between (the host's own, or the browser's) can answer with an older page.
+ */
+export function freshPage(win = window) {
+  return win.fetch(`./?fresh=${Date.now()}`, { cache: 'no-store' }).then((r) => (r.ok ? r.text() : ''));
+}
+
+/**
+ * A screen failed to load. The usual cause right after an update: this tab is running the
+ * saved page, one version behind, and asked for a file that has since changed. If the server
+ * has a newer page, move to it (once). True when reloading.
+ */
+export async function reloadIfNewer({ win = window, doc = document, fetchPage } = {}) {
+  try {
+    const current = versionOf(doc.documentElement.outerHTML);
+    const latest = versionOf(await (fetchPage ?? (() => freshPage(win)))());
+    return isNewer(current, latest) ? reloadOnce(latest, win, { evenWhileTyping: true }) : false;
+  } catch { return false; }
+}
+
 /** Reload for this version if that has not been tried yet in this tab. True when reloading. */
-export function reloadOnce(latest, win = window) {
+export function reloadOnce(latest, win = window, { evenWhileTyping = false } = {}) {
   try {
     const mark = String(latest).length + ':' + String(latest).slice(-80);
     if (win.sessionStorage.getItem(RELOADED_KEY) === mark) return false;
-    if (!canAutoReload(win.location.hash) || win.document?.querySelector?.('input:focus, textarea:focus')) return false;
+    if (!canAutoReload(win.location.hash) || (!evenWhileTyping && win.document?.querySelector?.('input:focus, textarea:focus'))) return false;
     win.sessionStorage.setItem(RELOADED_KEY, mark);
     win.location.reload();
     return true;
