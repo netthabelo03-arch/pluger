@@ -27,6 +27,9 @@ test('only real runs count: started with the shoe’s tag, GPS, 1 km or more, a 
   assert.equal(runCounts(run('2026-11-03', 0.8, 5)), false, 'under 1 km');
   assert.equal(runCounts(run('2026-11-03', 20, 20)), false, '1:00 per km is a car');
   assert.equal(runCounts(run('2026-11-03', 2, 40)), false, '20:00 per km is not a run');
+  assert.equal(runCounts(run('2026-11-03', 5, 45)), true, 'exactly 9:00 per km still counts');
+  assert.equal(runCounts(run('2026-11-03', 5, 50)), false, '10:00 per km is a walk: no reward');
+  assert.equal(runCounts(run('2026-11-03', 5, 70)), false, '14:00 per km used to count, now it does not');
   assert.equal(runCounts(run('2026-11-03', 5, 30, { path: [[0, 0], [1, 1]] })), false, 'no GPS trail');
   assert.equal(runCounts(run('2026-11-03', 5, 30, { created_at: at('2026-11-06T09:00:00').toISOString() })), false, 'saved days later');
 });
@@ -142,6 +145,11 @@ test('the database applies the same rules (054)', () => {
   assert.match(sql, /pct < 1 or pct > 10/);
   assert.match(sql, /least\(sum\(r\.distance_m\), 42200\)/);
   assert.match(sql, /between 150 and 900/);
+  // Sprint 29: tightened to running pace, the same as the scoreboard.
+  const tight = readFileSync(new URL('../supabase/060_rewards_running_pace.sql', import.meta.url), 'utf8');
+  assert.match(tight, /r\.tagged/);
+  assert.match(tight, /between 150 and 540/);
+  assert.doesNotMatch(tight, /and 900/);
   assert.match(sql, /r\.distance_m >= 1000/);
   assert.match(sql, /off := least\(round\(items \* pct \/ 100\.0\)::integer, commission, ord\.total_cents - 100\);/);
   assert.match(sql, /if ord\.status <> 'awaiting_payment' or ord\.reward_cents > 0 then return 0; end if;/);

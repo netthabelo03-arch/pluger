@@ -375,3 +375,10 @@ Measured on the live site on 6 Dec 2026: the first open after a pause took about
 - **Runner rewards are unchanged:** they still allow up to 15:00 per km and need the shoe's tag.
 - **Database:** `supabase/059_scoreboard.sql` (`board_season`, `crew_board`, `crew_board_runs`, `runner_board`, `username_free`, `profiles.board_hidden`, `profiles.username`), applied 7 Dec 2026.
 - **Tests:** `docs/sprint-28-test-cases.md`, `tests/board.test.js`.
+
+## Sprint 29 (branch `sprint-29-rewards-running-pace`, not merged): rewards are for running, not walking
+
+- A run now has to average **9:00 per km or faster** to count for runner rewards. It was 15:00, which let a walk earn a discount. This is the same limit as the scoreboard.
+- `supabase/060_rewards_running_pace.sql` replaces `reward_metres` (only the pace limit changes); `src/community/rewards.js` uses the same limit for showing, and the reward card on Shoes says so.
+- **Test on the live database, rolled back:** four tag runs of 5 km at 5:40, 9:00, 10:00 and 14:00 per km counted 20 km before and 10 km after.
+- Rewards are still switched off; nothing has been earned under the old limit.

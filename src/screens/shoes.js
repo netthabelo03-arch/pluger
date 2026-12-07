@@ -26,7 +26,7 @@ export async function rewardCard(userId) {
     el('span', { text: rewardText(reward) }),
     el('div', { class: 'reward-bar', role: 'img', 'aria-label': progressText(reward) }, [el('span', { style: `width:${Math.min(100, Math.round(reward.this_metres / (next ? next.km * 1000 : top) * 100))}%` })]),
     el('span', { class: 'line__meta', text: progressText(reward) }),
-    el('span', { class: 'line__meta', text: `Levels: ${reward.levels.map((l) => `${l.km} km = ${l.pct}%`).join(' · ')}. Only runs started by tapping your shoe’s tag count, GPS, 1 km or more. Used at checkout, on products.` }),
+    el('span', { class: 'line__meta', text: `Levels: ${reward.levels.map((l) => `${l.km} km = ${l.pct}%`).join(' · ')}. Only runs started by tapping your shoe’s tag count, GPS, 1 km or more, at running pace (9:00 per km or faster on average: walking earns nothing). Used at checkout, on products.` }),
   ])];
 }
 

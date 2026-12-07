@@ -13,6 +13,9 @@ export const DEFAULT_LEVELS = [{ km: 20, pct: 2 }, { km: 50, pct: 3 }, { km: 100
 export const MAX_PCT = 10;
 export const COMMISSION_PCT = 14;
 export const REWARDS_KEY = 'pluger.rewards.v1';
+// The same pace limits as the scoreboard (community/board.js): slower than 9:00 per km is a walk.
+export const FASTEST_PACE_S = 150;
+export const SLOWEST_PACE_S = 540;
 const SAST = 2 * 3600000;
 
 /** The first moment (as a Date) of the calendar month `back` months before `now`, South African time. */
@@ -22,12 +25,12 @@ export function monthStart(now = new Date(), back = 0) {
 }
 export const monthName = (start) => new Date(new Date(start).getTime() + SAST).toLocaleDateString('en-ZA', { month: 'long', timeZone: 'UTC' });
 
-/** Does this run count? Started with the shoe's tag, GPS, at least 1 km, a human pace, saved within a day of finishing. */
+/** Does this run count? Started with the shoe's tag, GPS, at least 1 km, at running pace (9:00 per km or faster on average: a walk earns nothing), saved within a day of finishing. */
 export function runCounts(run) {
   if (!run.tagged) return false; // started by tapping the shoe's tag (the pair's tracker)
   if (run.source !== 'gps' || (run.distance_m ?? 0) < 1000) return false;
   const pace = run.duration_s / (run.distance_m / 1000);
-  if (pace < 150 || pace > 900) return false;
+  if (pace < FASTEST_PACE_S || pace > SLOWEST_PACE_S) return false;
   if (Array.isArray(run.path) && run.path.length < 10) return false;
   if (run.created_at && new Date(run.created_at).getTime() > new Date(run.started_at).getTime() + run.duration_s * 1000 + 86400000) return false;
   return true;
