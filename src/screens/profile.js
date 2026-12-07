@@ -105,6 +105,8 @@ export async function renderProfile({ session }) {
   updateRole();
 
   const name = field({ id: 'full-name', label: 'Your name (optional)', autocomplete: 'name', value: profile.full_name });
+  // Pluger Run only: a runner may stay off the board of all runners (crew boards still show them).
+  const onBoard = checkbox('on-board', 'Show me on the scoreboard of all runners', 'Other runners see your first name, the first letter of your surname, your kilometres and your runs. Your crews’ scoreboards always show you.', profile.board_hidden !== true);
   const emails = checkbox('email-notifications', 'Email me about my orders', 'Order paid, shipped and delivered, and payouts for sellers.', profile.email_notifications !== false);
   const lowData = checkbox('low-data', 'Low-data mode (this phone)', 'Loads no web fonts and, from Sprint 1, shows product photos only when you tap them.', isLowData());
   // Low-data mode is a setting of this phone, so it applies at once without saving.
@@ -117,6 +119,7 @@ export async function renderProfile({ session }) {
       el('span', { class: 'field__label', id: 'role-label', text: inRunApp ? 'On Pluger Run I am a' : 'I am here to' }),
       el('div', { class: 'role-options', role: 'group', 'aria-labelledby': 'role-label' }, options.map(({ button }) => button)),
     ]),
+    ...(inRunApp ? [onBoard.row] : []),
     emails.row,
     message.node,
     el('div', { class: 'push-down' }, [save]),
@@ -130,9 +133,10 @@ export async function renderProfile({ session }) {
     if (nameError) return;
     await whileBusy(save, 'Saving…', async () => {
       try {
-        const saved = await updateProfile(session.user.id, { fullName: name.input.value, role, ...(inRunApp ? { runRole } : {}), emailNotifications: emails.box.checked });
+        const saved = await updateProfile(session.user.id, { fullName: name.input.value, role, ...(inRunApp ? { runRole, boardHidden: !onBoard.box.checked } : {}), emailNotifications: emails.box.checked });
         name.input.value = saved.full_name;
         emails.box.checked = saved.email_notifications !== false;
+        onBoard.box.checked = saved.board_hidden !== true;
         role = saved.role;
         runRole = savedRunRole(saved);
         badge.textContent = runRoleName(saved);

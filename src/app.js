@@ -55,6 +55,7 @@ export const SCREENS = {
   run: ['run', 'renderRun'],
   'run-live': ['live', 'renderLive'],
   'run-crew': ['run', 'renderRunCrew'],
+  'run-board': ['board', 'renderRunBoard'],
   'run-route': ['run', 'renderRunRoute'],
   'run-contacts': ['contacts', 'renderRunContacts'],
   'run-activity': ['activity', 'renderActivity'],

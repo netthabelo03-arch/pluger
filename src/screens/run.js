@@ -4,6 +4,7 @@
 import { runExtrasOpen } from '../community/shoes.js';
 import { installCard } from './run-app.js';
 import { rewardCard } from './shoes.js';
+import { crewBoardPanel, boardCard } from './board.js';
 import { listCrews, requestCrew, leaveCrew, crewPeople, decideCrew, createCrew, listRoutes, rateRoute, addRoute, crewMessages, sendCrewMessage, removeCrewMessage, crewUnread, markCrewChatRead } from '../community/api.js';
 import { crewSchedule, feltSafe, checkCrew, checkRoute, WEEKDAYS, mostJoinedFirst, crewJoinState, checkCrewNote, CREW_NOTE_MAX, checkChatMessage, chatTime, CHAT_MAX } from '../community/rules.js';
 import { cleanPoint, nearestFirst, routeStart, crewMeet, awayText, directionsLink, crewCalendar, checkMeetPoint } from '../community/safety.js';
@@ -289,12 +290,27 @@ export async function renderRun({ session, navigate }) {
     const chatBox = el('div', { class: 'crew__chat' });
     const chatButton = inside ? el('button', { type: 'button', class: 'text-button chat__toggle', 'aria-expanded': 'false', 'data-crew-chat': crew.id }) : null;
     if (chatButton) paintChatButton(chatButton, unread[crew.id] ?? 0);
-    chatButton?.addEventListener('click', () => {
-      const open = chatButton.getAttribute('aria-expanded') === 'true';
-      chatButton.setAttribute('aria-expanded', String(!open));
-      paintChatButton(chatButton, open ? (unread[crew.id] ?? 0) : 0);
-      chatBox.replaceChildren(...(open ? [] : [chatPanel(crew)]));
-    });
+    // The crew's panel has two tabs: Chat and Scoreboard. Each button opens the panel on its tab.
+    const boardButton = inside ? el('button', { type: 'button', class: 'text-button chat__toggle', 'aria-expanded': 'false', 'data-crew-board': crew.id, text: 'Scoreboard' }) : null;
+    let openTab = '';
+    function showPanel(tab) {
+      openTab = openTab === tab ? '' : tab;
+      chatButton.setAttribute('aria-expanded', String(openTab === 'chat'));
+      boardButton.setAttribute('aria-expanded', String(openTab === 'board'));
+      paintChatButton(chatButton, openTab === 'chat' ? 0 : (unread[crew.id] ?? 0));
+      if (!openTab) { chatBox.replaceChildren(); return; }
+      const tabs = [['chat', 'Chat'], ['board', 'Scoreboard']].map(([id, text]) => {
+        const b = el('button', { type: 'button', class: 'seg__tab', role: 'tab', 'aria-selected': String(id === openTab), text });
+        b.addEventListener('click', () => { if (id !== openTab) { openTab = ''; showPanel(id); } });
+        return b;
+      });
+      chatBox.replaceChildren(
+        el('div', { class: 'seg', role: 'tablist', 'aria-label': `${crew.name}: chat or scoreboard` }, tabs),
+        openTab === 'chat' ? chatPanel(crew) : crewBoardPanel(crew, { session }),
+      );
+    }
+    chatButton?.addEventListener('click', () => showPanel('chat'));
+    boardButton?.addEventListener('click', () => showPanel('board'));
     const row = el('div', { class: 'crew' }, [
       el('div', { class: 'line__body' }, [
         el('b', { text: crew.name }),
@@ -303,7 +319,7 @@ export async function renderRun({ session, navigate }) {
         ...(crew.pace ? [el('span', { class: 'line__meta', text: crew.pace })] : []),
         el('div', { class: 'line__actions' }, [
           ...(crewMeet(crew) ? [el('a', { href: directionsLink(crewMeet(crew)), target: '_blank', rel: 'noopener', class: 'text-link', text: 'Directions' })] : []),
-          ...(chatButton ? [chatButton] : []),
+          ...(chatButton ? [chatButton, boardButton] : []),
           calendarLink(crew),
           reportButton,
         ]),
@@ -383,6 +399,7 @@ export async function renderRun({ session, navigate }) {
         el('a', { href: '#/run/activity', class: 'text-link', text: 'My past runs' }),
       ]),
     ]),
+    ...(userId ? [boardCard()] : []),
     el('div', { class: 'filters' }, [area, near]),
     nearNote,
     el('div', { class: 'section-head' }, [el('h2', { class: 'section-title', text: areaFilter ? `Crews in ${areaFilter}` : 'Crews' }), el('a', { href: '#/run/crew', class: 'see-all', text: 'Start a crew' })]),

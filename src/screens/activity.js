@@ -5,6 +5,7 @@
 // Runs are private to the runner.
 
 import { wornNow, demoTagMark, startedWithTag, runExtrasOpen } from '../community/shoes.js';
+import { whyNot } from '../community/board.js';
 import {
   acceptPoint, paceText, kmText, timeText, thinPath, kmSplits, totals, weeklyKm, personalBests, runName,
   weekStart, FEELS, feelName, listRuns, getRun, saveRun, renameRun, deleteRun,
@@ -432,6 +433,8 @@ export async function renderRunDetail({ session, navigate, route }) {
     el('p', { class: 'line__meta', text: `${new Date(run.started_at).toLocaleString('en-ZA', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' })}${run.feel ? ` · Felt ${feelName(run.feel).toLowerCase()}` : ''}` }),
     el('div', { class: 'act-hero' }, [el('b', { text: kmText(run.distance_m) }), el('span', { text: 'kilometres' })]),
     el('div', { class: 'act-stats act-stats--three' }, [stat(paceText(run.duration_s, run.distance_m), 'avg pace /km'), stat(timeText(run.duration_s), 'time'), stat(String(splits.length || '–'), 'full km')]),
+    // Whether this run is on the scoreboard, and if not, why (a walk, typed by hand, too short).
+    el('p', { class: 'field__hint board-note', text: whyNot(run) || 'This run counts on the scoreboard.' }),
     map,
     scoreCard,
     ...(splitRows.length ? [el('section', { class: 'act-card' }, [el('h2', { class: 'section-title', text: 'Splits' }), el('div', { class: 'act-splits' }, splitRows), el('p', { class: 'field__hint', text: 'Time for each full kilometre. Your fastest is in gold.' })])] : []),

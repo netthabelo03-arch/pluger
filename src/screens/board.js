@@ -1,0 +1,199 @@
+// The Pluger Run scoreboard screens: the crew board (a tab next to the crew chat), the board
+// of all runners (#/run/board), and the season winner shown on 30 and 31 December.
+
+import { crewBoard, crewBoardRuns, runnerBoard, useDemoBoard, boardKm, placeText, agoText, seasonLine } from '../community/board.js';
+import { listRuns, paceText, timeText } from '../community/runs.js';
+import { listCrews } from '../community/api.js';
+import { screenHead } from '../community/ui.js';
+import { loadViewer } from '../viewer.js';
+import { isDemo } from '../auth/api.js';
+import { friendlyAuthError } from '../auth/errors.js';
+import { sampleNote } from '../market/ui.js';
+import { tabBar, displayName } from '../shell.js';
+import { el } from '../dom.js';
+
+const RULES = 'Only runs recorded with GPS in Pluger Run count: at least 1 km, at running pace (9:00 per km or faster on average, so walks do not count).';
+const runsText = (n) => `${n} run${n === 1 ? '' : 's'}`;
+const initials = (name) => String(name ?? '').trim().split(/\s+/).slice(0, 2).map((w) => w.charAt(0).toUpperCase()).join('') || '?';
+const dayText = (when) => new Date(when).toLocaleDateString('en-ZA', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Africa/Johannesburg' });
+
+/** In the demo copy the person's own runs are real and the other runners are samples. */
+function demoSetup(session, profile) {
+  if (!isDemo() || !session) return;
+  useDemoBoard({
+    myRuns: () => listRuns(session.user.id),
+    me: () => ({ id: session.user.id, name: profile?.full_name?.trim() || session.user.user_metadata?.full_name || displayName(profile, session) }),
+    hidden: () => Boolean(profile?.board_hidden),
+  });
+}
+
+/** The gold strip: which season, its dates, and how long is left. */
+export function seasonStrip(board) {
+  return el('div', { class: 'season' }, [
+    el('span', { class: 'season__text' }, [
+      el('span', { class: 'season__tag', text: `Season ${board.season}` }),
+      el('b', { text: board.final ? 'Final result' : '1 Jan to 29 Dec' }),
+    ]),
+    el('span', { class: 'season__left', text: seasonLine(board) }),
+  ]);
+}
+
+function placeBadge(place) {
+  const badge = el('span', { class: 'board__place', text: String(place) });
+  if (place <= 3) badge.dataset.medal = String(place);
+  return badge;
+}
+
+/** One line of a board. `sub` is the small line under the name; `more` makes the row open and close. */
+function boardRow({ place, name, sub, runs, metres, me }, more = null) {
+  const main = [
+    placeBadge(place),
+    el('span', { class: 'board__avatar', 'aria-hidden': 'true', text: initials(name) }),
+    el('span', { class: 'board__who' }, [el('b', { text: me ? `${name} (you)` : name }), ...(sub ? [el('span', { class: 'line__meta', text: sub })] : [])]),
+    el('b', { class: 'board__km', text: boardKm(metres) }),
+  ];
+  if (!more) return el('div', { class: `board__row${me ? ' board__row--me' : ''}`, role: 'listitem' }, main);
+  const holder = el('div', { class: 'board__runs-list' });
+  holder.hidden = true;
+  const button = el('button', { type: 'button', class: `board__row board__row--open${me ? ' board__row--me' : ''}`, 'aria-expanded': 'false', 'aria-label': `${name}: ${runs} runs, ${boardKm(metres)}. Show each run` }, [...main, el('span', { class: 'board__chev', 'aria-hidden': 'true', text: '⌄' })]);
+  let loaded = false;
+  button.addEventListener('click', async () => {
+    const open = button.getAttribute('aria-expanded') === 'true';
+    button.setAttribute('aria-expanded', String(!open));
+    holder.hidden = open;
+    if (open || loaded) return;
+    loaded = true;
+    holder.replaceChildren(el('span', { class: 'line__meta', text: 'Loading…' }));
+    try { holder.replaceChildren(...runLines(await more())); } catch (e) { loaded = false; holder.replaceChildren(el('span', { class: 'field__error', role: 'alert', text: friendlyAuthError(e) })); }
+  });
+  return el('div', { class: 'board__item', role: 'listitem' }, [button, holder]);
+}
+
+/** Each run of a runner: date, distance, time and pace. Five at first, then all. */
+function runLines(runs) {
+  if (!runs.length) return [el('span', { class: 'line__meta', text: 'No runs on the board yet this season.' })];
+  const line = (r) => el('div', { class: 'board__run' }, [
+    el('span', { class: 'line__meta', text: dayText(r.started_at) }),
+    el('span', {}, [el('b', { text: boardKm(r.distance_m) }), ` · ${timeText(r.duration_s)} · ${paceText(r.duration_s, r.distance_m)}`]),
+  ]);
+  const first = runs.slice(0, 5).map(line);
+  if (runs.length <= 5) return first;
+  const all = el('button', { type: 'button', class: 'text-button board__all', text: `See all ${runs.length} runs` });
+  all.addEventListener('click', () => all.replaceWith(...runs.slice(5).map(line)));
+  return [...first, all];
+}
+
+function podiumBlock(place) {
+  const block = el('span', { class: 'podium__block', text: String(place) });
+  block.dataset.medal = String(place);
+  return block;
+}
+
+const boardHead = () => el('div', { class: 'board__head', 'aria-hidden': 'true' }, [
+  el('span', { class: 'board__place-h', text: '#' }), el('span', { class: 'board__who-h', text: 'Runner' }), el('span', { class: 'board__km', text: 'Km' }),
+]);
+
+/** The winner of a closed season: the top three, and where the person finished. */
+export function winnerCard(board, rows, mine = null) {
+  const top = rows[0];
+  if (!top || !(top.metres > 0)) return el('div', { class: 'winner' }, [el('span', { class: 'winner__tag', text: `Season ${board.season}` }), el('b', { class: 'winner__name', text: 'No winner this season' }), el('span', { class: 'winner__sub', text: 'Nobody had a run on the board. The new season starts on 1 January.' })]);
+  return el('div', { class: 'winner' }, [
+    el('span', { class: 'winner__tag', text: `Season ${board.season} winner` }),
+    el('b', { class: 'winner__name', text: top.name }),
+    ...(top.crew ? [el('span', { class: 'winner__sub', text: top.crew })] : []),
+    el('div', { class: 'winner__stats' }, [
+      el('span', {}, [el('b', { text: boardKm(top.metres) }), el('span', { text: 'this season' })]),
+      el('span', {}, [el('b', { text: String(top.runs) }), el('span', { text: top.runs === 1 ? 'run' : 'runs' })]),
+    ]),
+    el('div', { class: 'winner__top', role: 'list' }, rows.slice(0, 3).map((r) => el('div', { class: 'winner__row', role: 'listitem' }, [placeBadge(r.place), el('span', { class: 'board__who' }, [el('b', { text: r.name }), ...(r.crew ? [el('span', { text: r.crew })] : [])]), el('b', { text: boardKm(r.metres) })]))),
+    el('span', { class: 'winner__sub', text: mine ? `You finished ${placeText(mine.place)} with ${boardKm(mine.metres)}. The new season starts on 1 January.` : 'The new season starts on 1 January.' }),
+  ]);
+}
+
+/** A crew's board, shown next to its chat. Tapping a runner shows each of their runs. */
+export function crewBoardPanel(crew, { session = null, profile = null } = {}) {
+  const box = el('div', { class: 'board', 'aria-label': `${crew.name} scoreboard` }, [el('p', { class: 'line__meta', role: 'status', text: 'Loading the scoreboard…' })]);
+  // The demo copy needs the person's profile first (their name, and whether they are hidden).
+  (isDemo() && session && !profile ? loadViewer(session).then((v) => demoSetup(session, v.profile)) : Promise.resolve(demoSetup(session, profile))).then(() => crewBoard(crew.id)).then((board) => {
+    box.replaceChildren(
+      seasonStrip(board),
+      ...(board.final ? [winnerCard(board, board.rows, board.rows.find((r) => r.me) ?? null)] : []),
+      boardHead(),
+      el('div', { class: 'board__list', role: 'list' }, board.rows.map((r) => boardRow(
+        { ...r, sub: r.last_run ? `${runsText(r.runs)} · last ${agoText(r.last_run)}` : 'No runs yet this season' },
+        () => crewBoardRuns(crew.id, r.user_id),
+      ))),
+      el('p', { class: 'field__hint', text: `${RULES} Tap a runner to see each run.` }),
+    );
+  }).catch((e) => box.replaceChildren(el('p', { class: 'field__error', role: 'alert', text: friendlyAuthError(e) })));
+  return box;
+}
+
+/** The card on the Run home page that opens the scoreboard. */
+export function boardCard() {
+  return el('a', { href: '#/run/board', class: 'share-card board-card' }, [
+    el('b', { class: 'share-card__title', text: 'Scoreboard' }),
+    el('span', { text: 'See who has run the most kilometres this season, among all runners and in your crews.' }),
+    el('span', { class: 'text-link', text: 'Open the scoreboard' }),
+  ]);
+}
+
+export async function renderRunBoard({ session }) {
+  const { profile } = await loadViewer(session);
+  demoSetup(session, profile);
+  const userId = session.user.id;
+  const body = el('div', { class: 'board' }, [el('p', { class: 'line__meta', role: 'status', text: 'Loading the scoreboard…' })]);
+  const tabs = [['all', 'All runners'], ['crews', 'My crews']].map(([id, text]) => {
+    const b = el('button', { type: 'button', class: 'seg__tab', role: 'tab', text });
+    b.addEventListener('click', () => show(id));
+    return { id, b };
+  });
+  const seg = el('div', { class: 'seg', role: 'tablist', 'aria-label': 'Which scoreboard' }, tabs.map((t) => t.b));
+
+  async function showAll() {
+    const board = await runnerBoard();
+    const rows = board.rows;
+    const mine = board.me;
+    const podium = !board.final && rows.length >= 3 ? el('div', { class: 'podium', role: 'list', 'aria-label': 'Top three' }, [rows[1], rows[0], rows[2]].map((r) => el('div', { class: 'podium__spot', role: 'listitem' }, [
+      el('span', { class: 'board__avatar', 'aria-hidden': 'true', text: initials(r.name) }),
+      el('b', { text: r.me ? `${r.name} (you)` : r.name }),
+      el('span', { class: 'line__meta', text: boardKm(r.metres) }),
+      podiumBlock(r.place),
+    ]))) : null;
+    const listRows = podium ? rows.slice(3) : rows;
+    let mineLine = null;
+    if (board.hidden) mineLine = el('p', { class: 'board__mine', text: 'You are not on this board. You can change that on your Profile.' });
+    else if (mine) mineLine = el('p', { class: 'board__mine' }, [el('span', {}, ['Your place: ', el('b', { text: `${placeText(mine.place)} of ${board.total} runner${board.total === 1 ? '' : 's'}` })]), ...(mine.to_next_m != null && !board.final ? [el('span', { class: 'board__gap', text: `${boardKm(Math.max(100, mine.to_next_m))} to ${placeText(mine.place - 1)}` })] : [])]);
+    else mineLine = el('p', { class: 'board__mine', text: 'You are not on the board yet. Record a run of 1 km or more to get on it.' });
+    body.replaceChildren(
+      seasonStrip(board),
+      ...(board.final ? [winnerCard(board, rows, mine)] : []),
+      ...(rows.length ? [] : [el('div', { class: 'empty' }, [el('p', { class: 'empty__text', text: 'Nobody is on the board yet this season. Record a run to be the first.' })])]),
+      ...(podium ? [podium] : []),
+      ...(listRows.length ? [boardHead(), el('div', { class: 'board__list', role: 'list' }, listRows.map((r) => boardRow({ ...r, sub: `${runsText(r.runs)} · ${r.crew ?? 'no crew'}` })))] : []),
+      mineLine,
+      el('p', { class: 'field__hint', text: `${RULES} The board shows first names and starts again on 1 January.${board.total > rows.length ? ` Showing the top ${rows.length} of ${board.total}.` : ''}` }),
+      ...sampleNote(isDemo()),
+    );
+  }
+
+  async function showCrews() {
+    const crews = (await listCrews(userId)).filter((c) => c.own || c.status === 'approved');
+    if (!crews.length) {
+      body.replaceChildren(el('div', { class: 'empty' }, [el('p', { class: 'empty__text', text: 'You are not in a crew yet. Join one on the Run page to race your crew.' }), el('a', { href: '#/run', class: 'button button--primary', text: 'Find a crew' })]));
+      return;
+    }
+    body.replaceChildren(...crews.flatMap((crew) => [el('h2', { class: 'section-title', text: crew.name }), crewBoardPanel(crew, { session, profile })]));
+  }
+
+  let current = '';
+  async function show(id) {
+    current = id;
+    for (const t of tabs) t.b.setAttribute('aria-selected', String(t.id === id));
+    body.replaceChildren(el('p', { class: 'line__meta', role: 'status', text: 'Loading the scoreboard…' }));
+    try { await (id === 'all' ? showAll() : showCrews()); } catch (e) { if (current === id) body.replaceChildren(el('p', { class: 'field__error', role: 'alert', text: friendlyAuthError(e) })); }
+  }
+  show('all');
+
+  return [screenHead('Scoreboard', '#/run'), seg, body, tabBar('home')];
+}
