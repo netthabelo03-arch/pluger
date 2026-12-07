@@ -1,10 +1,9 @@
-// Run safe: share my run, crews to run with, and routes rated by runners.
+// Run safe: start a run, the top three of the scoreboard, crews to run with, and routes rated by runners.
 // Also the forms to start a crew (#/run/crew) and add a route (#/run/route).
 
-import { runExtrasOpen } from '../community/shoes.js';
 import { installCard } from './run-app.js';
 import { rewardCard } from './shoes.js';
-import { crewBoardPanel, boardCard } from './board.js';
+import { crewBoardPanel, boardPreview } from './board.js';
 import { listCrews, requestCrew, leaveCrew, crewPeople, decideCrew, createCrew, listRoutes, rateRoute, addRoute, crewMessages, sendCrewMessage, removeCrewMessage, crewUnread, markCrewChatRead } from '../community/api.js';
 import { crewSchedule, feltSafe, checkCrew, checkRoute, WEEKDAYS, mostJoinedFirst, crewJoinState, checkCrewNote, CREW_NOTE_MAX, checkChatMessage, chatTime, CHAT_MAX } from '../community/rules.js';
 import { cleanPoint, nearestFirst, routeStart, crewMeet, awayText, directionsLink, crewCalendar, checkMeetPoint } from '../community/safety.js';
@@ -68,16 +67,16 @@ function calendarLink(crew) {
   return a;
 }
 
+function startIcon() {
+  const holder = el('span', { class: 'start-circle__icon', 'aria-hidden': 'true' });
+  holder.innerHTML = '<svg width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="14" cy="4.5" r="2"></circle><path d="M6 21l4-5 3 2v4M10 9l4-1 3 3 3 1M10 9l-3 4"></path></svg>';
+  return holder;
+}
+
 export async function renderRun({ session, navigate }) {
   const userId = session?.user?.id ?? null;
   const [crews, routes, reward] = await Promise.all([listCrews(userId), listRoutes(userId), rewardCard(userId).catch(() => [])]);
 
-  const share = el('div', { class: 'share-card' }, [
-    el('b', { class: 'share-card__title', text: 'Share my location' }),
-    el('span', { text: 'Send a buddy a private live map. It stops when you finish.' }),
-    el('a', { href: '#/run/live', class: 'button button--primary', text: 'Start sharing my location' }),
-    el('a', { href: '#/run/contacts', class: 'text-link', text: 'Emergency contacts for SOS' }),
-  ]);
   const near = el('button', { type: 'button', class: 'chip-link chip-link--small', 'aria-pressed': String(Boolean(here)), text: here ? 'Near me ✓' : 'Near me' });
   const nearNote = el('span', { class: 'line__meta' });
   near.addEventListener('click', () => {
@@ -389,17 +388,15 @@ export async function renderRun({ session, navigate }) {
     screenHead('Run safe'),
     ...installCard(),
     ...reward,
-    el('div', { class: 'run-top' }, [
-      share,
-      el('div', { class: 'share-card act-card-top' }, [
-        el('b', { class: 'share-card__title', text: 'My activity' }),
-        el('span', { text: 'Record your run, see your past runs and share a score card.' }),
-        el('div', { class: 'start-row' }, [el('a', { href: '#/run/record', class: 'button button--primary start-run', text: 'Start a run' })]),
-        ...(runExtrasOpen() ? [el('a', { href: '#/run/shoes', class: 'text-link', text: 'My shoes' })] : []),
-        el('a', { href: '#/run/activity', class: 'text-link', text: 'My past runs' }),
-      ]),
+    // One thing to do here: start a run. Sharing a live location is on the Start screen, past
+    // runs are on the My runs tab, emergency contacts on the SOS tab.
+    el('a', { href: '#/run/record', class: 'start-circle', 'aria-label': 'Start my run' }, [
+      el('span', { class: 'start-circle__inner' }, [startIcon(), el('b', { text: 'Start' }), el('span', { text: 'my run' })]),
     ]),
-    ...(userId ? [boardCard()] : []),
+    el('p', { class: 'line__meta start-circle__note', text: 'Records your run. You can share your live location from there.' }),
+    el('p', { class: 'line__meta start-circle__laptop', text: 'Recording a run needs a phone: open Pluger Run on your phone to start one.' }),
+    // The top three of all runners, right under the Start button.
+    boardPreview({ session }),
     el('div', { class: 'filters' }, [area, near]),
     nearNote,
     el('div', { class: 'section-head' }, [el('h2', { class: 'section-title', text: areaFilter ? `Crews in ${areaFilter}` : 'Crews' }), el('a', { href: '#/run/crew', class: 'see-all', text: 'Start a crew' })]),

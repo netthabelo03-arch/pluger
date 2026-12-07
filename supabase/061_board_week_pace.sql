@@ -1,5 +1,5 @@
 -- Sprint 30: two changes to the Pluger Run scoreboard (059).
---   * A run shorter than 2 minutes never counts on the scoreboard.
+--   * A run shorter than 2 km never counts on the scoreboard (it was 1 km).
 --   * Each runner's pace for this week is shown: the time of all their counted runs since Monday
 --     (South African time) divided by the distance of those runs.
 -- Safe to run again.
@@ -11,8 +11,7 @@ language sql stable security definer set search_path = '' as $$
   from public.runs r
   where r.source = 'gps'
     and r.started_at >= from_at and r.started_at < to_at
-    and r.distance_m >= 1000
-    and r.duration_s >= 120
+    and r.distance_m >= 2000
     and r.duration_s::numeric / (r.distance_m / 1000.0) between 150 and 540
     and jsonb_array_length(r.path) >= 10
     and r.created_at <= r.started_at + make_interval(secs => r.duration_s) + interval '24 hours';

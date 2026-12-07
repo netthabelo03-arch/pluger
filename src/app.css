@@ -87,7 +87,24 @@ body.guest-screen .app { padding-bottom: 32px; }
 .winner__top { align-self: stretch; display: flex; flex-direction: column; gap: 8px; }
 .winner__row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; border: 1px solid #2A2A2A; text-align: left; }
 .winner__row .board__who span { font-size: 12px; color: #A1A1AA; }
-.board-card { text-decoration: none; color: var(--color-text); }
+.start-circle { align-self: center; width: 200px; height: 200px; border-radius: 50%; border: 3px solid var(--color-accent); display: flex; align-items: center; justify-content: center; text-decoration: none; margin: 6px 0 0; }
+.start-circle__inner { width: 172px; height: 172px; border-radius: 50%; background: var(--color-accent); color: #0D0D0D; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+.start-circle__inner b { font-family: var(--font-display, inherit); font-weight: 900; font-size: 24px; line-height: 1; text-transform: uppercase; }
+.start-circle__inner > span:last-child { font-size: 14px; font-weight: 700; }
+.start-circle__icon { display: inline-flex; }
+.start-circle:hover .start-circle__inner, .start-circle:focus-visible .start-circle__inner { filter: brightness(1.06); }
+.start-circle:active .start-circle__inner { transform: scale(.97); }
+.start-circle__note { text-align: center; margin: 0; }
+.start-circle__laptop { display: none; text-align: center; margin: 0; }
+@media (min-width: 1024px) { .start-circle, .start-circle__note { display: none; } .start-circle__laptop { display: block; } }
+.board-preview { display: flex; flex-direction: column; gap: 6px; padding: 14px 16px; border-radius: var(--radius-card); background: var(--color-panel); border: 1px solid var(--color-line); border-bottom: 4px solid var(--color-accent); color: var(--color-text); text-decoration: none; }
+.board-preview__head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.board-preview__left { font-size: 12px; font-weight: 700; color: var(--color-text-muted); }
+.board-preview__list { display: flex; flex-direction: column; }
+.board-preview__row { display: flex; align-items: center; gap: 10px; padding: 8px 0; }
+.board-preview__row + .board-preview__row { border-top: 1px solid var(--color-line); }
+.board-preview__mine { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 4px; padding: 10px 12px; border-radius: 10px; background: var(--color-text); color: var(--color-surface); font-size: 13px; }
+.board-preview__open { font-weight: 700; color: #CEA22A; white-space: nowrap; }
 
 /* A place a screen fills in later; it takes no room of its own. */
 .slot { display: contents; }

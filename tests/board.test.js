@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { seasonFor, runCounts, whyNot, tally, ranked, shortName, boardKm, placeText, agoText, seasonLine, createDemoBoard, SLOWEST_PACE_S, MIN_RUN_S, weekStartOf, weekPace, weekLine } from '../src/community/board.js';
+import { seasonFor, runCounts, whyNot, tally, ranked, shortName, boardKm, placeText, agoText, seasonLine, createDemoBoard, SLOWEST_PACE_S, MIN_RUN_M, weekStartOf, weekPace, weekLine } from '../src/community/board.js';
 
 const run = (over = {}) => ({ source: 'gps', distance_m: 5000, duration_s: 1700, started_at: '2026-06-10T05:00:00Z', ...over });
 
@@ -30,7 +30,7 @@ test('only runs count: GPS, 1 km or more, running pace (not a walk)', () => {
   assert.equal(runCounts(run({ duration_s: 5 * 720 })), false, 'a 12:00 per km walk');
   assert.equal(runCounts(run({ duration_s: 5 * 140 })), false, 'faster than 2:30 per km is not a run on foot');
   assert.equal(runCounts(run({ source: 'manual' })), false);
-  assert.equal(runCounts(run({ distance_m: 999, duration_s: 340 })), false);
+  assert.equal(runCounts(run({ distance_m: 1999, duration_s: 680 })), false);
   assert.equal(runCounts(run({ path: [1, 2, 3] })), false, 'no real path');
   assert.equal(runCounts(run({ created_at: '2026-06-12T05:00:00Z' })), false, 'saved days later');
   assert.match(whyNot(run({ duration_s: 5 * 720 })), /walk/);
@@ -149,16 +149,17 @@ test('user name in the demo copy: a second person cannot take the same one, what
   assert.equal((await demo.updateProfile(second, { username: null })).username, null, 'it can be cleared');
 });
 
-test('a run shorter than 2 minutes never counts', () => {
-  assert.equal(MIN_RUN_S, 120);
-  // A real run of 1 km or more at 2:30 per km or slower is already at least 2:30 long, so this
-  // rule is a second lock: it holds even if the distance or pace limits are changed one day.
-  assert.equal(runCounts(run({ distance_m: 1000, duration_s: 150 })), true, '1 km in 2:30');
-  assert.equal(runCounts(run({ distance_m: 1000, duration_s: 119 })), false);
-  assert.equal(runCounts(run({ distance_m: 5000, duration_s: 90 })), false);
-  assert.match(whyNot({ source: 'gps', distance_m: 1200, duration_s: 100, started_at: '2026-06-10T05:00:00Z' }), /2 minutes/);
+test('a run shorter than 2 km never counts on the scoreboard', () => {
+  assert.equal(MIN_RUN_M, 2000);
+  assert.equal(runCounts(run({ distance_m: 2000, duration_s: 680 })), true, 'exactly 2 km counts');
+  assert.equal(runCounts(run({ distance_m: 1999, duration_s: 680 })), false);
+  assert.equal(runCounts(run({ distance_m: 1500, duration_s: 510 })), false, '1.5 km used to count, now it does not');
+  assert.match(whyNot(run({ distance_m: 1500, duration_s: 510 })), /Shorter than 2 km/);
+  const season = seasonFor(new Date('2026-12-07T13:00:00Z'));
+  assert.equal(tally([run({ distance_m: 1900, duration_s: 600 }), run({ started_at: '2026-06-11T05:00:00Z', distance_m: 2100, duration_s: 700 })], season).metres, 2100);
   const sql = readFileSync(new URL('../supabase/061_board_week_pace.sql', import.meta.url), 'utf8');
-  assert.match(sql, /r\.duration_s >= 120/);
+  assert.match(sql, /r\.distance_m >= 2000/);
+  assert.doesNotMatch(sql, /r\.distance_m >= 1000/);
 });
 
 test('this week: the pace over all counted runs since Monday', () => {

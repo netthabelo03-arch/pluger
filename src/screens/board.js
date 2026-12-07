@@ -12,7 +12,7 @@ import { sampleNote } from '../market/ui.js';
 import { tabBar, displayName } from '../shell.js';
 import { el } from '../dom.js';
 
-const RULES = 'Only runs recorded with GPS in Pluger Run count: at least 1 km and 2 minutes, at running pace (9:00 per km or faster on average, so walks do not count). “This week” is the pace over all of a runner’s runs since Monday.';
+const RULES = 'Only runs recorded with GPS in Pluger Run count: at least 2 km, at running pace (9:00 per km or faster on average, so walks do not count). “This week” is the pace over all of a runner’s runs since Monday.';
 const runsText = (n) => `${n} run${n === 1 ? '' : 's'}`;
 const initials = (name) => String(name ?? '').trim().split(/\s+/).slice(0, 2).map((w) => w.charAt(0).toUpperCase()).join('') || '?';
 const dayText = (when) => new Date(when).toLocaleDateString('en-ZA', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Africa/Johannesburg' });
@@ -129,13 +129,42 @@ export function crewBoardPanel(crew, { session = null, profile = null } = {}) {
   return box;
 }
 
-/** The card on the Run home page that opens the scoreboard. */
-export function boardCard() {
-  return el('a', { href: '#/run/board', class: 'share-card board-card' }, [
-    el('b', { class: 'share-card__title', text: 'Scoreboard' }),
-    el('span', { text: 'See who has run the most kilometres this season, among all runners and in your crews.' }),
-    el('span', { class: 'text-link', text: 'Open the scoreboard' }),
+/**
+ * The scoreboard on the Run home page, under the Start button: the top three of all runners,
+ * the person's own place, and the way in. On 30 and 31 December it shows the season's winners.
+ */
+export function boardPreview({ session = null } = {}) {
+  const open = () => el('span', { class: 'board-preview__open', text: 'Open scoreboard ›' });
+  const card = el('a', { href: '#/run/board', class: 'board-preview', 'aria-label': 'Scoreboard: the top three of all runners. Open the scoreboard' }, [
+    el('span', { class: 'board-preview__head' }, [el('span', { class: 'season__tag', text: 'Scoreboard' })]),
+    el('span', { class: 'line__meta', role: 'status', text: session ? 'Loading the top three…' : 'Log in to see who has run the most kilometres this season.' }),
+    ...(session ? [] : [el('span', { class: 'board-preview__mine' }, [el('span', { text: 'All runners and your crews' }), open()])]),
   ]);
+  if (!session) return card;
+  loadViewer(session).then(({ profile }) => { demoSetup(session, profile); return runnerBoard(); }).then((board) => {
+    const top = board.rows.slice(0, 3);
+    const mine = board.me;
+    card.replaceChildren(
+      el('span', { class: 'board-preview__head' }, [
+        el('span', { class: 'season__tag', text: board.final ? `Season ${board.season} winners` : `Scoreboard · season ${board.season}` }),
+        el('span', { class: 'board-preview__left', text: board.final ? 'Final result' : seasonLine(board) }),
+      ]),
+      ...(top.length
+        ? [el('span', { class: 'board-preview__list', role: 'list' }, top.map((r) => el('span', { class: 'board-preview__row', role: 'listitem' }, [
+          placeBadge(r.place),
+          el('span', { class: 'board__who' }, [el('b', { text: r.me ? `${r.name} (you)` : r.name }), el('span', { class: 'line__meta', text: r.crew ?? 'No crew' })]),
+          el('b', { class: 'board__km', text: boardKm(r.metres) }),
+        ])))]
+        : [el('span', { class: 'line__meta', text: 'Nobody is on the board yet this season. Record a run of 2 km or more to be the first.' })]),
+      el('span', { class: 'board-preview__mine' }, [
+        el('span', {}, board.hidden ? ['You are not on this board'] : mine ? ['You are ', el('b', { text: placeText(mine.place) }), ` · ${boardKm(mine.metres)}`] : ['You are not on the board yet']),
+        open(),
+      ]),
+    );
+  }).catch(() => {
+    card.replaceChildren(el('span', { class: 'board-preview__head' }, [el('span', { class: 'season__tag', text: 'Scoreboard' })]), el('span', { class: 'board-preview__mine' }, [el('span', { text: 'See who has run the most this season' }), open()]));
+  });
+  return card;
 }
 
 export async function renderRunBoard({ session }) {
@@ -165,7 +194,7 @@ export async function renderRunBoard({ session }) {
     let mineLine = null;
     if (board.hidden) mineLine = el('p', { class: 'board__mine', text: 'You are not on this board. You can change that on your Profile.' });
     else if (mine) mineLine = el('p', { class: 'board__mine' }, [el('span', {}, ['Your place: ', el('b', { text: `${placeText(mine.place)} of ${board.total} runner${board.total === 1 ? '' : 's'}` })]), ...(mine.to_next_m != null && !board.final ? [el('span', { class: 'board__gap', text: `${boardKm(Math.max(100, mine.to_next_m))} to ${placeText(mine.place - 1)}` })] : [])]);
-    else mineLine = el('p', { class: 'board__mine', text: 'You are not on the board yet. Record a run of 1 km or more to get on it.' });
+    else mineLine = el('p', { class: 'board__mine', text: 'You are not on the board yet. Record a run of 2 km or more to get on it.' });
     const myWeek = mine && !board.hidden && !board.final ? el('p', { class: 'field__hint board__my-week', text: `Your pace ${weekPace(mine) ? `this week: ${weekPace(mine)} over ${boardKm(mine.week_m)}` : 'this week: no runs yet'}.` }) : null;
     body.replaceChildren(
       seasonStrip(board),

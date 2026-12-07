@@ -3,7 +3,7 @@
 // nobody may read another runner's runs; the rules here are the same ones, for showing and
 // for the demo copy.
 //
-//   * A run counts when it was recorded with GPS, is at least 1 km and 2 minutes, was run (2:30 to 9:00 per
+//   * A run counts when it was recorded with GPS, is at least 2 km, was run (2:30 to 9:00 per
 //     km on average, so walks do not count), and was saved within a day. At most 42.2 km a day.
 //   * A season is a year. Its winner is shown on 30 and 31 December, so the season closes at
 //     the end of 29 December and runs on 30 and 31 December count toward the next season.
@@ -13,8 +13,7 @@ import { isConfigured } from '../config.js';
 
 export const FASTEST_PACE_S = 150; // 2:30 per km
 export const SLOWEST_PACE_S = 540; // 9:00 per km: slower than this is a walk
-export const MIN_RUN_M = 1000;
-export const MIN_RUN_S = 120; // a run shorter than 2 minutes never counts
+export const MIN_RUN_M = 2000; // a run shorter than 2 km never counts
 export const DAY_CAP_M = 42200;
 export const BOARD_TOP = 50;
 const SAST = 2 * 3600000;
@@ -50,7 +49,6 @@ export function weekStartOf(now = new Date()) {
 /** Does this run count for the scoreboard? */
 export function runCounts(run) {
   if (run.source !== 'gps' || (run.distance_m ?? 0) < MIN_RUN_M) return false;
-  if (!((run.duration_s ?? 0) >= MIN_RUN_S)) return false;
   const pace = run.duration_s / (run.distance_m / 1000);
   if (!(pace >= FASTEST_PACE_S && pace <= SLOWEST_PACE_S)) return false;
   if (Array.isArray(run.path) && run.path.length < 10) return false;
@@ -62,8 +60,7 @@ export function runCounts(run) {
 export function whyNot(run) {
   if (runCounts(run)) return '';
   if (run.source !== 'gps') return 'Typed in by hand, so it is not on the scoreboard.';
-  if ((run.distance_m ?? 0) < MIN_RUN_M) return 'Shorter than 1 km, so it is not on the scoreboard.';
-  if ((run.duration_s ?? 0) < MIN_RUN_S) return 'Shorter than 2 minutes, so it is not on the scoreboard.';
+  if ((run.distance_m ?? 0) < MIN_RUN_M) return 'Shorter than 2 km, so it is not on the scoreboard.';
   const pace = run.duration_s / (run.distance_m / 1000);
   if (pace > SLOWEST_PACE_S) return 'Slower than 9:00 per km on average, which counts as a walk, so it is not on the scoreboard.';
   if (pace < FASTEST_PACE_S) return 'Faster than 2:30 per km on average, so it is not on the scoreboard.';
