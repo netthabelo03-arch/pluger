@@ -375,3 +375,10 @@ Measured on the live site on 6 Dec 2026: the first open after a pause took about
 - **Runner rewards are unchanged:** they still allow up to 15:00 per km and need the shoe's tag.
 - **Database:** `supabase/059_scoreboard.sql` (`board_season`, `crew_board`, `crew_board_runs`, `runner_board`, `username_free`, `profiles.board_hidden`, `profiles.username`), applied 7 Dec 2026.
 - **Tests:** `docs/sprint-28-test-cases.md`, `tests/board.test.js`.
+
+## Sprint 30 (branch `sprint-30-board-week-pace`, not merged): scoreboard: no runs under 2 minutes, and this week's pace
+
+- **A run shorter than 2 minutes never counts on the scoreboard.** (A counted run was already at least 2:30 long, because it must be 1 km or more at 2:30 per km or slower. This makes it a rule of its own, so it holds if those limits ever change.) The run's page says so.
+- **This week's pace:** each runner's row shows "This week: 5:40 /km over 15.0 km": the time of all their counted runs since Monday 00:00 (South African time) divided by the distance. It shows on the crew board, the all-runners board, the podium and under your own place. It is hidden on 30 and 31 December, when the season result is shown.
+- **Database:** `supabase/061_board_week_pace.sql` replaces `board_runs`, `board_tally` (two new columns, so it is dropped and made again), `crew_board` and `runner_board`. The app works with or without it: without it the weekly line reads "no runs yet".
+- **Tests:** two new unit tests in `tests/board.test.js`; on the live database, rolled back: 5 km in 25:00 and 10 km in 60:00 this week gave 15 km in 5 100 s (5:40 per km), a run from last week counted for the season but not the week, and a 100-second run did not count.

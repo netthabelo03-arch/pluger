@@ -1,7 +1,7 @@
 // The Pluger Run scoreboard screens: the crew board (a tab next to the crew chat), the board
 // of all runners (#/run/board), and the season winner shown on 30 and 31 December.
 
-import { crewBoard, crewBoardRuns, runnerBoard, useDemoBoard, boardKm, placeText, agoText, seasonLine } from '../community/board.js';
+import { crewBoard, crewBoardRuns, runnerBoard, useDemoBoard, boardKm, placeText, agoText, seasonLine, weekLine, weekPace } from '../community/board.js';
 import { listRuns, paceText, timeText } from '../community/runs.js';
 import { listCrews } from '../community/api.js';
 import { screenHead } from '../community/ui.js';
@@ -12,7 +12,7 @@ import { sampleNote } from '../market/ui.js';
 import { tabBar, displayName } from '../shell.js';
 import { el } from '../dom.js';
 
-const RULES = 'Only runs recorded with GPS in Pluger Run count: at least 1 km, at running pace (9:00 per km or faster on average, so walks do not count).';
+const RULES = 'Only runs recorded with GPS in Pluger Run count: at least 1 km and 2 minutes, at running pace (9:00 per km or faster on average, so walks do not count). “This week” is the pace over all of a runner’s runs since Monday.';
 const runsText = (n) => `${n} run${n === 1 ? '' : 's'}`;
 const initials = (name) => String(name ?? '').trim().split(/\s+/).slice(0, 2).map((w) => w.charAt(0).toUpperCase()).join('') || '?';
 const dayText = (when) => new Date(when).toLocaleDateString('en-ZA', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Africa/Johannesburg' });
@@ -45,11 +45,11 @@ function placeBadge(place) {
 }
 
 /** One line of a board. `sub` is the small line under the name; `more` makes the row open and close. */
-function boardRow({ place, name, sub, runs, metres, me }, more = null) {
+function boardRow({ place, name, sub, runs, metres, me, week = '' }, more = null) {
   const main = [
     placeBadge(place),
     el('span', { class: 'board__avatar', 'aria-hidden': 'true', text: initials(name) }),
-    el('span', { class: 'board__who' }, [el('b', { text: me ? `${name} (you)` : name }), ...(sub ? [el('span', { class: 'line__meta', text: sub })] : [])]),
+    el('span', { class: 'board__who' }, [el('b', { text: me ? `${name} (you)` : name }), ...(sub ? [el('span', { class: 'line__meta', text: sub })] : []), ...(week ? [el('span', { class: 'board__week', text: week })] : [])]),
     el('b', { class: 'board__km', text: boardKm(metres) }),
   ];
   if (!more) return el('div', { class: `board__row${me ? ' board__row--me' : ''}`, role: 'listitem' }, main);
@@ -120,7 +120,7 @@ export function crewBoardPanel(crew, { session = null, profile = null } = {}) {
       ...(board.final ? [winnerCard(board, board.rows, board.rows.find((r) => r.me) ?? null)] : []),
       boardHead(),
       el('div', { class: 'board__list', role: 'list' }, board.rows.map((r) => boardRow(
-        { ...r, sub: r.last_run ? `${runsText(r.runs)} · last ${agoText(r.last_run)}` : 'No runs yet this season' },
+        { ...r, sub: r.last_run ? `${runsText(r.runs)} · last ${agoText(r.last_run)}` : 'No runs yet this season', week: board.final || !r.last_run ? '' : weekLine(r) },
         () => crewBoardRuns(crew.id, r.user_id),
       ))),
       el('p', { class: 'field__hint', text: `${RULES} Tap a runner to see each run.` }),
@@ -158,6 +158,7 @@ export async function renderRunBoard({ session }) {
       el('span', { class: 'board__avatar', 'aria-hidden': 'true', text: initials(r.name) }),
       el('b', { text: r.me ? `${r.name} (you)` : r.name }),
       el('span', { class: 'line__meta', text: boardKm(r.metres) }),
+      el('span', { class: 'board__week', text: weekPace(r) ? `Week: ${weekPace(r)}` : 'Week: no runs' }),
       podiumBlock(r.place),
     ]))) : null;
     const listRows = podium ? rows.slice(3) : rows;
@@ -165,13 +166,15 @@ export async function renderRunBoard({ session }) {
     if (board.hidden) mineLine = el('p', { class: 'board__mine', text: 'You are not on this board. You can change that on your Profile.' });
     else if (mine) mineLine = el('p', { class: 'board__mine' }, [el('span', {}, ['Your place: ', el('b', { text: `${placeText(mine.place)} of ${board.total} runner${board.total === 1 ? '' : 's'}` })]), ...(mine.to_next_m != null && !board.final ? [el('span', { class: 'board__gap', text: `${boardKm(Math.max(100, mine.to_next_m))} to ${placeText(mine.place - 1)}` })] : [])]);
     else mineLine = el('p', { class: 'board__mine', text: 'You are not on the board yet. Record a run of 1 km or more to get on it.' });
+    const myWeek = mine && !board.hidden && !board.final ? el('p', { class: 'field__hint board__my-week', text: `Your pace ${weekPace(mine) ? `this week: ${weekPace(mine)} over ${boardKm(mine.week_m)}` : 'this week: no runs yet'}.` }) : null;
     body.replaceChildren(
       seasonStrip(board),
       ...(board.final ? [winnerCard(board, rows, mine)] : []),
       ...(rows.length ? [] : [el('div', { class: 'empty' }, [el('p', { class: 'empty__text', text: 'Nobody is on the board yet this season. Record a run to be the first.' })])]),
       ...(podium ? [podium] : []),
-      ...(listRows.length ? [boardHead(), el('div', { class: 'board__list', role: 'list' }, listRows.map((r) => boardRow({ ...r, sub: `${runsText(r.runs)} · ${r.crew ?? 'no crew'}` })))] : []),
+      ...(listRows.length ? [boardHead(), el('div', { class: 'board__list', role: 'list' }, listRows.map((r) => boardRow({ ...r, sub: `${runsText(r.runs)} · ${r.crew ?? 'no crew'}`, week: board.final ? '' : weekLine(r) })))] : []),
       mineLine,
+      ...(myWeek ? [myWeek] : []),
       ...(!profile?.username && !board.hidden ? [el('p', { class: 'field__hint' }, ['You show as your first name here. ', el('a', { href: '#/profile', class: 'text-link', text: 'Choose a user name' }), ' on your Profile to show that instead.'])] : []),
       el('p', { class: 'field__hint', text: `${RULES} The board starts again on 1 January.${board.total > rows.length ? ` Showing the top ${rows.length} of ${board.total}.` : ''}` }),
       ...sampleNote(isDemo()),
