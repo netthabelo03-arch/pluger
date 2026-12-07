@@ -61,6 +61,7 @@ body.guest-screen .app { padding-bottom: 32px; }
 .board__who { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .board__who > * { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .board__week { font-size: 12px; font-weight: 600; color: var(--color-text); }
+.board__who > .board__week { white-space: normal; overflow: visible; }
 .board__km { flex: 0 0 78px; text-align: right; font-size: 14px; white-space: nowrap; }
 .board__head .board__km { font-size: 11px; }
 .board__chev { flex: 0 0 14px; text-align: center; color: var(--color-text-muted); }
