@@ -391,7 +391,7 @@ Measured on the live site on 6 Dec 2026: the first open after a pause took about
 - **Database:** `supabase/061_board_week_pace.sql` replaces `board_runs` (2 km), `board_tally` (two new columns, so it is dropped and made again), `crew_board` and `runner_board`. The app works with or without it: without it the weekly line reads "no runs yet".
 - **Tests:** `tests/board.test.js`; on the live database, rolled back: this week's 5 km in 25:00, 10 km in 60:00 and 2 km in 11:20 gave 17 km in 5 780 s (5:40 per km), a run from last week counted for the season but not the week, and a 1.5 km run did not count.
 
-## Fix (branch `fix-stale-page-after-update`, not merged): the app could stay on an old page after an update
+## Fix (merged 7 Dec 2026): the app could stay on an old page after an update
 
 - **Defect:** after Sprints 29 and 30 went live, Pluger Run's home showed "This screen could not be shown" in the test browser, which kept running the old page. Since Sprint 27 the app opens from the saved page. The service worker looked that page up ignoring anything after "?" in the address, so when several copies were saved (the test browser had 21, from checks made with "?x=…" addresses) it could answer with the oldest. Old page plus new files did not fit. A phone that only ever opens the plain address has one copy and was not affected, but any address with "?" in it (a shared link with a tracking tag, for example) could cause the same.
 - **A second weakness, same area:** GitHub Pages can hand out the old page for some minutes after an update, so the check for a newer version could see nothing new.
