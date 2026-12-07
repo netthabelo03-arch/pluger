@@ -166,7 +166,7 @@ test('my shoes and rewards show in the Pluger Run app only, never in the shop', 
   assert.match(read('shoes'), /export async function renderShoes\(\{ session, navigate \}\) \{\n  if \(!runExtrasOpen\(\)\) \{ navigate\('#\/run'\); return \[\]; \}/);
   assert.match(read('shoes'), /export async function renderShoeTag\(\{ session, navigate, route \}\) \{\n  if \(!runExtrasOpen\(\)\) \{ navigate\('#\/run'\); return \[\]; \}/);
   assert.match(read('shoes'), /if \(!userId \|\| !runExtrasOpen\(\)\) return \[\];/);
-  assert.match(read('run'), /\.\.\.\(runExtrasOpen\(\) \? \[el\('a', \{ href: '#\/run\/shoes'/);
+  assert.doesNotMatch(read('run'), /#\/run\/shoes/, 'the Run home no longer links to My shoes: it is a tab of the Pluger Run app');
   assert.doesNotMatch(read('admin'), /adminRewards/, 'the shop’s admin page has no rewards button');
   assert.match(readFileSync(new URL('../supabase/055_shoe_worn.sql', import.meta.url), 'utf8'), /grant update \(worn_at\) on public\.shoes to authenticated;/);
 });

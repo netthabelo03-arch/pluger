@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { seasonFor, runCounts, whyNot, tally, ranked, shortName, boardKm, placeText, agoText, seasonLine, createDemoBoard, SLOWEST_PACE_S } from '../src/community/board.js';
+import { seasonFor, runCounts, whyNot, tally, ranked, shortName, boardKm, placeText, agoText, seasonLine, createDemoBoard, SLOWEST_PACE_S, MIN_RUN_M, weekStartOf, weekPace, weekLine } from '../src/community/board.js';
 
 const run = (over = {}) => ({ source: 'gps', distance_m: 5000, duration_s: 1700, started_at: '2026-06-10T05:00:00Z', ...over });
 
@@ -30,7 +30,7 @@ test('only runs count: GPS, 1 km or more, running pace (not a walk)', () => {
   assert.equal(runCounts(run({ duration_s: 5 * 720 })), false, 'a 12:00 per km walk');
   assert.equal(runCounts(run({ duration_s: 5 * 140 })), false, 'faster than 2:30 per km is not a run on foot');
   assert.equal(runCounts(run({ source: 'manual' })), false);
-  assert.equal(runCounts(run({ distance_m: 999, duration_s: 340 })), false);
+  assert.equal(runCounts(run({ distance_m: 1999, duration_s: 680 })), false);
   assert.equal(runCounts(run({ path: [1, 2, 3] })), false, 'no real path');
   assert.equal(runCounts(run({ created_at: '2026-06-12T05:00:00Z' })), false, 'saved days later');
   assert.match(whyNot(run({ duration_s: 5 * 720 })), /walk/);
@@ -147,4 +147,41 @@ test('user name in the demo copy: a second person cannot take the same one, what
   await assert.rejects(() => demo.updateProfile(second, { username: 'fastTHANDI' }), (e) => String(e.code) === '23505');
   assert.equal((await demo.updateProfile(second, { username: 'SlowSipho' })).username, 'SlowSipho');
   assert.equal((await demo.updateProfile(second, { username: null })).username, null, 'it can be cleared');
+});
+
+test('a run shorter than 2 km never counts on the scoreboard', () => {
+  assert.equal(MIN_RUN_M, 2000);
+  assert.equal(runCounts(run({ distance_m: 2000, duration_s: 680 })), true, 'exactly 2 km counts');
+  assert.equal(runCounts(run({ distance_m: 1999, duration_s: 680 })), false);
+  assert.equal(runCounts(run({ distance_m: 1500, duration_s: 510 })), false, '1.5 km used to count, now it does not');
+  assert.match(whyNot(run({ distance_m: 1500, duration_s: 510 })), /Shorter than 2 km/);
+  const season = seasonFor(new Date('2026-12-07T13:00:00Z'));
+  assert.equal(tally([run({ distance_m: 1900, duration_s: 600 }), run({ started_at: '2026-06-11T05:00:00Z', distance_m: 2100, duration_s: 700 })], season).metres, 2100);
+  const sql = readFileSync(new URL('../supabase/061_board_week_pace.sql', import.meta.url), 'utf8');
+  assert.match(sql, /r\.distance_m >= 2000/);
+  assert.doesNotMatch(sql, /r\.distance_m >= 1000/);
+});
+
+test('this week: the pace over all counted runs since Monday', () => {
+  // Monday 7 Dec 2026, 15:00 SAST
+  const now = new Date('2026-12-07T13:00:00Z');
+  assert.equal(weekStartOf(now).toISOString(), '2026-12-06T22:00:00.000Z', 'Monday 00:00 SAST');
+  assert.equal(weekStartOf(new Date('2026-12-13T21:59:00Z')).toISOString(), '2026-12-06T22:00:00.000Z', 'Sunday 23:59 is the same week');
+  assert.equal(weekStartOf(new Date('2026-12-13T22:00:00Z')).toISOString(), '2026-12-13T22:00:00.000Z', 'the next Monday');
+  const thu = new Date('2026-12-10T16:00:00Z');
+  const t = tally([
+    run({ started_at: '2026-12-08T04:00:00Z', distance_m: 5000, duration_s: 1500 }), // Tue, 5:00 per km
+    run({ started_at: '2026-12-10T04:00:00Z', distance_m: 10000, duration_s: 3600 }), // Thu, 6:00 per km
+    run({ started_at: '2026-12-09T04:00:00Z', distance_m: 5000, duration_s: 3600 }), // Wed, a walk: not counted
+    run({ started_at: '2026-12-06T04:00:00Z', distance_m: 8000, duration_s: 2400 }), // Sunday: last week
+  ], seasonFor(thu), thu);
+  assert.deepEqual([t.week_m, t.week_s], [15000, 5100]);
+  assert.equal(weekPace(t), '5:40 /km', '85 minutes over 15 km');
+  assert.equal(weekLine(t), 'This week: 5:40 /km over 15.0 km');
+  assert.equal(weekPace({ week_m: 0, week_s: 0 }), '');
+  assert.equal(weekPace({}), '', 'an older board without the week columns');
+  assert.equal(weekLine({ week_m: 0, week_s: 0 }), 'This week: no runs yet');
+  const sql = readFileSync(new URL('../supabase/061_board_week_pace.sql', import.meta.url), 'utf8');
+  assert.match(sql, /date_trunc\('week', now\(\) at time zone 'Africa\/Johannesburg'\) at time zone 'Africa\/Johannesburg'/);
+  assert.equal((sql.match(/'week_m'/g) ?? []).length, 3, 'crew rows, all-runner rows and my own place');
 });

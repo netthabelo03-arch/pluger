@@ -376,9 +376,17 @@ Measured on the live site on 6 Dec 2026: the first open after a pause took about
 - **Database:** `supabase/059_scoreboard.sql` (`board_season`, `crew_board`, `crew_board_runs`, `runner_board`, `username_free`, `profiles.board_hidden`, `profiles.username`), applied 7 Dec 2026.
 - **Tests:** `docs/sprint-28-test-cases.md`, `tests/board.test.js`.
 
-## Sprint 29 (branch `sprint-29-rewards-running-pace`, not merged): rewards are for running, not walking
+## Sprint 29 (merged 7 Dec 2026): rewards are for running, not walking
 
 - A run now has to average **9:00 per km or faster** to count for runner rewards. It was 15:00, which let a walk earn a discount. This is the same limit as the scoreboard.
 - `supabase/060_rewards_running_pace.sql` replaces `reward_metres` (only the pace limit changes); `src/community/rewards.js` uses the same limit for showing, and the reward card on Shoes says so.
 - **Test on the live database, rolled back:** four tag runs of 5 km at 5:40, 9:00, 10:00 and 14:00 per km counted 20 km before and 10 km after.
 - Rewards are still switched off; nothing has been earned under the old limit.
+
+## Sprint 30 (merged 7 Dec 2026): scoreboard from 2 km, this week's pace, and a new Run home
+
+- **A run shorter than 2 km never counts on the scoreboard** (it was 1 km). The run's page says "Shorter than 2 km". Runner rewards are separate and still count from 1 km.
+- **This week's pace:** each runner's row shows "This week: 5:40 /km over 15.0 km": the time of all their counted runs since Monday 00:00 (South African time) divided by the distance. It shows on the crew board, the all-runners board, the podium and under your own place. It is hidden on 30 and 31 December, when the season result is shown.
+- **Run home:** the "Share my location" and "My activity" cards are gone. The page has one round **Start my run** button, and right under it the scoreboard: the top three of all runners, your own place, and "Open scoreboard" (`boardPreview` in `src/screens/board.js`). Sharing a live location is on the Start screen; past runs are the My runs tab; emergency contacts the SOS tab. On a laptop the Start button is replaced by a line saying a run needs a phone.
+- **Database:** `supabase/061_board_week_pace.sql` replaces `board_runs` (2 km), `board_tally` (two new columns, so it is dropped and made again), `crew_board` and `runner_board`. The app works with or without it: without it the weekly line reads "no runs yet".
+- **Tests:** `tests/board.test.js`; on the live database, rolled back: this week's 5 km in 25:00, 10 km in 60:00 and 2 km in 11:20 gave 17 km in 5 780 s (5:40 per km), a run from last week counted for the season but not the week, and a 1.5 km run did not count.
