@@ -153,7 +153,7 @@ test('the draft records when it was last touched, so a run can be told to be goi
 
 test('opening either app while a run records goes to the run, and every other screen leads back', () => {
   const app = readFileSync(new URL('../src/app.js', import.meta.url), 'utf8');
-  assert.match(app, /opening && signedIn && asked\.screen === 'home' && runInProgress\(\)/);
+  assert.match(app, /opening && asked\.screen === 'home' && runInProgress\(\)/);
   assert.match(app, /if \(isRunApp\(\)\) \{ navigate\('#\/run\/record'\); return; \}/);
   // The shop hands the runner over to Pluger Run, unless they chose the shop themselves.
   assert.match(app, /if \(!wantsShop\(\)\) \{ window\.location\.replace\(`\$\{runAddress\(\)\}#\/run\/record`\); return; \}/);
@@ -207,5 +207,28 @@ test('choosing "Pluger shop" from the Run app leaves the runner in the shop', as
   kept.clear();
   assert.equal(wantsShop(win('https://x.co/pluger/')), false, 'a fresh open is not a choice to shop');
   assert.equal(wantsShop({}), false, 'no storage at all is not a choice either');
+});
+
+test('the handover runs before anything else on the page, in both apps', () => {
+  // Waiting for the app to boot, for a session and for files to load was too late: the
+  // phone had already shown the shop. This is the first script on the page.
+  for (const page of ['../index.html', '../run/index.html']) {
+    const html = readFileSync(new URL(page, import.meta.url), 'utf8');
+    const boot = html.indexOf('pluger.run.draft');
+    const theme = html.indexOf('pluger.theme');
+    const module = html.indexOf("import './src/app.js'") >= 0 ? html.indexOf("import './src/app.js'") : html.indexOf("import '../src/app.js'");
+    assert.ok(boot > 0, `${page}: the handover is on the page`);
+    assert.ok(boot < theme, `${page}: before anything else`);
+    assert.ok(boot < module, `${page}: long before the app loads`);
+    assert.ok(html.includes("if (hash && hash !== '#' && hash !== '#/') return;"), `${page}: only a bare open`);
+    assert.ok(html.includes("window.location.search.indexOf('shop=1')"), `${page}: the shop was chosen`);
+    assert.ok(html.includes("window.sessionStorage.getItem('pluger.shopping')"), `${page}: and stays chosen`);
+    assert.ok(html.includes("2 * 60 * 60 * 1000"), `${page}: an abandoned run is not one in progress`);
+  }
+  // Pluger Run goes to its own screen; the shop hands over to Pluger Run.
+  const run = readFileSync(new URL('../run/index.html', import.meta.url), 'utf8');
+  assert.match(run, /dataset\.app === 'run'. \{ window\.history\.replaceState\(null, '', '#\/run\/record'\)/);
+  const shop = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.match(shop, /window\.location\.replace\(window\.location\.pathname\.replace\(\/\(index\\\.html\)\?\$\/, ''\) \+ 'run\/#\/run\/record'\)/);
 });
 

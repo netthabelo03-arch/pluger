@@ -50,4 +50,7 @@ Merged 8 Dec 2026. No database change.
 | S32-39 | Back to a run | The choice lasts the whole visit | 1. After that, open the shop again in the same tab. | It stays on the shop: the runner is not sent away twice. | Pass (demo copy) |
 | S32-40 | Back to a run | A shop link is never hijacked | 1. With a run recording, open a shop address such as My orders. | It opens that screen, not the run. Only a bare open of the shop hands over. | Pass (demo copy) |
 | S32-41 | Back to a run | No run, no handover | 1. With no run going, open the shop. | The shop, as always. | Pass (demo copy) |
+| S32-42 | Back to a run | The handover is immediate | 1. With a run recording, open the Pluger shop. 2. Read the address 200 ms later. | Already `/run/#/run/record`: the handover runs before the app, the session or any file loads. | Pass (demo copy, iPhone profile) |
+| S32-43 | Back to a run | Pluger Run, bare open | 1. With a run recording, open Pluger Run. 2. Read the address 200 ms later. | Already `#/run/record`, and the Run screen shows. | Pass (demo copy, iPhone profile) |
+| S32-44 | Back to a run | Signed out | 1. The same with nobody signed in. | It still goes to Pluger Run, which asks the person to log in. | Pass (demo copy) |
 

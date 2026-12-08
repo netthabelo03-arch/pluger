@@ -116,7 +116,7 @@ async function show() {
   // screen often opens the shop. While a run is going, both apps open on the run instead:
   // Pluger Run goes to its own run screen, the shop hands the runner over to Pluger Run.
   // Someone who chose "Pluger shop" from the Run app's menu is left where they meant to be.
-  if (opening && signedIn && asked.screen === 'home' && runInProgress()) {
+  if (opening && asked.screen === 'home' && runInProgress()) {
     if (isRunApp()) { navigate('#/run/record'); return; }
     if (!wantsShop()) { window.location.replace(`${runAddress()}#/run/record`); return; }
   }

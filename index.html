@@ -2,10 +2,32 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net 'sha256-AQgV/wqvdZfvTtoK/jdyK4v4GRokp+rSncyQeiqZ4MA=' 'sha256-tAWcbId9Mv9mlg3NmRZa3PCVgx6l3/8+asEMUOxv0Ts=' 'sha256-Bus1kva4thsIZsn6o3Z9mhEKWoCRoTVy7scSIwRmWpg=' 'sha256-NXLN9VKVLK+TTETmIoLw5t9r1KisAE6kEBAqZ6JUt+o=' 'sha256-Ilm9oGXW6RoEwojGg4KFMO3ZHve9XK1g6D01aR8dHck=' 'sha256-wShyH/Bvk/FLsxaJa4Hn8q1FIWXBOCazr5LjEH4P8l0='; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://*.supabase.co https://tile.openstreetmap.org; media-src 'self' blob: data: https://*.supabase.co; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://cdn.jsdelivr.net; frame-src https://www.openstreetmap.org; form-action 'self' https://www.payfast.co.za https://sandbox.payfast.co.za; base-uri 'self'; object-src 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net 'sha256-Bjb05wnKmHdjpdQw17bayDb/+GRW1DL1YhpChObJFe0=' 'sha256-AQgV/wqvdZfvTtoK/jdyK4v4GRokp+rSncyQeiqZ4MA=' 'sha256-tAWcbId9Mv9mlg3NmRZa3PCVgx6l3/8+asEMUOxv0Ts=' 'sha256-nq6lUfFZgINeWsKiuU9OGud/8H/iY4RrefyIYZ9oH6s=' 'sha256-NXLN9VKVLK+TTETmIoLw5t9r1KisAE6kEBAqZ6JUt+o=' 'sha256-Ilm9oGXW6RoEwojGg4KFMO3ZHve9XK1g6D01aR8dHck=' 'sha256-wShyH/Bvk/FLsxaJa4Hn8q1FIWXBOCazr5LjEH4P8l0='; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://*.supabase.co https://tile.openstreetmap.org; media-src 'self' blob: data: https://*.supabase.co; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://cdn.jsdelivr.net; frame-src https://www.openstreetmap.org; form-action 'self' https://www.payfast.co.za https://sandbox.payfast.co.za; base-uri 'self'; object-src 'none'">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#FFFFFF">
+  <script>
+    // While a run is recording, Pluger opens on the run.
+    //
+    // A phone decides for itself which Pluger it opens: an iPhone relaunches whichever one
+    // was added to the home screen at its own starting page, so a tap on the lock screen
+    // lands on the shop. This runs before anything else on the page, so the handover does
+    // not wait for the app, for a session, or for any file to load.
+    (function () {
+      try {
+        var hash = window.location.hash;
+        if (hash && hash !== '#' && hash !== '#/') return;              // they asked for a screen
+        if (window.location.search.indexOf('shop=1') !== -1) return;    // they chose the shop
+        if (window.sessionStorage.getItem('pluger.shopping') === '1') return;
+        var draft = JSON.parse(window.localStorage.getItem('pluger.run.draft') || 'null');
+        if (!draft || !draft.startedAt) return;
+        var touched = Number(draft.savedAt) || Date.parse(draft.startedAt);
+        if (!(Date.now() - touched < 2 * 60 * 60 * 1000)) return;       // abandoned, not going
+        if (document.documentElement.dataset.app === 'run') { window.history.replaceState(null, '', '#/run/record'); return; }
+        window.location.replace(window.location.pathname.replace(/(index\.html)?$/, '') + 'run/#/run/record');
+      } catch (e) { /* the app still shows the way back */ }
+    })();
+  </script>
   <script>try { document.documentElement.dataset.theme = localStorage.getItem('pluger.theme') === 'dark' ? 'dark' : 'light'; } catch { document.documentElement.dataset.theme = 'light'; }</script>
   <meta name="description" content="Pluger: shop South African brands and makers, vote on new designs, and run safe.">
   <title>Pluger</title>
@@ -36,7 +58,7 @@
       "./src/admin-counts.js": "./src/admin-counts.js?v=5b4b88dfca",
       "./src/admin-todos.js": "./src/admin-todos.js?v=b1e1a232fb",
       "./src/admin-tools.js": "./src/admin-tools.js?v=41f7946729",
-      "./src/app.js": "./src/app.js?v=a0da2efccb",
+      "./src/app.js": "./src/app.js?v=26fac122f7",
       "./src/auth/api.js": "./src/auth/api.js?v=074fbe0b39",
       "./src/auth/client.js": "./src/auth/client.js?v=e919fd1a7c",
       "./src/auth/demo.js": "./src/auth/demo.js?v=a6aa407cd9",
@@ -142,7 +164,7 @@
   }
   </script>
   <link rel="modulepreload" href="src/admin-tools.js?v=41f7946729">
-  <link rel="modulepreload" href="src/app.js?v=a0da2efccb">
+  <link rel="modulepreload" href="src/app.js?v=26fac122f7">
   <link rel="modulepreload" href="src/auth/api.js?v=074fbe0b39">
   <link rel="modulepreload" href="src/auth/client.js?v=e919fd1a7c">
   <link rel="modulepreload" href="src/auth/demo.js?v=a6aa407cd9">
