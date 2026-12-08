@@ -146,13 +146,25 @@ self.addEventListener('message', (event) => {
 // Pluger's server sends { title, body, url, tag, urgent }. Tapping opens the
 // address in Pluger (or focuses Pluger if it is already open).
 
+/**
+ * Run safe's screens live in the Pluger Run app (run/), the rest in the shop. The worker's
+ * own scope is the shop, so without this every notification opened the shop — a runner who
+ * tapped a crew message or an SOS landed in the shop instead of in the run.
+ */
+const RUN_LINK = /^#\/(run|live|circle)\b/;
+function targetFor(link) {
+  const where = link || './';
+  const base = RUN_LINK.test(where) ? new URL('run/', self.registration.scope).href : self.registration.scope;
+  return new URL(where, base).href;
+}
+
 self.addEventListener('push', (event) => {
   let data = {};
   try { data = event.data ? event.data.json() : {}; } catch { data = { body: event.data?.text() ?? '' }; }
   const title = data.title || 'Pluger';
   const options = {
     body: data.body || '',
-    icon: 'icons/shop-192.png',
+    icon: RUN_LINK.test(data.url || '') ? 'icons/run-192.png' : 'icons/shop-192.png',
     badge: 'icons/icon.svg',
     tag: data.tag || undefined,
     renotify: Boolean(data.tag),
@@ -165,15 +177,16 @@ self.addEventListener('push', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const target = new URL(event.notification.data?.url || './', self.registration.scope).href;
+  const target = targetFor(event.notification.data?.url);
+  const app = target.split('#')[0];
   event.waitUntil((async () => {
     const open = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-    for (const client of open) {
-      if (client.url.startsWith(self.registration.scope) && 'focus' in client) {
-        await client.focus();
-        if ('navigate' in client) await client.navigate(target).catch(() => {});
-        return;
-      }
+    // The window of the right app first; any Pluger window rather than none.
+    const best = open.find((client) => client.url.split('#')[0] === app) ?? open.find((client) => client.url.startsWith(self.registration.scope));
+    if (best && 'focus' in best) {
+      await best.focus();
+      if ('navigate' in best) await best.navigate(target).catch(() => {});
+      return;
     }
     await self.clients.openWindow(target);
   })());

@@ -5,7 +5,7 @@ import { parseRoute, resolveRoute, hashFor, PROTECTED_SCREENS, GUEST_SCREENS } f
 import { currentSession, onAuthChange } from './auth/api.js';
 import { saveNext, takeNext } from './next.js';
 import { forgetViewer, loadViewer } from './viewer.js';
-import { sideNav } from './shell.js';
+import { sideNav, runningBanner, runInProgress } from './shell.js';
 import { isLowData } from './settings.js';
 import { el, brand } from './dom.js';
 import { watchForUpdates, reloadIfNewer } from './update.js';
@@ -103,9 +103,16 @@ function loadingScreen() {
   return [brand(), el('p', { class: 'lead', role: 'status', text: 'Loading…' })];
 }
 
+let firstShow = true;
+
 async function show() {
   const asked = parseRoute(window.location.hash);
   const signedIn = session !== null;
+  // Opening Pluger Run while a run is recording goes straight to the run: the phone's lock
+  // screen, a notification or the home screen icon all open the app at Home otherwise.
+  const opening = firstShow;
+  firstShow = false;
+  if (opening && isRunApp() && signedIn && asked.screen === 'home' && runInProgress()) { navigate('#/run/record'); return; }
   // Run safe lives only in the Pluger Run app: an old link to it in the shop opens the same page there.
   if (!isRunApp() && isRunOnly(asked.screen)) { window.location.replace(`${runAddress()}${hashFor(asked)}`); return; }
   const resolved = resolveRoute(asked, signedIn);
@@ -152,7 +159,7 @@ async function show() {
     if (thisRender !== latestRender) return;
     content = [...content, sideNav({ profile: viewer.profile, session, admin: viewer.admin })];
   }
-  root.replaceChildren(...content);
+  root.replaceChildren(...runningBanner(route.screen), ...content);
   root.focus({ preventScroll: true });
   window.scrollTo(0, 0);
 }

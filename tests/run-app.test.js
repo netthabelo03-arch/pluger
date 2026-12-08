@@ -126,3 +126,63 @@ test('the shop shows nothing of Run safe and sends its old links to the Pluger R
   for (const screen of ['home', 'salons', 'profile', 'signin', 'terms', 'search', 'bag']) assert.equal(isRunOnly(screen), false, screen);
   assert.ok(RUN_ONLY_SCREENS.length >= 10);
 });
+
+// ---- Back to a run that is recording (Sprint 32 fix, 8 Dec 2026).
+// A tap on the phone's lock screen opens Pluger wherever the phone chooses, and on an iPhone
+// that is often the shop. Nothing then led back to the run.
+
+test('a run is in progress while its draft is fresh, and not once it is old', async () => {
+  const { runInProgress, soFar, STALE_MS } = await import('../src/shell.js');
+  const store = (draft) => ({ getItem: () => (draft === null ? null : JSON.stringify(draft)) });
+  const now = Date.parse('2026-12-08T06:30:00+02:00');
+  const going = { startedAt: '2026-12-08T06:00:00+02:00', metres: 4210, resumedAt: now - 1000, savedAt: now - 2000 };
+  assert.deepEqual(runInProgress(now, store(going)), { startedAt: going.startedAt, metres: 4210, running: true, touched: now - 2000 });
+  assert.equal(runInProgress(now, store({ ...going, resumedAt: null })).running, false, 'paused is still in progress');
+  assert.equal(runInProgress(now, store({ ...going, savedAt: now - STALE_MS - 1 })), null, 'left overnight: not a run in progress');
+  assert.equal(runInProgress(now, store({ startedAt: null, metres: 0 })), null, 'not started yet');
+  assert.equal(runInProgress(now, store(null)), null);
+  assert.equal(runInProgress(now, { getItem: () => 'not json' }), null);
+  assert.equal(soFar(4210), '4.21 km so far');
+  assert.equal(soFar(0), '0.00 km so far');
+});
+
+test('the draft records when it was last touched, so a run can be told to be going', () => {
+  const screen = readFileSync(new URL('../src/screens/activity.js', import.meta.url), 'utf8');
+  assert.match(screen, /state\.savedAt = Date\.now\(\);/);
+});
+
+test('opening Pluger Run while a run records goes to the run, and every other screen leads back', () => {
+  const app = readFileSync(new URL('../src/app.js', import.meta.url), 'utf8');
+  assert.match(app, /opening && isRunApp\(\) && signedIn && asked\.screen === 'home' && runInProgress\(\)/);
+  assert.match(app, /navigate\('#\/run\/record'\)/);
+  assert.match(app, /runningBanner\(route\.screen\)/);
+  const shell = readFileSync(new URL('../src/shell.js', import.meta.url), 'utf8');
+  // In the shop the way back crosses to the other app; in Pluger Run it is one screen away.
+  assert.match(shell, /isRunApp\(\) \? '#\/run\/record' : `\$\{runAddress\(\)\}#\/run\/record`/);
+  assert.match(shell, /if \(screen === 'run-record'\) return \[\];/);
+});
+
+test('a Run safe notification opens Pluger Run, not the shop', () => {
+  const sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
+  const from = sw.indexOf('const RUN_LINK');
+  const to = sw.indexOf("self.addEventListener('push'");
+  assert.ok(from > 0 && to > from);
+  // eslint-disable-next-line no-new-func
+  const targetFor = new Function('self', `${sw.slice(from, to)}; return targetFor;`)({ registration: { scope: 'https://x.co/pluger/' } });
+  assert.equal(targetFor('#/run/live'), 'https://x.co/pluger/run/#/run/live');
+  assert.equal(targetFor('#/live/abc'), 'https://x.co/pluger/run/#/live/abc');
+  assert.equal(targetFor('#/circle'), 'https://x.co/pluger/run/#/circle');
+  assert.equal(targetFor('#/orders'), 'https://x.co/pluger/#/orders');
+  assert.equal(targetFor(), 'https://x.co/pluger/');
+  // And it carries the Run app's icon, not the shop bag.
+  assert.match(sw, /RUN_LINK\.test\(data\.url \|\| ''\) \? 'icons\/run-192\.png' : 'icons\/shop-192\.png'/);
+});
+
+test('notifications register the one worker, which lives at the shop’s root', () => {
+  // 'sw.js' from the Run app's page asked for run/sw.js, which is not there, so turning
+  // notifications on in Pluger Run failed before it began.
+  const notes = readFileSync(new URL('../src/notifications.js', import.meta.url), 'utf8');
+  assert.match(notes, /register\(new URL\('\.\.\/sw\.js', import\.meta\.url\)\.href\)/);
+  assert.ok(!/register\('sw\.js'\)/.test(notes));
+});
+

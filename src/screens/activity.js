@@ -105,7 +105,8 @@ export async function renderRecord({ session, navigate }) {
   let state = (() => { try { return JSON.parse(localStorage.getItem(DRAFT_KEY) ?? 'null'); } catch { return null; } })();
   if (state && state.userId !== userId) state = null;
   state ??= { userId, startedAt: null, moving: 0, resumedAt: null, metres: 0, path: [], marks: [{ metres: 0, seconds: 0 }], last: null };
-  const save = () => { try { localStorage.setItem(DRAFT_KEY, JSON.stringify(state)); } catch { /* full: keep going */ } };
+  // savedAt is how the rest of Pluger knows a run is going right now (community/inprogress.js).
+  const save = () => { state.savedAt = Date.now(); try { localStorage.setItem(DRAFT_KEY, JSON.stringify(state)); } catch { /* full: keep going */ } };
   const clearDraft = () => localStorage.removeItem(DRAFT_KEY);
   const running = () => state.resumedAt !== null;
   const seconds = () => state.moving + (running() ? (Date.now() - state.resumedAt) / 1000 : 0);

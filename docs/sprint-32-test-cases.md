@@ -31,3 +31,18 @@ Merged 8 Dec 2026. No database change.
 | S32-25 | Lock screen | Paused is on the picture | 1. Pause from the lock screen. | The picture says PAUSED in gold. | Pass (drawn and looked at) |
 | S32-26 | Battery | The picture is not redrawn every second | 1. Run for a minute. | It is drawn again only when the tenth of a kilometre or the minute changes. | Pass (unit test) |
 
+## Back to a run, and the Run safe sweep (8 Dec 2026)
+
+| ID | Test Scenario | Test Case Description | Test Steps | Expected Result | Actual Result |
+| --- | --- | --- | --- | --- | --- |
+| S32-27 | Back to a run | Pluger Run opens on the run | 1. Start a run. 2. Close the app. 3. Open Pluger Run again. | It opens on the run screen, not on Run safe home. | Pass (demo copy, iPhone profile) |
+| S32-28 | Back to a run | The shop leads back | 1. With a run recording, open the Pluger shop. | A black strip at the top: "A run is recording · 4.21 km so far · Back to your run ›", which opens the run in Pluger Run. | Pass (demo copy) |
+| S32-29 | Back to a run | Other Run screens lead back | 1. With a run recording, open My shoes. | The same strip, going to the run screen. | Pass (demo copy) |
+| S32-30 | Back to a run | Not on the run screen itself | 1. Open the run screen. | No strip. | Pass (demo copy) |
+| S32-31 | Back to a run | An abandoned run is not one in progress | 1. Leave a draft untouched for over 2 hours. 2. Open the shop. | No strip: the run was abandoned, not paused. | Pass (demo copy) |
+| S32-32 | Notifications | A Run safe notification opens Pluger Run | 1. Tap a crew, SOS or live-location notification. | Pluger Run opens at that screen. Before this, every notification opened the shop. | Pass (unit test) |
+| S32-33 | Notifications | The right icon | 1. Look at a Run safe notification. | The Pluger Run icon, not the shop bag. | Pass (unit test) |
+| S32-34 | Notifications | Turning them on in Pluger Run | 1. Turn notifications on in the Run app. | The worker registers. Before this it asked for run/sw.js, which is not there, so it failed. | Pass (unit test) |
+| S32-35 | Run safe sweep | Every screen, signed out | 1. Open each of the 19 Run app addresses signed out. | Run safe, sign in, sign up, forgot, terms and privacy show; the rest send the person to Log in. No console errors on any of them. | Pass (demo copy, iPhone profile) |
+| S32-36 | Run safe sweep | Every screen, signed in | 1. The same signed in. | Run safe, Run, My activity, Scoreboard, My shoes, Emergency contacts, Profile and Share my location all show; sign in, sign up and forgot go to home; shop addresses (bag, orders, search) go to home. No console errors. | Pass (demo copy, iPhone profile) |
+

@@ -54,7 +54,9 @@ export async function turnOn() {
   const client = await getClient();
   const permission = await Notification.requestPermission();
   if (permission !== 'granted') throw { code: 'push_denied' };
-  const reg = await navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready);
+  // The worker is one file for both apps, at the shop's root. Asked for by the page's own
+  // address it would be run/sw.js from Pluger Run, which does not exist.
+  const reg = await navigator.serviceWorker.register(new URL('../sw.js', import.meta.url).href).then(() => navigator.serviceWorker.ready);
   const key = await publicKey(client);
   let sub = await reg.pushManager.getSubscription();
   if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(key) });

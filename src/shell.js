@@ -1,7 +1,7 @@
 // The frame around every screen: the bar at the top (logo, and Log in or the
 // menu button) and the tab bar at the bottom, as in the Pluger screens.
 
-import { isRunApp, shopAddress } from './mode.js';
+import { isRunApp, shopAddress, runAddress } from './mode.js';
 import { toggleTheme } from './theme.js';
 import { el, icon, brand, whileBusy } from './dom.js';
 import { isDemo, signOut } from './auth/api.js';
@@ -317,6 +317,60 @@ export function topBar({ profile, session, admin = null }) {
 /** The right side of the top bar: in the shop, the light or dark button sits before the account button. */
 function topRight(last) {
   return isRunApp() ? last : el('div', { class: 'topbar__right' }, [themeButton({ top: true }), last]);
+}
+
+// ---- A run in progress.
+//
+// A run being recorded is not only on the Run screen. The phone goes in a pocket, the screen
+// locks, a tap on the lock screen opens Pluger somewhere else — on an iPhone it often opens
+// the shop rather than the run. So every screen of both apps can ask whether a run is going.
+// This lives here, with the shell, rather than in a file of its own: it is wanted on the very
+// first screen, and the first visit pays for every extra file it has to fetch.
+
+const DRAFT_KEY = 'pluger.run.draft';
+/** A run untouched for this long is not in progress any more: it was abandoned. */
+export const STALE_MS = 2 * 60 * 60 * 1000;
+
+/**
+ * The run being recorded right now, if there is one.
+ * @returns {{ startedAt: string, metres: number, running: boolean, touched: number } | null}
+ */
+export function runInProgress(now = Date.now(), storage = globalThis.localStorage) {
+  try {
+    const draft = JSON.parse(storage?.getItem(DRAFT_KEY) ?? 'null');
+    if (!draft?.startedAt) return null;
+    const touched = Number(draft.savedAt) || Date.parse(draft.startedAt);
+    if (!Number.isFinite(touched) || now - touched > STALE_MS) return null;
+    return {
+      startedAt: draft.startedAt,
+      metres: Number(draft.metres) || 0,
+      running: draft.resumedAt !== null && draft.resumedAt !== undefined,
+      touched,
+    };
+  } catch { return null; }
+}
+
+/** "4.21 km so far" — what the way back says it is holding. */
+export const soFar = (metres) => `${(Math.max(0, metres) / 1000).toFixed(2)} km so far`;
+
+/**
+ * While a run is recording, the way straight back to it, from any other screen of either app.
+ * A tap on the phone's lock screen can open Pluger anywhere — in the shop, most often on an
+ * iPhone — and this is what takes the runner back to the run instead of leaving them there.
+ */
+export function runningBanner(screen, now = Date.now()) {
+  if (screen === 'run-record') return [];
+  const run = runInProgress(now);
+  if (!run) return [];
+  const here = isRunApp() ? '#/run/record' : `${runAddress()}#/run/record`;
+  return [el('a', { class: 'running-banner', href: here }, [
+    el('span', { class: `running-banner__dot${run.running ? ' running-banner__dot--live' : ''}`, 'aria-hidden': 'true' }),
+    el('span', { class: 'running-banner__text' }, [
+      el('b', { text: run.running ? 'A run is recording' : 'A run is paused' }),
+      el('span', { text: soFar(run.metres) }),
+    ]),
+    el('span', { class: 'running-banner__go', text: 'Back to your run ›' }),
+  ])];
 }
 
 /** A strip saying accounts are demo accounts, while Supabase is not connected. */
