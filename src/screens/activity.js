@@ -11,7 +11,7 @@ import {
   weekStart, FEELS, feelName, listRuns, getRun, saveRun, renameRun, deleteRun,
 } from '../community/runs.js';
 import { screenHead, needLogin } from '../community/ui.js';
-import { lockScreenControls } from '../community/lockcontrols.js';
+import { lockScreenControls, primeLockAudio } from '../community/lockcontrols.js';
 import { coachPrefs, saveCoachPrefs, kmAnnouncement, kmCrossed, nextKm, speak, voiceSupported, countWord, HOLD_MS, COUNT_FROM } from '../community/coach.js';
 import { routeMap } from '../community/runmap.js';
 import { sosButton, SOS_NOW_KEY } from '../community/sos-button.js';
@@ -394,11 +394,15 @@ export async function renderRecord({ session, navigate }) {
     on: prefs.lock,
     onChange: (on) => { prefs.lock = on; saveCoachPrefs(prefs); },
   });
+  // Says what the phone's own lock screen is doing, so a run never leaves you guessing.
+  const phoneStatus = el('p', { class: 'field__hint coach__status', role: 'status' });
+  phoneStatus.hidden = true;
   const coachBox = el('div', { class: 'coach' }, [
     voiceSwitch.node,
     ...(voiceSupported() ? [sample] : [el('p', { class: 'field__hint', text: 'This phone has no voice built in, so the voice coach cannot speak here. Everything else works.' })]),
     lockSwitch.node,
     phoneSwitch.node,
+    phoneStatus,
     el('p', { class: 'field__hint', text: 'On your phone’s own lock screen: play or pause runs the run, stop ends it, next track twice calls SOS, and previous track says your distance and pace out loud. Pluger Run takes the place of your music player there, and some phones pause the music while it does.' }),
   ]);
 
@@ -468,6 +472,14 @@ export async function renderRecord({ session, navigate }) {
   }
   function paintPhoneLock() {
     phoneLock?.update({ km: kmText(state.metres), time: timeText(seconds()), running: running() });
+    phoneStatus.hidden = !prefs.phone || !state.startedAt;
+    if (phoneStatus.hidden) return;
+    const where = phoneLock?.state?.() ?? 'off';
+    phoneStatus.textContent = where === 'on'
+      ? 'Your phone’s lock screen is showing this run now.'
+      : where === 'waiting'
+        ? 'Tap Pause and then Resume once, so your phone’s lock screen can show the run.'
+        : 'This phone cannot put the run on its own lock screen. Everything else works.';
   }
 
   function beginRun() {
@@ -479,9 +491,14 @@ export async function renderRecord({ session, navigate }) {
     sos.hidden = false;
     if (prefs.lock) setLocked(true);
   }
-  start.addEventListener('click', () => countdown(beginRun));
+  start.addEventListener('click', () => {
+    // A phone only lets sound start on a tap, and the run begins five seconds later, so the
+    // loop that puts the run on the lock screen is started here, by the tap itself.
+    if (prefs.phone) primeLockAudio();
+    countdown(beginRun);
+  });
   pause.addEventListener('click', () => {
-    if (running()) { state.moving = seconds(); state.resumedAt = null; } else { state.resumedAt = Date.now(); state.last = null; }
+    if (running()) { state.moving = seconds(); state.resumedAt = null; } else { state.resumedAt = Date.now(); state.last = null; if (prefs.phone) primeLockAudio(); }
     save(); paint();
   });
   let armedDiscard = false;

@@ -20,3 +20,10 @@ Merged 8 Dec 2026. No database change.
 | S32-13 | Real phone, Android | GPS with the screen off | 1. Start a run, lock the phone, walk 1 km, unlock. | The controls work from the lock screen and the whole kilometre is recorded. | Not run (needs a real phone) |
 | S32-14 | Real phone, iPhone | GPS with the screen off | 1. The same on an iPhone. | The controls appear; the distance may stop while the screen is off and carry on when the phone is woken. | Not run (needs a real phone) |
 | S32-15 | Real phone | Music | 1. Play music, then start a run. | Pluger Run takes the lock screen; the music may pause. Turning the switch off gives the lock screen back to the music. | Not run (needs a real phone) |
+| S32-17 | Defect | The silent loop was refused | 1. Start a run. 2. Look at the browser console. | No "Loading media … was blocked" error: the loop plays from a blob address, which Pluger's security policy allows. | Pass (demo copy) |
+| S32-18 | Defect | The loop is long enough to show | 1. Read the loop's length. | 10 seconds. Phones hide the lock screen player for anything under about 5 seconds. | Pass (unit test) |
+| S32-19 | Defect | The loop starts on the tap | 1. Tap Start. 2. Wait out the 5-second countdown. | The loop starts on the tap, not after the countdown, so the phone does not refuse it; one player is used, not two. | Pass (demo copy, normal autoplay rules) |
+| S32-20 | Defect | The lock screen icon | 1. Start a run. 2. Read the card's picture address. | `icons/run-192.png` and `icons/run-512.png` from the shop folder, not `run/icons/…`, which was not there, so the card had no icon. | Pass (demo copy) |
+| S32-21 | Start screen | It says what the lock screen is doing | 1. Start a run. | A line under the switch: "Your phone's lock screen is showing this run now." | Pass (demo copy) |
+| S32-22 | Score card | The new mark | 1. Open a finished run. 2. Look at the score card picture. | The Pluger Run mark (the pin-plug with the heartbeat and the P), the same as the app's icon, not the old gold dot. | Pass (drawn and looked at) |
+

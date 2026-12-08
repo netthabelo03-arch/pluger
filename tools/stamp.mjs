@@ -98,7 +98,9 @@ export function cspContent(html) {
     "style-src 'self' https://fonts.googleapis.com",
     "font-src 'self' https://fonts.gstatic.com",
     "img-src 'self' data: blob: https://*.supabase.co https://tile.openstreetmap.org",
-    "media-src 'self' blob: https://*.supabase.co",
+    // blob: is how Pluger Run plays its silent loop, so a run can show its controls on
+    // the phone's own lock screen; data: is the fallback for a phone without blobs.
+    "media-src 'self' blob: data: https://*.supabase.co",
     "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://cdn.jsdelivr.net",
     'frame-src https://www.openstreetmap.org',
     "form-action 'self' https://www.payfast.co.za https://sandbox.payfast.co.za",

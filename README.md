@@ -421,4 +421,11 @@ Measured on the live site on 6 Dec 2026: the first open after a pause took about
 - **The cost:** Pluger Run takes the place of the music player on the lock screen, and some phones pause the music. A third switch on the Start screen, "Controls on my phone's lock screen" (on by default), turns it off for runners who would rather keep their music.
 - **Fixed on the way:** a block of the Start screen was being built a second time inside `drawShare()` (merged in Sprint 31), so the three switches existed twice on the page with the same ids. The dead copy is removed.
 - **Holding a button** no longer raises the phone's "Copy / Select all" menu or highlights anything: buttons across the app are no longer treated as text to select, and the hold buttons refuse the long-press menu.
+- **Why it showed nothing at first (fixed 8 Dec 2026):** three things had to be right, and all three were wrong.
+  1. **Pluger's own security policy refused the sound.** `media-src` allowed `'self'` and `blob:` but not `data:`, and the loop was a data address, so it never played and the phone had no player to show. The loop is now fetched from a `blob:` address, and `data:` is allowed as a fallback.
+  2. **The loop was one second long.** Phones hide the lock screen player for anything under about five seconds. It is now ten.
+  3. **Play started five seconds after the tap.** The countdown meant the run began long after the Start button was pressed, and a phone only lets sound start on a tap. Start now primes the loop itself (`primeLockAudio`), and the run picks up that same player.
+- **The card's icon** asked for `run/icons/run-512.png`, one folder too deep (the Run app's page lives in `run/`), so the card showed no icon. It now asks the shop folder, with the screen's own address stripped off first.
+- **The Start screen now says what the lock screen is doing** while a run records, so a run never leaves you guessing: showing, waiting for a tap, or not possible on this phone.
+- **The score card** (the picture you share after a run) now carries the Pluger Run mark — the pin-plug with the heartbeat and the P, the same shape as the app's icon — in place of the old gold dot (`drawRunMark` in `src/community/scorecard.js`).
 - **Tests:** `docs/sprint-32-test-cases.md`, `tests/lockcontrols.test.js`.

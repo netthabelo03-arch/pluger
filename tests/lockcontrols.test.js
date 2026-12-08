@@ -1,7 +1,7 @@
 // The run's controls on the phone's own lock screen (src/community/lockcontrols.js).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { lockScreenControls, lockLine, silentWav, SOS_WINDOW_MS } from '../src/community/lockcontrols.js';
+import { lockScreenControls, lockLine, silentWav, silentWavUrl, iconAt, primeLockAudio, LOOP_SECONDS, SOS_WINDOW_MS } from '../src/community/lockcontrols.js';
 
 function fakePhone() {
   const set = new Map();
@@ -11,9 +11,10 @@ function fakePhone() {
     setActionHandler: (action, handler) => { if (handler) set.set(action, handler); else set.delete(action); },
   };
   class Audio {
-    constructor(src) { this.src = src; played.push(this); }
-    play() { this.playing = true; return Promise.resolve(); }
-    pause() { this.playing = false; }
+    constructor(src) { this.src = src; this.paused = true; played.push(this); }
+    play() { this.playing = true; this.paused = false; return Promise.resolve(); }
+    pause() { this.playing = false; this.paused = true; }
+    setAttribute() { /* a real audio element has one */ }
   }
   class MediaMetadata { constructor(data) { Object.assign(this, data); } }
   return { navigator: { mediaSession: media }, Audio, MediaMetadata, document: { baseURI: 'https://x.co/pluger/run/' }, media, set, played };
@@ -69,7 +70,12 @@ test('the lock screen shows the distance and time, and says when the run is paus
   assert.equal(win.media.metadata.title, '5.42 km · 28:10');
   assert.equal(win.media.metadata.artist, 'Pluger Run');
   assert.equal(win.media.playbackState, 'playing');
-  assert.match(win.media.metadata.artwork[0].src, /icons\/run-512\.png$/);
+  // The Run app's page sits in run/, one level under the icons: the card asked for a
+  // picture that is not there, so the phone showed no icon at all.
+  assert.deepEqual(win.media.metadata.artwork.map((a) => a.src), [
+    'https://x.co/pluger/icons/run-192.png',
+    'https://x.co/pluger/icons/run-512.png',
+  ]);
   controls.update({ km: '5.42', time: '28:10', running: false });
   assert.equal(win.media.metadata.title, 'Paused · 5.42 km');
   assert.equal(win.media.playbackState, 'paused');
@@ -94,4 +100,69 @@ test('holding a button never raises the phone’s copy or select menu', async ()
   for (const who of ['.lock__btn', '.lock__slide', '.tabbar__tab', '.seg__tab']) assert.ok(rule.includes(who), who);
   const screen = readFileSync(new URL('../src/screens/activity.js', import.meta.url), 'utf8');
   assert.match(screen, /button\.addEventListener\('contextmenu', \(event\) => event\.preventDefault\(\)\)/);
+});
+
+test('the loop is long enough for a phone to show it, and starts on the tap', () => {
+  // Phones hide the lock screen player for sound shorter than about five seconds.
+  const wav = silentWav();
+  const bytes = Buffer.from(wav.slice(wav.indexOf(',') + 1), 'base64');
+  const rate = bytes.readUInt32LE(24);
+  const data = bytes.readUInt32LE(40);
+  assert.ok(LOOP_SECONDS >= 6, 'well over the five seconds a phone wants');
+  assert.equal(data / rate, LOOP_SECONDS);
+
+  // Start primes the loop on the tap; the run then picks up that same player, because
+  // the countdown means the run itself begins five seconds after the tap.
+  const win = fakePhone();
+  const first = primeLockAudio(win);
+  assert.equal(first.playing, true);
+  const controls = lockScreenControls({}, win);
+  assert.equal(win.played.length, 1, 'the tap\u2019s player is kept, not a second one');
+  assert.equal(controls.state(), 'on');
+  controls.stop();
+  assert.equal(first.paused, true);
+  assert.equal(lockScreenControls({}, fakePhone()).state(), 'on');
+});
+
+test('icons are asked for from the shop folder, whichever app is open', () => {
+  assert.equal(iconAt('icons/run-512.png', { document: { baseURI: 'https://x.co/pluger/run/' } }), 'https://x.co/pluger/icons/run-512.png');
+  // The screen's own address is part of the page address, and would otherwise be left in.
+  assert.equal(iconAt('icons/run-512.png', { document: { baseURI: 'https://x.co/pluger/run/#/run/record' } }), 'https://x.co/pluger/icons/run-512.png');
+  assert.equal(iconAt('icons/run-512.png', { location: { origin: 'https://x.co', pathname: '/pluger/run/' }, document: { baseURI: 'https://x.co/pluger/run/#/run/record' } }), 'https://x.co/pluger/icons/run-512.png');
+  assert.equal(iconAt('icons/run-512.png', { document: { baseURI: 'https://x.co/pluger/' } }), 'https://x.co/pluger/icons/run-512.png');
+  assert.equal(iconAt('icons/run-512.png', { document: { baseURI: 'https://x.co/pluger/run/index.html' } }), 'https://x.co/pluger/icons/run-512.png');
+});
+
+test('the score card carries the Pluger Run mark, not the old dot', async () => {
+  const { readFileSync } = await import('node:fs');
+  const card = readFileSync(new URL('../src/community/scorecard.js', import.meta.url), 'utf8');
+  assert.match(card, /drawRunMark\(c, 50, 54, 84\)/);
+  assert.ok(!card.includes('c.arc(92, 96, 30'), 'the old gold dot is gone');
+  // The same shape as the app icon: two prongs, the pin, the heartbeat and the P.
+  for (const part of ['box(192, 26, 38, 109, 13)', 'box(282, 26, 38, 109, 13)', 'c.moveTo(at(256), at(486))', '[179, 198]', 'box(262, 166, 32, 147, 10)']) {
+    assert.ok(card.includes(part), part);
+  }
+});
+
+test('the loop plays from a blob address, which the security policy allows', async () => {
+  // A data address is refused by Pluger's own policy, so the loop never played and the
+  // phone showed no lock screen at all. This is what that fix rests on.
+  const made = [];
+  const win = {
+    Blob: class { constructor(parts, opts) { this.parts = parts; this.type = opts?.type; } },
+    URL: { createObjectURL: (blob) => { made.push(blob); return 'blob:x/1'; }, revokeObjectURL: () => {} },
+  };
+  assert.equal(silentWavUrl(win), 'blob:x/1');
+  assert.equal(made[0].type, 'audio/wav');
+  assert.ok(made[0].parts[0].length > 8000 * 6, 'over five seconds of sound');
+  // A phone with no blobs still gets the loop, the old way.
+  assert.match(silentWavUrl({}), /^data:audio\/wav;base64,/);
+
+  const { readFileSync } = await import('node:fs');
+  for (const page of ['../index.html', '../run/index.html']) {
+    const html = readFileSync(new URL(page, import.meta.url), 'utf8');
+    const media = html.match(/media-src[^;]*/)[0];
+    assert.ok(media.includes('blob:'), `${page}: blob: sound`);
+    assert.ok(media.includes('data:'), `${page}: data: sound`);
+  }
 });
