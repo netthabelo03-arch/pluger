@@ -83,3 +83,15 @@ test('a phone without these controls still records the run', () => {
   controls.update({ km: '1.00', time: '5:00', running: true });
   controls.stop();
 });
+
+test('holding a button never raises the phone’s copy or select menu', async () => {
+  const { readFileSync } = await import('node:fs');
+  const css = readFileSync(new URL('../src/app.css', import.meta.url), 'utf8');
+  const rule = css.slice(css.indexOf('button, .button, .switch'), css.indexOf('button, .button, .switch') + 320);
+  for (const want of ['-webkit-user-select: none', 'user-select: none', '-webkit-touch-callout: none', '-webkit-tap-highlight-color: transparent']) {
+    assert.ok(rule.includes(want), want);
+  }
+  for (const who of ['.lock__btn', '.lock__slide', '.tabbar__tab', '.seg__tab']) assert.ok(rule.includes(who), who);
+  const screen = readFileSync(new URL('../src/screens/activity.js', import.meta.url), 'utf8');
+  assert.match(screen, /button\.addEventListener\('contextmenu', \(event\) => event\.preventDefault\(\)\)/);
+});

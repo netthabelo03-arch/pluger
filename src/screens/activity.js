@@ -185,6 +185,8 @@ export async function renderRecord({ session, navigate }) {
     };
     button.addEventListener('pointerdown', begin);
     for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) button.addEventListener(ev, cancel);
+    // Holding is how these buttons work, so the phone's own long-press menu must not open.
+    button.addEventListener('contextmenu', (event) => event.preventDefault());
     return el('span', { class: 'lock__slot' }, [button, name, sub]);
   }
 

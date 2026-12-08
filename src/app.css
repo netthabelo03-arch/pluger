@@ -857,6 +857,10 @@ button.avatar { border: 0; cursor: pointer; font-family: var(--font-heading); }
 .feel-chips { flex-wrap: wrap; overflow: visible; margin: 0; padding: 0; }
 .feel-chip[aria-pressed="true"] { background: var(--color-accent); border-color: var(--color-accent); color: var(--color-on-accent); }
 .act-delete { align-self: flex-start; color: var(--color-danger); }
+/* Holding a button on a phone must not raise the copy or select menu: a button is not text. */
+button, .button, .switch, .lock__slide, .lock__btn, .tabbar__tab, .seg__tab, .board__row--open {
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
+}
 /* ---- Run recorder: voice coach switches and the locked screen ---- */
 .coach { display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 360px; text-align: left; }
 .switch { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid rgba(255, 255, 255, .16); border-radius: 14px; cursor: pointer; }

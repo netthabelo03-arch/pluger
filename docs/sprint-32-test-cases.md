@@ -1,6 +1,6 @@
 # Sprint 32 test cases: controls on the phone's own lock screen
 
-Branch `sprint-32-phone-lock-controls`. Not merged. No database change.
+Merged 8 Dec 2026. No database change.
 
 | ID | Test Scenario | Test Case Description | Test Steps | Expected Result | Actual Result |
 |---|---|---|---|---|---|
@@ -16,6 +16,7 @@ Branch `sprint-32-phone-lock-controls`. Not merged. No database change.
 | S32-10 | Switch | It is remembered | 1. Turn it off, reload. | It is still off. | Pass (demo copy) |
 | S32-11 | Older phone | A phone without these controls | 1. Open on a browser with no media session. | The run records as usual, with nothing on the lock screen. | Pass (unit test) |
 | S32-12 | Start screen | Three switches, each used once | 1. Open Start a run. | Voice coach, Lock the screen while I run, Controls on my phone's lock screen. No id appears twice on the page. | Pass (demo copy) |
+| S32-16 | Holding | No copy or select menu | 1. Hold End, SOS or any button on the phone. | Nothing is selected and no "Copy / Select all" menu appears; the hold does its job. | Pass (demo copy, touch phone profile) |
 | S32-13 | Real phone, Android | GPS with the screen off | 1. Start a run, lock the phone, walk 1 km, unlock. | The controls work from the lock screen and the whole kilometre is recorded. | Not run (needs a real phone) |
 | S32-14 | Real phone, iPhone | GPS with the screen off | 1. The same on an iPhone. | The controls appear; the distance may stop while the screen is off and carry on when the phone is woken. | Not run (needs a real phone) |
 | S32-15 | Real phone | Music | 1. Play music, then start a run. | Pluger Run takes the lock screen; the music may pause. Turning the switch off gives the lock screen back to the music. | Not run (needs a real phone) |
