@@ -151,10 +151,12 @@ test('the draft records when it was last touched, so a run can be told to be goi
   assert.match(screen, /state\.savedAt = Date\.now\(\);/);
 });
 
-test('opening Pluger Run while a run records goes to the run, and every other screen leads back', () => {
+test('opening either app while a run records goes to the run, and every other screen leads back', () => {
   const app = readFileSync(new URL('../src/app.js', import.meta.url), 'utf8');
-  assert.match(app, /opening && isRunApp\(\) && signedIn && asked\.screen === 'home' && runInProgress\(\)/);
-  assert.match(app, /navigate\('#\/run\/record'\)/);
+  assert.match(app, /opening && signedIn && asked\.screen === 'home' && runInProgress\(\)/);
+  assert.match(app, /if \(isRunApp\(\)\) \{ navigate\('#\/run\/record'\); return; \}/);
+  // The shop hands the runner over to Pluger Run, unless they chose the shop themselves.
+  assert.match(app, /if \(!wantsShop\(\)\) \{ window\.location\.replace\(`\$\{runAddress\(\)\}#\/run\/record`\); return; \}/);
   assert.match(app, /runningBanner\(route\.screen\)/);
   const shell = readFileSync(new URL('../src/shell.js', import.meta.url), 'utf8');
   // In the shop the way back crosses to the other app; in Pluger Run it is one screen away.
@@ -184,5 +186,26 @@ test('notifications register the one worker, which lives at the shop’s root', 
   const notes = readFileSync(new URL('../src/notifications.js', import.meta.url), 'utf8');
   assert.match(notes, /register\(new URL\('\.\.\/sw\.js', import\.meta\.url\)\.href\)/);
   assert.ok(!/register\('sw\.js'\)/.test(notes));
+});
+
+test('choosing "Pluger shop" from the Run app leaves the runner in the shop', async () => {
+  const { wantsShop, SHOP_MARK } = await import('../src/shell.js');
+  // The Run app's own "Pluger shop" link carries the mark, so the choice is not undone.
+  const shell = readFileSync(new URL('../src/shell.js', import.meta.url), 'utf8');
+  assert.match(shell, /href: `\$\{shopAddress\(\)\}\?\$\{SHOP_MARK\}=1`, text: 'Pluger shop'/);
+
+  const kept = new Map();
+  const win = (href) => ({
+    location: { href },
+    history: { state: null, replaceState(state, title, url) { this.state = state; win.last = url; } },
+    sessionStorage: { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v) },
+  });
+  const marked = win(`https://x.co/pluger/?${SHOP_MARK}=1`);
+  assert.equal(wantsShop(marked), true, 'the mark says they chose the shop');
+  assert.equal(kept.get('pluger.shopping'), '1', 'remembered for the rest of this tab');
+  assert.equal(wantsShop(win('https://x.co/pluger/')), true, 'and still honoured without the mark');
+  kept.clear();
+  assert.equal(wantsShop(win('https://x.co/pluger/')), false, 'a fresh open is not a choice to shop');
+  assert.equal(wantsShop({}), false, 'no storage at all is not a choice either');
 });
 

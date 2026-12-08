@@ -5,7 +5,7 @@ import { parseRoute, resolveRoute, hashFor, PROTECTED_SCREENS, GUEST_SCREENS } f
 import { currentSession, onAuthChange } from './auth/api.js';
 import { saveNext, takeNext } from './next.js';
 import { forgetViewer, loadViewer } from './viewer.js';
-import { sideNav, runningBanner, runInProgress } from './shell.js';
+import { sideNav, runningBanner, runInProgress, wantsShop } from './shell.js';
 import { isLowData } from './settings.js';
 import { el, brand } from './dom.js';
 import { watchForUpdates, reloadIfNewer } from './update.js';
@@ -112,7 +112,14 @@ async function show() {
   // screen, a notification or the home screen icon all open the app at Home otherwise.
   const opening = firstShow;
   firstShow = false;
-  if (opening && isRunApp() && signedIn && asked.screen === 'home' && runInProgress()) { navigate('#/run/record'); return; }
+  // A phone decides for itself which Pluger it opens, and on an iPhone a tap on the lock
+  // screen often opens the shop. While a run is going, both apps open on the run instead:
+  // Pluger Run goes to its own run screen, the shop hands the runner over to Pluger Run.
+  // Someone who chose "Pluger shop" from the Run app's menu is left where they meant to be.
+  if (opening && signedIn && asked.screen === 'home' && runInProgress()) {
+    if (isRunApp()) { navigate('#/run/record'); return; }
+    if (!wantsShop()) { window.location.replace(`${runAddress()}#/run/record`); return; }
+  }
   // Run safe lives only in the Pluger Run app: an old link to it in the shop opens the same page there.
   if (!isRunApp() && isRunOnly(asked.screen)) { window.location.replace(`${runAddress()}${hashFor(asked)}`); return; }
   const resolved = resolveRoute(asked, signedIn);

@@ -45,4 +45,9 @@ Merged 8 Dec 2026. No database change.
 | S32-34 | Notifications | Turning them on in Pluger Run | 1. Turn notifications on in the Run app. | The worker registers. Before this it asked for run/sw.js, which is not there, so it failed. | Pass (unit test) |
 | S32-35 | Run safe sweep | Every screen, signed out | 1. Open each of the 19 Run app addresses signed out. | Run safe, sign in, sign up, forgot, terms and privacy show; the rest send the person to Log in. No console errors on any of them. | Pass (demo copy, iPhone profile) |
 | S32-36 | Run safe sweep | Every screen, signed in | 1. The same signed in. | Run safe, Run, My activity, Scoreboard, My shoes, Emergency contacts, Profile and Share my location all show; sign in, sign up and forgot go to home; shop addresses (bag, orders, search) go to home. No console errors. | Pass (demo copy, iPhone profile) |
+| S32-37 | Back to a run | The phone opens the shop | 1. With a run recording, open the Pluger shop (what an iPhone does from the lock screen). | It does not stay on the shop: it opens Pluger Run on the run screen. | Pass (demo copy, iPhone profile) |
+| S32-38 | Back to a run | Choosing the shop is respected | 1. With a run recording, tap "Pluger shop" in the Run app's menu. | The shop opens and stays open, with the strip back to the run. The mark is taken out of the address. | Pass (demo copy) |
+| S32-39 | Back to a run | The choice lasts the whole visit | 1. After that, open the shop again in the same tab. | It stays on the shop: the runner is not sent away twice. | Pass (demo copy) |
+| S32-40 | Back to a run | A shop link is never hijacked | 1. With a run recording, open a shop address such as My orders. | It opens that screen, not the run. Only a bare open of the shop hands over. | Pass (demo copy) |
+| S32-41 | Back to a run | No run, no handover | 1. With no run going, open the shop. | The shop, as always. | Pass (demo copy) |
 

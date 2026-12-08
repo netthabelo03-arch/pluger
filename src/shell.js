@@ -72,7 +72,7 @@ export function initial(profile, session) {
  */
 export function menuLinks(profile, admin) {
   // Pluger Run has no shop: just the runner's own pages and a way back to the shop.
-  if (isRunApp()) return [{ href: '#/profile', text: 'Profile' }, { href: '#/run/shoes', text: 'My shoes' }, { href: shopAddress(), text: 'Pluger shop' }];
+  if (isRunApp()) return [{ href: '#/profile', text: 'Profile' }, { href: '#/run/shoes', text: 'My shoes' }, { href: `${shopAddress()}?${SHOP_MARK}=1`, text: 'Pluger shop' }];
   const links = [{ href: '#/profile', text: 'Profile' }];
   // "My shop" only for people who chose "Shop and sell" in their profile.
   if (profile?.role === 'seller' && profile.shop_kind === 'salon') {
@@ -352,6 +352,30 @@ export function runInProgress(now = Date.now(), storage = globalThis.localStorag
 
 /** "4.21 km so far" — what the way back says it is holding. */
 export const soFar = (metres) => `${(Math.max(0, metres) / 1000).toFixed(2)} km so far`;
+
+/** The mark the Run app's own "Pluger shop" link carries, so that choice is not undone. */
+export const SHOP_MARK = 'shop';
+const SHOPPING_KEY = 'pluger.shopping';
+
+/**
+ * Did the person mean to be in the shop? While a run is recording the shop hands them back
+ * to the run, and this is what stops it doing that to someone who chose the shop themselves.
+ * The choice is remembered for the rest of this tab, so they are not sent away a second time.
+ */
+export function wantsShop(win = globalThis) {
+  let asked = false;
+  try {
+    const url = new URL(win.location.href);
+    asked = url.searchParams.get(SHOP_MARK) === '1';
+    if (asked) {
+      url.searchParams.delete(SHOP_MARK);
+      win.history?.replaceState?.(win.history.state, '', url.toString());
+      win.sessionStorage?.setItem(SHOPPING_KEY, '1');
+    }
+  } catch { /* private mode: the mark in the address still counts */ }
+  if (asked) return true;
+  try { return win.sessionStorage?.getItem(SHOPPING_KEY) === '1'; } catch { return false; }
+}
 
 /**
  * While a run is recording, the way straight back to it, from any other screen of either app.
