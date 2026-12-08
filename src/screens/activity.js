@@ -11,6 +11,7 @@ import {
   weekStart, FEELS, feelName, listRuns, getRun, saveRun, renameRun, deleteRun,
 } from '../community/runs.js';
 import { screenHead, needLogin } from '../community/ui.js';
+import { lockScreenControls } from '../community/lockcontrols.js';
 import { coachPrefs, saveCoachPrefs, kmAnnouncement, kmCrossed, nextKm, speak, voiceSupported, countWord, HOLD_MS, COUNT_FROM } from '../community/coach.js';
 import { routeMap } from '../community/runmap.js';
 import { sosButton, SOS_NOW_KEY } from '../community/sos-button.js';
@@ -142,6 +143,7 @@ export async function renderRecord({ session, navigate }) {
     pause.textContent = running() ? 'Pause' : 'Resume';
     pause.classList.toggle('rec__btn--go', !running());
     paintLock(s);
+    paintPhoneLock();
   }
 
   // ---- The locked screen: black, dim, and only Pause or Resume, End and SOS.
@@ -324,45 +326,6 @@ export async function renderRecord({ session, navigate }) {
           await startShare(userId, name);
           share = await myShare(userId);
           drawShare();
-  // ---- Voice coach and screen lock: two switches above Start, remembered on this phone.
-  function prefSwitch({ id, label, about, on, onChange }) {
-    const box = el('input', { type: 'checkbox', id, class: 'switch__box' });
-    box.checked = on;
-    box.addEventListener('change', () => onChange(box.checked));
-    return {
-      box,
-      node: el('label', { class: 'switch', for: id }, [
-        el('span', { class: 'switch__text' }, [el('b', { text: label }), el('span', { class: 'line__meta', text: about })]),
-        box,
-        el('span', { class: 'switch__track', 'aria-hidden': 'true' }, [el('i', { class: 'switch__knob' })]),
-      ]),
-    };
-  }
-  const SAMPLE = kmAnnouncement({ km: 5, seconds: 1690, lastKmSeconds: 331 });
-  const voiceSwitch = prefSwitch({
-    id: 'voice-coach', label: 'Voice coach', about: 'Speaks at every kilometre: distance, time and pace',
-    on: prefs.voice && voiceSupported(),
-    onChange: (on) => { prefs.voice = on; saveCoachPrefs(prefs); sample.hidden = !on; paintLock(seconds()); },
-  });
-  const hear = el('button', { type: 'button', class: 'button button--quiet button--small', text: 'Hear a sample' });
-  hear.addEventListener('click', () => { if (!speak(SAMPLE)) message.show('This phone cannot speak. The run still records, and your kilometres still show on the screen.'); });
-  const sample = el('div', { class: 'coach-sample' }, [
-    el('span', { class: 'coach-sample__tag', text: 'What you will hear' }),
-    el('p', { class: 'coach-sample__line', text: `“${SAMPLE}”` }),
-    hear,
-  ]);
-  sample.hidden = !voiceSwitch.box.checked;
-  const lockSwitch = prefSwitch({
-    id: 'lock-screen', label: 'Lock the screen while I run', about: 'Starts locked: a black screen with only Pause, End and SOS',
-    on: prefs.lock,
-    onChange: (on) => { prefs.lock = on; saveCoachPrefs(prefs); },
-  });
-  const coachBox = el('div', { class: 'coach' }, [
-    voiceSwitch.node,
-    ...(voiceSupported() ? [sample] : [el('p', { class: 'field__hint', text: 'This phone has no voice built in, so the voice coach cannot speak here. Everything else works.' })]),
-    lockSwitch.node,
-  ]);
-
           sendLive(here, true);
         } catch (e) { message.show(e?.code === 'location_off' ? e.message : friendlyAuthError(e)); }
       }));
@@ -387,7 +350,8 @@ export async function renderRecord({ session, navigate }) {
     );
   }
   drawShare();
-  // ---- Voice coach and screen lock: two switches above Start, remembered on this phone.
+  // ---- Three switches above Start: the voice coach, the app's screen lock, and the
+  // controls on the phone's own lock screen. All three are remembered on this phone.
   function prefSwitch({ id, label, about, on, onChange }) {
     const box = el('input', { type: 'checkbox', id, class: 'switch__box' });
     box.checked = on;
@@ -415,6 +379,14 @@ export async function renderRecord({ session, navigate }) {
     hear,
   ]);
   sample.hidden = !voiceSwitch.box.checked;
+  const phoneSwitch = prefSwitch({
+    id: 'phone-lock', label: 'Controls on my phone’s lock screen', about: 'Pause, end and SOS without unlocking. It may pause your music.',
+    on: prefs.phone,
+    onChange: (on) => {
+      prefs.phone = on; saveCoachPrefs(prefs);
+      if (!on) { phoneLock?.stop(); phoneLock = null; } else if (state.startedAt) startPhoneLock();
+    },
+  });
   const lockSwitch = prefSwitch({
     id: 'lock-screen', label: 'Lock the screen while I run', about: 'Starts locked: a black screen with only Pause, End and SOS',
     on: prefs.lock,
@@ -424,11 +396,14 @@ export async function renderRecord({ session, navigate }) {
     voiceSwitch.node,
     ...(voiceSupported() ? [sample] : [el('p', { class: 'field__hint', text: 'This phone has no voice built in, so the voice coach cannot speak here. Everything else works.' })]),
     lockSwitch.node,
+    phoneSwitch.node,
+    el('p', { class: 'field__hint', text: 'On your phone’s own lock screen: play or pause runs the run, stop ends it, next track twice calls SOS, and previous track says your distance and pace out loud. Pluger Run takes the place of your music player there, and some phones pause the music while it does.' }),
   ]);
 
 
   let watchId = null;
   let wakeLock = null;
+  let phoneLock = null; // the run's buttons on the phone's own lock screen
   function onPosition(p) {
     latest = p.coords;
     sendLive(p.coords);
@@ -470,14 +445,34 @@ export async function renderRecord({ session, navigate }) {
     window.removeEventListener('hashchange', leave);
     document.body.classList.remove('run-locked');
     stopCountdown();
+    phoneLock?.stop();
+    phoneLock = null;
   }
   const onVisible = () => { if (document.visibilityState === 'visible' && state.startedAt) keepAwake(); };
   const leave = () => { if (!window.location.hash.startsWith('#/run/record')) stop(); };
+
+  // The phone's own lock screen: its buttons run the run (see community/lockcontrols.js).
+  function startPhoneLock() {
+    if (phoneLock || !prefs.phone) return;
+    phoneLock = lockScreenControls({
+      onPause: () => { if (running()) pause.click(); },
+      onResume: () => { if (!running()) pause.click(); },
+      onEnd: () => finish.click(),
+      onSos: () => { try { sessionStorage.setItem(SOS_NOW_KEY, '1'); } catch { /* still opens */ } speak('S O S. Alerting your people.'); navigate('#/run/live'); },
+      onSosArmed: () => speak('Press again for S O S.'),
+      onSpeak: () => speak(`${kmText(state.metres)} kilometres. Time, ${timeText(Math.round(seconds()))}. Pace, ${paceText(seconds(), state.metres)} per kilometre.`),
+    });
+    paintPhoneLock();
+  }
+  function paintPhoneLock() {
+    phoneLock?.update({ km: kmText(state.metres), time: timeText(seconds()), running: running() });
+  }
 
   function beginRun() {
     state.startedAt = new Date().toISOString();
     state.resumedAt = Date.now();
     save(); paint(); keepAwake();
+    startPhoneLock();
     lockButton.hidden = false;
     sos.hidden = false;
     if (prefs.lock) setLocked(true);
@@ -523,6 +518,7 @@ export async function renderRecord({ session, navigate }) {
   watch();
   if (state.startedAt) keepAwake();
   lockButton.hidden = !state.startedAt;
+  if (state.startedAt) startPhoneLock();
   // A run in progress has already passed these kilometres: do not announce them again.
   spokenTo = Math.floor(state.metres / 1000);
   lastKmAt = seconds();

@@ -9,16 +9,16 @@ const PREFS_KEY = 'pluger.run.prefs';
 export const HOLD_MS = 2000; // End and SOS need a 2-second hold on the locked screen
 export const COUNT_FROM = 5; // Start counts down 5, 4, 3, 2, 1 before the run begins
 
-/** What the runner chose last time. Both are on until they turn one off. */
+/** What the runner chose last time. All three are on until they turn one off. */
 export function coachPrefs(storage = globalThis.localStorage) {
   try {
     const kept = JSON.parse(storage.getItem(PREFS_KEY) ?? 'null') ?? {};
-    return { voice: kept.voice !== false, lock: kept.lock !== false };
-  } catch { return { voice: true, lock: true }; }
+    return { voice: kept.voice !== false, lock: kept.lock !== false, phone: kept.phone !== false };
+  } catch { return { voice: true, lock: true, phone: true }; }
 }
 
 export function saveCoachPrefs(prefs, storage = globalThis.localStorage) {
-  try { storage.setItem(PREFS_KEY, JSON.stringify({ voice: prefs.voice !== false, lock: prefs.lock !== false })); } catch { /* fine */ }
+  try { storage.setItem(PREFS_KEY, JSON.stringify({ voice: prefs.voice !== false, lock: prefs.lock !== false, phone: prefs.phone !== false })); } catch { /* fine */ }
 }
 
 /** "28 minutes 10", "1 hour 2 minutes 5", "45 seconds": a length of time, as spoken. */

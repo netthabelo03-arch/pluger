@@ -409,3 +409,15 @@ Measured on the live site on 6 Dec 2026: the first open after a pause took about
 - **It is the app's own lock, not the phone's.** The screen stays on (dim and black) so GPS keeps recording: a web app cannot put buttons on the phone's real lock screen, and a phone with its screen truly off stops GPS. Buttons on the real lock screen need the store app, which is on the admin to-do list.
 - Both choices are remembered on the phone (`pluger.run.prefs`).
 - **Tests:** `docs/sprint-31-test-cases.md`, `tests/coach.test.js`.
+
+## Sprint 32 (branch `sprint-32-phone-lock-controls`, not merged): controls on the phone's own lock screen
+
+- **What this adds:** while a run records, the phone's own lock screen shows Pluger Run with the live distance and time, and its buttons run the run (`src/community/lockcontrols.js`):
+  - play or pause → resume or pause the run
+  - stop → end and save the run
+  - next track, twice within 4 seconds → SOS (two presses, so one knock in a pocket cannot call for help)
+  - previous track → say the distance, time and pace out loud
+- **How:** a web app cannot draw its own buttons on a lock screen, but a phone shows the controls of whatever is playing audio. Pluger Run plays a silent loop while recording and becomes that player, through the Media Session of the browser. On Android this also keeps the page awake with the screen off, so GPS keeps recording. On an iPhone the buttons appear, but the browser may still freeze the page while the screen is off; the run then carries on when the phone is woken. Untested on a real phone either way.
+- **The cost:** Pluger Run takes the place of the music player on the lock screen, and some phones pause the music. A third switch on the Start screen, "Controls on my phone's lock screen" (on by default), turns it off for runners who would rather keep their music.
+- **Fixed on the way:** a block of the Start screen was being built a second time inside `drawShare()` (merged in Sprint 31), so the three switches existed twice on the page with the same ids. The dead copy is removed.
+- **Tests:** `docs/sprint-32-test-cases.md`, `tests/lockcontrols.test.js`.

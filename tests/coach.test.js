@@ -33,15 +33,15 @@ test('voice: which kilometres were just passed, and how far the next one is', ()
   assert.equal(nextKm(999.6).metres, 0);
 });
 
-test('choices: voice and lock are on until turned off, and are remembered', () => {
+test('choices: voice, screen lock and phone controls are on until turned off, and are remembered', () => {
   const kept = new Map();
   const storage = { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v) };
-  assert.deepEqual(coachPrefs(storage), { voice: true, lock: true });
-  saveCoachPrefs({ voice: false, lock: true }, storage);
-  assert.deepEqual(coachPrefs(storage), { voice: false, lock: true });
-  saveCoachPrefs({ voice: true, lock: false }, storage);
-  assert.deepEqual(coachPrefs(storage), { voice: true, lock: false });
-  assert.deepEqual(coachPrefs({ getItem: () => '{broken' }), { voice: true, lock: true });
+  assert.deepEqual(coachPrefs(storage), { voice: true, lock: true, phone: true });
+  saveCoachPrefs({ voice: false, lock: true, phone: true }, storage);
+  assert.deepEqual(coachPrefs(storage), { voice: false, lock: true, phone: true });
+  saveCoachPrefs({ voice: true, lock: false, phone: false }, storage);
+  assert.deepEqual(coachPrefs(storage), { voice: true, lock: false, phone: false });
+  assert.deepEqual(coachPrefs({ getItem: () => '{broken' }), { voice: true, lock: true, phone: true });
   assert.equal(HOLD_MS, 2000);
 });
 
