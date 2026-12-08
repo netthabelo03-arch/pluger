@@ -11,7 +11,7 @@ import {
   weekStart, FEELS, feelName, listRuns, getRun, saveRun, renameRun, deleteRun,
 } from '../community/runs.js';
 import { screenHead, needLogin } from '../community/ui.js';
-import { coachPrefs, saveCoachPrefs, kmAnnouncement, kmCrossed, nextKm, speak, voiceSupported, HOLD_MS } from '../community/coach.js';
+import { coachPrefs, saveCoachPrefs, kmAnnouncement, kmCrossed, nextKm, speak, voiceSupported, countWord, HOLD_MS, COUNT_FROM } from '../community/coach.js';
 import { routeMap } from '../community/runmap.js';
 import { sosButton, SOS_NOW_KEY } from '../community/sos-button.js';
 import { startShare, myShare, sendLocation, endShare } from '../community/api.js';
@@ -230,6 +230,46 @@ export async function renderRecord({ session, navigate }) {
     lockNext.hidden = !prefs.voice && running();
   }
 
+  // ---- Start counts down 5, 4, 3, 2, 1 before the run begins, so the runner can pocket the phone.
+  const countNumber = el('b', { class: 'count__number', text: String(COUNT_FROM) });
+  const countCancel = el('button', { type: 'button', class: 'button button--quiet count__cancel', text: 'Cancel' });
+  const countPanel = el('div', { class: 'count', role: 'status', 'aria-live': 'assertive', hidden: '' }, [
+    el('span', { class: 'count__tag', text: 'Starting in' }),
+    countNumber,
+    el('span', { class: 'count__hint', text: 'Get ready' }),
+    countCancel,
+  ]);
+  let countTimer = null;
+  function stopCountdown() {
+    if (countTimer !== null) clearInterval(countTimer);
+    countTimer = null;
+    countPanel.hidden = true;
+    document.body.classList.remove('run-counting');
+  }
+  countCancel.addEventListener('click', stopCountdown);
+  /** Count down, then do `then`. The voice says the numbers when the voice coach is on. */
+  function countdown(then) {
+    if (countTimer !== null) return;
+    let left = COUNT_FROM;
+    countNumber.textContent = String(left);
+    countNumber.classList.remove('count__number--go');
+    countPanel.hidden = false;
+    document.body.classList.add('run-counting');
+    keepAwake();
+    if (prefs.voice) speak(countWord(left));
+    countTimer = setInterval(() => {
+      left -= 1;
+      countNumber.textContent = countWord(left);
+      countNumber.classList.toggle('count__number--go', left === 0);
+      if (prefs.voice) speak(countWord(left));
+      if (left > 0) return;
+      clearInterval(countTimer);
+      countTimer = null;
+      // "Go" stays up for a moment, then the run starts.
+      setTimeout(() => { stopCountdown(); then(); }, 600);
+    }, 1000);
+  }
+
   function setLocked(on) {
     lockPanel.hidden = !on;
     document.body.classList.toggle('run-locked', on);
@@ -429,17 +469,20 @@ export async function renderRecord({ session, navigate }) {
     document.removeEventListener('visibilitychange', onVisible);
     window.removeEventListener('hashchange', leave);
     document.body.classList.remove('run-locked');
+    stopCountdown();
   }
   const onVisible = () => { if (document.visibilityState === 'visible' && state.startedAt) keepAwake(); };
   const leave = () => { if (!window.location.hash.startsWith('#/run/record')) stop(); };
 
-  start.addEventListener('click', () => {
+  function beginRun() {
     state.startedAt = new Date().toISOString();
     state.resumedAt = Date.now();
     save(); paint(); keepAwake();
     lockButton.hidden = false;
+    sos.hidden = false;
     if (prefs.lock) setLocked(true);
-  });
+  }
+  start.addEventListener('click', () => countdown(beginRun));
   pause.addEventListener('click', () => {
     if (running()) { state.moving = seconds(); state.resumedAt = null; } else { state.resumedAt = Date.now(); state.last = null; }
     save(); paint();
@@ -476,7 +519,6 @@ export async function renderRecord({ session, navigate }) {
   // SOS shows once the run has started: two taps open Share my location with SOS on.
   const sos = sosButton(navigate, { className: 'sos sos--run' });
   sos.hidden = !state.startedAt;
-  start.addEventListener('click', () => { sos.hidden = false; });
 
   watch();
   if (state.startedAt) keepAwake();
@@ -510,6 +552,7 @@ export async function renderRecord({ session, navigate }) {
       discard,
     ]),
     lockPanel,
+    countPanel,
     ...(runExtrasOpen() ? [el('p', { class: startedWithTag(worn) ? 'message message--success' : 'field__hint' }, [
       startedWithTag(worn) ? `Tag tapped: this run counts for rewards, on ${worn.name}. Start within the hour. ` : wornId ? `This run counts its kilometres on ${worn.name}, but not for rewards: tap the shoe’s tag first. ` : 'Tap your shoe’s tag before you start, so the run counts for rewards. ',
       el('a', { href: '#/run/shoes', class: 'text-link', text: 'My shoes' }),

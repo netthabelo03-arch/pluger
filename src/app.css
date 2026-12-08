@@ -872,6 +872,18 @@ button.avatar { border: 0; cursor: pointer; font-family: var(--font-heading); }
 .coach-sample__tag { font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--color-accent); }
 .coach-sample__line { margin: 0; font-size: 15px; font-weight: 600; line-height: 1.35; }
 .rec__lock { width: 100%; max-width: 360px; }
+/* Starting in 5, 4, 3, 2, 1: a full screen so the runner can see it at arm's length. */
+body.run-counting { overflow: hidden; }
+body.run-counting .topbar, body.run-counting .tabbar { display: none; }
+.count { position: fixed; inset: 0; z-index: 70; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; background: #000; color: #fff; }
+.count[hidden] { display: none; }
+.count__tag { font-size: 13px; font-weight: 700; letter-spacing: .25em; text-transform: uppercase; color: var(--color-accent); }
+.count__number { font-family: var(--font-heading); font-weight: 900; font-size: clamp(120px, 44vw, 180px); line-height: 1; font-variant-numeric: tabular-nums; animation: count-beat .9s ease-out; }
+.count__number--go { color: var(--color-accent); font-size: clamp(72px, 26vw, 110px); }
+.count__hint { font-size: 14px; color: #A1A1AA; }
+.count__cancel { margin-top: 24px; width: auto; min-width: 140px; }
+@keyframes count-beat { from { transform: scale(1.35); opacity: .3; } to { transform: scale(1); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .count__number { animation: none; } }
 /* The app's own lock: black and dim, with only Pause or Resume, End and SOS. */
 body.run-locked { overflow: hidden; }
 body.run-locked .topbar, body.run-locked .tabbar, body.run-locked .rec, body.run-locked .screen-head, body.run-locked .field__hint, body.run-locked .message { display: none; }

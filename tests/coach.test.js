@@ -58,3 +58,9 @@ test('speaking: uses the phone voice, prefers South African English, never queue
   assert.equal(said[1].lang, 'en-ZA');
   assert.equal(speak('x', { SpeechSynthesisUtterance: Utterance, speechSynthesis: { cancel() { throw new Error('no'); }, speak() {} } }), false);
 });
+
+test('countdown: the numbers, then Go', async () => {
+  const { countWord, COUNT_FROM } = await import('../src/community/coach.js');
+  assert.equal(COUNT_FROM, 5);
+  assert.deepEqual([5, 4, 3, 2, 1, 0].map(countWord), ['5', '4', '3', '2', '1', 'Go']);
+});

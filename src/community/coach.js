@@ -7,6 +7,7 @@
 
 const PREFS_KEY = 'pluger.run.prefs';
 export const HOLD_MS = 2000; // End and SOS need a 2-second hold on the locked screen
+export const COUNT_FROM = 5; // Start counts down 5, 4, 3, 2, 1 before the run begins
 
 /** What the runner chose last time. Both are on until they turn one off. */
 export function coachPrefs(storage = globalThis.localStorage) {
@@ -71,6 +72,9 @@ export function nextKm(metres) {
   const into = done - (km - 1) * 1000;
   return { km, metres: Math.max(0, Math.round(1000 - into)), part: Math.min(1, into / 1000) };
 }
+
+/** What the voice says during the countdown: the numbers, then "Go". */
+export const countWord = (left) => (left > 0 ? String(left) : 'Go');
 
 export const voiceSupported = (win = globalThis) => typeof win.speechSynthesis?.speak === 'function' && typeof win.SpeechSynthesisUtterance === 'function';
 
