@@ -471,7 +471,7 @@ export async function renderRecord({ session, navigate }) {
     paintPhoneLock();
   }
   function paintPhoneLock() {
-    phoneLock?.update({ km: kmText(state.metres), time: timeText(seconds()), running: running() });
+    phoneLock?.update({ km: kmText(state.metres), time: timeText(seconds()), running: running(), seconds: seconds() });
     phoneStatus.hidden = !prefs.phone || !state.startedAt;
     if (phoneStatus.hidden) return;
     const where = phoneLock?.state?.() ?? 'off';

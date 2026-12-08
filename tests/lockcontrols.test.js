@@ -1,7 +1,7 @@
 // The run's controls on the phone's own lock screen (src/community/lockcontrols.js).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { lockScreenControls, lockLine, silentWav, silentWavUrl, iconAt, primeLockAudio, LOOP_SECONDS, SOS_WINDOW_MS } from '../src/community/lockcontrols.js';
+import { lockScreenControls, lockLine, silentWav, silentWavUrl, iconAt, runArtwork, primeLockAudio, LOOP_SECONDS, SOS_WINDOW_MS } from '../src/community/lockcontrols.js';
 
 function fakePhone() {
   const set = new Map();
@@ -138,10 +138,60 @@ test('the score card carries the Pluger Run mark, not the old dot', async () => 
   const card = readFileSync(new URL('../src/community/scorecard.js', import.meta.url), 'utf8');
   assert.match(card, /drawRunMark\(c, 50, 54, 84\)/);
   assert.ok(!card.includes('c.arc(92, 96, 30'), 'the old gold dot is gone');
-  // The same shape as the app icon: two prongs, the pin, the heartbeat and the P.
+  // One mark, drawn in one place, used by the card and by the lock screen alike.
+  const mark = readFileSync(new URL('../src/community/runmark.js', import.meta.url), 'utf8');
   for (const part of ['box(192, 26, 38, 109, 13)', 'box(282, 26, 38, 109, 13)', 'c.moveTo(at(256), at(486))', '[179, 198]', 'box(262, 166, 32, 147, 10)']) {
-    assert.ok(card.includes(part), part);
+    assert.ok(mark.includes(part), part);
   }
+  assert.ok(!mark.includes('import '), 'the mark pulls nothing else in with it');
+});
+
+test('the card on the lock screen is drawn as a run, not left looking like a song', () => {
+  const drawn = [];
+  const canvas = {
+    width: 0, height: 0,
+    getContext: () => ({
+      fillRect() {}, beginPath() {}, closePath() {}, arc() {}, rect() {}, roundRect() {}, fill() {}, stroke() {},
+      moveTo() {}, lineTo() {}, save() {}, restore() {}, translate() {},
+      fillText: (t) => drawn.push(t),
+    }),
+    toDataURL: () => 'data:image/png;base64,ART',
+  };
+  const win = { document: { createElement: () => canvas } };
+  const url = runArtwork({ km: '5.42', time: '28:10', running: true, seconds: 1690 }, win);
+  assert.equal(url, 'data:image/png;base64,ART');
+  assert.deepEqual(drawn, ['pluger run', '5.4', 'KILOMETRES', '28', 'MINUTES']);
+  // The same tenth of a kilometre in the same minute is not drawn twice.
+  drawn.length = 0;
+  runArtwork({ km: '5.44', time: '28:40', running: true, seconds: 1720 }, win);
+  assert.deepEqual(drawn, [], 'drawn once a minute at most, not once a second');
+  // Over an hour it counts in hours.
+  runArtwork({ km: '12.00', time: '1:05:00', running: true, seconds: 3900 }, win);
+  assert.ok(drawn.includes('1:05') && drawn.includes('HOURS'));
+  // Paused says so on the picture itself.
+  drawn.length = 0;
+  runArtwork({ km: '5.42', time: '28:10', running: false, seconds: 1690 }, win);
+  assert.ok(drawn.includes('PAUSED'));
+  // A phone that cannot draw still gets the app's icon.
+  assert.equal(runArtwork({ km: '1.00', time: '5:00', running: true, seconds: 300 }, { document: {} }), null);
+});
+
+test('the card shows the run as live, so there is no song’s sliding bar', () => {
+  const win = fakePhone();
+  const asked = [];
+  win.navigator.mediaSession.setPositionState = (state) => asked.push(state);
+  const controls = lockScreenControls({}, win);
+  controls.update({ km: '5.42', time: '28:10', running: true, seconds: 1690 });
+  assert.equal(asked.at(-1).duration, Number.POSITIVE_INFINITY);
+  // A phone that refuses that is given the run's own time instead of the loop's ten seconds.
+  const old = fakePhone();
+  const got = [];
+  old.navigator.mediaSession.setPositionState = (state) => {
+    if (state.duration === Number.POSITIVE_INFINITY) throw new TypeError('no live media here');
+    got.push(state);
+  };
+  lockScreenControls({}, old).update({ km: '5.42', time: '28:10', running: true, seconds: 1690 });
+  assert.deepEqual(got, [{ duration: 1690, position: 1690, playbackRate: 1 }]);
 });
 
 test('the loop plays from a blob address, which the security policy allows', async () => {

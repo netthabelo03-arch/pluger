@@ -26,4 +26,8 @@ Merged 8 Dec 2026. No database change.
 | S32-20 | Defect | The lock screen icon | 1. Start a run. 2. Read the card's picture address. | `icons/run-192.png` and `icons/run-512.png` from the shop folder, not `run/icons/…`, which was not there, so the card had no icon. | Pass (demo copy) |
 | S32-21 | Start screen | It says what the lock screen is doing | 1. Start a run. | A line under the switch: "Your phone's lock screen is showing this run now." | Pass (demo copy) |
 | S32-22 | Score card | The new mark | 1. Open a finished run. 2. Look at the score card picture. | The Pluger Run mark (the pin-plug with the heartbeat and the P), the same as the app's icon, not the old gold dot. | Pass (drawn and looked at) |
+| S32-23 | iPhone | The card looks like a run | 1. Start a run on an iPhone. 2. Lock the phone. | The card's picture is the Pluger Run card: the mark, the distance in gold and the minutes — not a blank song cover. | Not run (needs a real iPhone) |
+| S32-24 | iPhone | No song's sliding bar | 1. Look at the card while running. | The run is given as live, so no bar slides through a ten-second loop. | Not run (needs a real iPhone) |
+| S32-25 | Lock screen | Paused is on the picture | 1. Pause from the lock screen. | The picture says PAUSED in gold. | Pass (drawn and looked at) |
+| S32-26 | Battery | The picture is not redrawn every second | 1. Run for a minute. | It is drawn again only when the tenth of a kilometre or the minute changes. | Pass (unit test) |
 

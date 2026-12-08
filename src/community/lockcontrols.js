@@ -21,6 +21,8 @@
 // On an iPhone the buttons appear, but the browser may still freeze the page while the
 // screen is off; the run then carries on from where it froze when the phone is woken.
 
+import { drawRunMark, GOLD } from './runmark.js';
+
 export const SOS_WINDOW_MS = 4000;
 /** Phones hide the lock screen player for anything shorter than about five seconds. */
 export const LOOP_SECONDS = 10;
@@ -67,6 +69,80 @@ export function iconAt(name, win = globalThis) {
   // The screen's own address (#/run/record) is part of this, and has to come off first.
   const root = here.replace(/[?#].*$/, '').replace(/run\/(index\.html)?$/, '');
   try { return new URL(name, root).href; } catch { return `${root}${name}`; }
+}
+
+// ---- The picture on the card.
+//
+// A phone's lock screen only has one place for buttons like these: the one the music player
+// uses. So the run is always shown there as something playing, on an iPhone especially.
+// What Pluger Run can decide is what the card looks like, so it draws its own picture: the
+// mark, the distance and the time, in gold on black. Then a glance says "run", not "song".
+
+const ART = 512;
+let artUrl = null;
+let artFor = '';
+
+/** The card's picture for this moment of the run, drawn once and kept until it changes. */
+export function runArtwork(view, win = globalThis) {
+  // Drawn to the tenth of a kilometre and the minute, not the second: the exact figures are
+  // on the line of words beside it, and redrawing this picture every second of an hour's
+  // run would cost battery for nothing.
+  const far = (Math.round(Number(view.km) * 10) / 10).toFixed(1);
+  const mins = Math.floor(Math.max(0, view.seconds ?? 0) / 60);
+  const key = `${far}|${mins}|${view.running}`;
+  if (key === artFor && artUrl) return artUrl;
+  try {
+    const canvas = win.document?.createElement?.('canvas');
+    const c = canvas?.getContext?.('2d');
+    if (!c) return null;
+    canvas.width = ART;
+    canvas.height = ART;
+    const head = '900 1px Archivo, "Arial Black", system-ui, sans-serif';
+    const body = '1px Inter, system-ui, sans-serif';
+    const font = (base, size) => base.replace('1px', `${size}px`);
+    c.fillStyle = '#0E0E0E';
+    c.fillRect(0, 0, ART, ART);
+    drawRunMark(c, 34, 30, 86);
+    c.textBaseline = 'middle';
+    c.textAlign = 'left';
+    c.fillStyle = '#ffffff';
+    c.font = font(head, 44);
+    c.fillText('pluger run', 136, 74);
+    c.textBaseline = 'alphabetic';
+    c.fillStyle = GOLD;
+    c.font = font(head, 160);
+    c.fillText(far, 32, 300);
+    c.fillStyle = '#ffffff';
+    c.font = font(head, 34);
+    c.fillText('KILOMETRES', 36, 348);
+    c.font = font(head, 72);
+    c.fillText(mins >= 60 ? `${Math.floor(mins / 60)}:${String(mins % 60).padStart(2, '0')}` : String(mins), 32, 450);
+    c.fillStyle = '#b3b3b3';
+    c.font = font(body, 30);
+    c.fillText(mins >= 60 ? 'HOURS' : 'MINUTES', 32, 486);
+    if (!view.running) {
+      // Said on the picture itself, so a glance at a still phone is not misread as a run.
+      c.fillStyle = GOLD;
+      c.font = font(head, 34);
+      c.textAlign = 'right';
+      c.fillText('PAUSED', ART - 32, 486);
+      c.textAlign = 'left';
+    }
+    artUrl = canvas.toDataURL('image/png');
+    artFor = key;
+    return artUrl;
+  } catch { return null; }
+}
+
+/**
+ * A run has no end, so the card must not show a song's sliding bar. Live media is said to
+ * last forever; a phone that will not have that is given the run's own time instead.
+ */
+function showAsLive(media, view) {
+  if (typeof media.setPositionState !== 'function') return;
+  try { media.setPositionState({ duration: Number.POSITIVE_INFINITY }); return; } catch { /* older phone */ }
+  const ran = Math.max(1, Math.round(view.seconds ?? 0));
+  try { media.setPositionState({ duration: ran, position: ran, playbackRate: 1 }); } catch { /* fine */ }
 }
 
 /** What the lock screen shows under the app's name: "5.42 km · 28:10" or "Paused · 5.42 km". */
@@ -143,18 +219,22 @@ export function lockScreenControls(run, win = globalThis) {
     if (audio?.paused) { try { audio.play?.()?.catch?.(() => {}); } catch { /* fine */ } }
     if (!supported) return;
     try {
+      const art = runArtwork(view, win);
       if (typeof win.MediaMetadata === 'function') {
         media.metadata = new win.MediaMetadata({
           title: lockLine(view),
           artist: 'Pluger Run',
           album: view.running ? 'Recording your run' : 'Paused',
-          artwork: [
-            { src: iconAt('icons/run-192.png', win), sizes: '192x192', type: 'image/png' },
-            { src: iconAt('icons/run-512.png', win), sizes: '512x512', type: 'image/png' },
-          ],
+          artwork: art
+            ? [{ src: art, sizes: `${ART}x${ART}`, type: 'image/png' }]
+            : [
+              { src: iconAt('icons/run-192.png', win), sizes: '192x192', type: 'image/png' },
+              { src: iconAt('icons/run-512.png', win), sizes: '512x512', type: 'image/png' },
+            ],
         });
       }
       media.playbackState = view.running ? 'playing' : 'paused';
+      showAsLive(media, view);
     } catch { /* the phone will show less, and the run carries on */ }
   }
 
@@ -165,6 +245,8 @@ export function lockScreenControls(run, win = globalThis) {
   }
 
   function stop() {
+    artUrl = null;
+    artFor = '';
     if (supported) for (const action of Object.keys(handlers)) {
       try { media.setActionHandler(action, null); } catch { /* fine */ }
     }
