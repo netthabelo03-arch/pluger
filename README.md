@@ -401,7 +401,7 @@ Measured on the live site on 6 Dec 2026: the first open after a pause took about
   - When a screen fails to load, the app first checks for a newer version and moves to it once (`reloadIfNewer` in `src/update.js`, used in `src/app.js`) instead of showing the error.
 - **Tested** with a real service worker behind a test host that hands out the old page: before the fix the app stayed on the old version; after it, it was on the new version within 2.5 seconds. On the live site, removing the extra copies by hand brought the test browser onto the new version at once.
 
-## Sprint 31 (branch `sprint-31-voice-and-lock`, not merged): voice coach and the locked run screen
+## Sprint 31 (merged 8 Dec 2026): voice coach, countdown and the locked run screen
 
 - **Voice coach** (`src/community/coach.js`): at every whole kilometre the phone says the distance, the total time, the last kilometre and the average pace, with its own built-in voice (South African English when the phone has it). A switch on the Start screen, on by default, with a "Hear a sample" button. A phone with no speech built in says so and records as usual.
 - **Start counts down:** pressing Start shows a full black screen counting 5, 4, 3, 2, 1, then "Go", with the voice saying each number, so the runner can pocket the phone before the clock starts. Cancel stops it without starting a run.

@@ -1,6 +1,6 @@
 # Sprint 31 test cases: voice coach and the locked run screen
 
-Branch `sprint-31-voice-and-lock`. Not merged. No database change.
+Merged 8 Dec 2026. No database change.
 
 | ID | Test Scenario | Test Case Description | Test Steps | Expected Result | Actual Result |
 |---|---|---|---|---|---|
