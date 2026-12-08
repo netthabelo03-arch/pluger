@@ -1,0 +1,91 @@
+// The voice coach and the screen lock of the run recorder (screens/activity.js).
+//   * Voice: at every whole kilometre the phone says the distance, the time, the last
+//     kilometre and the average pace, with the phone's own voice (earphones or speaker).
+//   * Lock: the recorder turns into a black screen with only Pause or Resume, End and SOS.
+//     It is the app's own lock: the phone's screen stays on, so GPS keeps recording.
+// Both choices are remembered on the phone.
+
+const PREFS_KEY = 'pluger.run.prefs';
+export const HOLD_MS = 2000; // End and SOS need a 2-second hold on the locked screen
+
+/** What the runner chose last time. Both are on until they turn one off. */
+export function coachPrefs(storage = globalThis.localStorage) {
+  try {
+    const kept = JSON.parse(storage.getItem(PREFS_KEY) ?? 'null') ?? {};
+    return { voice: kept.voice !== false, lock: kept.lock !== false };
+  } catch { return { voice: true, lock: true }; }
+}
+
+export function saveCoachPrefs(prefs, storage = globalThis.localStorage) {
+  try { storage.setItem(PREFS_KEY, JSON.stringify({ voice: prefs.voice !== false, lock: prefs.lock !== false })); } catch { /* fine */ }
+}
+
+/** "28 minutes 10", "1 hour 2 minutes 5", "45 seconds": a length of time, as spoken. */
+export function spokenTime(seconds) {
+  const total = Math.max(0, Math.round(seconds));
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = total % 60;
+  if (h === 0 && m === 0) return `${s} second${s === 1 ? '' : 's'}`;
+  const parts = [];
+  if (h) parts.push(`${h} hour${h === 1 ? '' : 's'}`);
+  if (m || h) parts.push(`${m} minute${m === 1 ? '' : 's'}`);
+  if (s) parts.push(String(s));
+  return parts.join(' ');
+}
+
+/** "5 minutes 38" from seconds per kilometre, or '' when there is no pace to say. */
+export function spokenPace(secondsPerKm) {
+  if (!Number.isFinite(secondsPerKm) || secondsPerKm <= 0 || secondsPerKm > 3600) return '';
+  return spokenTime(secondsPerKm);
+}
+
+/**
+ * What the voice says at a whole kilometre.
+ * "5 kilometres. Time, 28 minutes 10. Last kilometre, 5 minutes 31. Average pace, 5 minutes 38 per kilometre."
+ */
+export function kmAnnouncement({ km, seconds, lastKmSeconds = null }) {
+  const pace = spokenPace(seconds / km);
+  const last = km > 1 && lastKmSeconds ? spokenPace(lastKmSeconds) : '';
+  return [
+    `${km} kilometre${km === 1 ? '' : 's'}.`,
+    `Time, ${spokenTime(seconds)}.`,
+    ...(last ? [`Last kilometre, ${last}.`] : []),
+    ...(pace ? [`Average pace, ${pace} per kilometre.`] : []),
+  ].join(' ');
+}
+
+/** The whole kilometres passed when the distance went from `before` to `after` metres: [5] or [5, 6]. */
+export function kmCrossed(before, after) {
+  const from = Math.floor(Math.max(0, before) / 1000);
+  const to = Math.floor(Math.max(0, after) / 1000);
+  const out = [];
+  for (let km = from + 1; km <= to; km += 1) out.push(km);
+  return out;
+}
+
+/** The next whole kilometre and how far it is: { km: 6, metres: 580, part: 0.42 } (part of the current km done). */
+export function nextKm(metres) {
+  const done = Math.max(0, metres);
+  const km = Math.floor(done / 1000) + 1;
+  const into = done - (km - 1) * 1000;
+  return { km, metres: Math.max(0, Math.round(1000 - into)), part: Math.min(1, into / 1000) };
+}
+
+export const voiceSupported = (win = globalThis) => typeof win.speechSynthesis?.speak === 'function' && typeof win.SpeechSynthesisUtterance === 'function';
+
+/** Say something with the phone's voice (English, South African if the phone has it). False when it cannot. */
+export function speak(text, win = globalThis) {
+  if (!voiceSupported(win)) return false;
+  try {
+    const say = new win.SpeechSynthesisUtterance(text);
+    const voices = win.speechSynthesis.getVoices?.() ?? [];
+    const voice = voices.find((v) => /^en[-_]ZA/i.test(v.lang)) ?? voices.find((v) => /^en[-_]GB/i.test(v.lang)) ?? voices.find((v) => /^en/i.test(v.lang));
+    if (voice) say.voice = voice;
+    say.lang = voice?.lang ?? 'en-ZA';
+    say.rate = 1;
+    win.speechSynthesis.cancel(); // never let updates pile up
+    win.speechSynthesis.speak(say);
+    return true;
+  } catch { return false; }
+}

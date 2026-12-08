@@ -11,8 +11,9 @@ import {
   weekStart, FEELS, feelName, listRuns, getRun, saveRun, renameRun, deleteRun,
 } from '../community/runs.js';
 import { screenHead, needLogin } from '../community/ui.js';
+import { coachPrefs, saveCoachPrefs, kmAnnouncement, kmCrossed, nextKm, speak, voiceSupported, HOLD_MS } from '../community/coach.js';
 import { routeMap } from '../community/runmap.js';
-import { sosButton } from '../community/sos-button.js';
+import { sosButton, SOS_NOW_KEY } from '../community/sos-button.js';
 import { startShare, myShare, sendLocation, endShare } from '../community/api.js';
 import { SEND_EVERY_MS, whatsappLink, shouldSend, shareEnded } from '../community/rules.js';
 import { buddyUrl } from './live.js';
@@ -111,6 +112,17 @@ export async function renderRecord({ session, navigate }) {
   const distance = el('b', { class: 'rec__km', text: '0.00' });
   const time = el('b', { text: '0:00' });
   const pace = el('b', { text: '–' });
+
+  // What the runner chose last time: voice at every kilometre, and the black locked screen.
+  const prefs = coachPrefs();
+  let spokenTo = 0; // the last whole kilometre the voice has announced
+  let lastKmAt = 0; // the time at that kilometre, for "last kilometre"
+  function sayKm(km, atSeconds) {
+    const lastKmSeconds = km > 1 ? Math.round(atSeconds - lastKmAt) : null;
+    lastKmAt = atSeconds;
+    spokenTo = km;
+    if (prefs.voice) speak(kmAnnouncement({ km, seconds: Math.round(atSeconds), lastKmSeconds }));
+  }
   const gps = el('p', { class: 'rec__gps', role: 'status' });
   const message = messageBox();
   const start = el('button', { type: 'button', class: 'rec__btn rec__btn--go', text: 'Start' });
@@ -129,7 +141,105 @@ export async function renderRecord({ session, navigate }) {
     discard.hidden = !state.startedAt;
     pause.textContent = running() ? 'Pause' : 'Resume';
     pause.classList.toggle('rec__btn--go', !running());
+    paintLock(s);
   }
+
+  // ---- The locked screen: black, dim, and only Pause or Resume, End and SOS.
+  // It is the app's own lock, not the phone's: the screen stays on so GPS keeps recording.
+  const RING = 2 * Math.PI * 118;
+  // Built as markup, because SVG elements are not made by el() (which uses createElement).
+  const ringHolder = el('span', { class: 'lock__ring-svg' });
+  ringHolder.innerHTML = `<svg viewBox="0 0 272 272" width="272" height="272" aria-hidden="true">`
+    + `<circle cx="136" cy="136" r="118" fill="none" stroke="rgba(255,255,255,.12)" stroke-width="12"></circle>`
+    + `<circle class="lock__ring-fill" cx="136" cy="136" r="118" fill="none" stroke="currentColor" stroke-width="12" stroke-linecap="round" stroke-dasharray="0 ${RING}" transform="rotate(-90 136 136)"></circle></svg>`;
+  const lockRing = ringHolder.querySelector('.lock__ring-fill');
+  const lockState = el('span', { class: 'lock__state', text: 'RUNNING' });
+  const lockKm = el('b', { class: 'lock__km', text: '0.00' });
+  const lockTime = el('b', { text: '0:00' });
+  const lockPace = el('b', { text: '–' });
+  const lockLast = el('b', { text: '–' });
+  const lockNext = el('p', { class: 'lock__next', role: 'status' });
+  const lockGps = el('span', { class: 'lock__chip lock__chip--gps', text: 'GPS' });
+
+  /** A button that has to be held for 2 seconds: the ring fills, letting go early cancels. */
+  function holdButton({ label, hint, holding, className, onDone }) {
+    const ring = el('i', { class: 'lock__hold-ring', 'aria-hidden': 'true' });
+    const button = el('button', { type: 'button', class: `lock__btn ${className}`, 'aria-label': `${label}: hold for 2 seconds` }, [ring, el('span', { class: 'lock__btn-face', 'aria-hidden': 'true' })]);
+    const name = el('b', { class: 'lock__label', text: label });
+    const sub = el('span', { class: 'lock__hint', text: hint });
+    let timer = null;
+    const cancel = () => {
+      if (timer === null) return;
+      clearTimeout(timer); timer = null;
+      button.classList.remove('lock__btn--holding');
+      name.textContent = label; sub.textContent = hint;
+    };
+    const begin = (event) => {
+      event.preventDefault();
+      if (timer !== null) return;
+      button.classList.add('lock__btn--holding');
+      name.textContent = 'Keep holding'; sub.textContent = holding;
+      timer = setTimeout(() => { timer = null; button.classList.remove('lock__btn--holding'); name.textContent = label; sub.textContent = hint; onDone(); }, HOLD_MS);
+    };
+    button.addEventListener('pointerdown', begin);
+    for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) button.addEventListener(ev, cancel);
+    return el('span', { class: 'lock__slot' }, [button, name, sub]);
+  }
+
+  const lockPause = el('button', { type: 'button', class: 'lock__btn lock__btn--main', 'aria-label': 'Pause the run' }, [el('span', { class: 'lock__btn-face', 'aria-hidden': 'true' })]);
+  const lockPauseName = el('b', { class: 'lock__label', text: 'PAUSE' });
+  const lockEnd = holdButton({ label: 'END', hint: 'hold 2 s', holding: 'ending the run…', className: 'lock__btn--end', onDone: () => finish.click() });
+  const lockSos = holdButton({ label: 'SOS', hint: 'hold 2 s', holding: 'alerting your people…', className: 'lock__btn--sos', onDone: () => { try { sessionStorage.setItem(SOS_NOW_KEY, '1'); } catch { /* still opens */ } navigate('#/run/live'); } });
+
+  const slideKnob = el('span', { class: 'lock__knob', 'aria-hidden': 'true', text: '›' });
+  const slide = el('button', { type: 'button', class: 'lock__slide', 'aria-label': 'Unlock the screen' }, [slideKnob, el('span', { class: 'lock__slide-text', text: 'Slide to unlock' })]);
+  const lockPanel = el('div', { class: 'lock', hidden: '' }, [
+    el('div', { class: 'lock__chips' }, [
+      el('span', { class: 'lock__chip lock__chip--locked', text: 'Screen locked' }),
+      el('span', { class: 'lock__chips-right' }, [lockGps, el('span', { class: 'lock__chip', text: prefs.voice ? 'Voice on' : 'Voice off' })]),
+    ]),
+    el('div', { class: 'lock__ring' }, [
+      ringHolder,
+      el('div', { class: 'lock__middle' }, [lockState, lockKm, el('span', { class: 'lock__unit', text: 'KILOMETRES' })]),
+    ]),
+    el('div', { class: 'lock__stats' }, [
+      el('span', {}, [lockTime, el('span', { text: 'TIME' })]),
+      el('span', {}, [lockPace, el('span', { text: 'AVG PACE' })]),
+      el('span', {}, [lockLast, el('span', { text: 'LAST KM' })]),
+    ]),
+    lockNext,
+    el('div', { class: 'lock__buttons' }, [lockEnd, el('span', { class: 'lock__slot lock__slot--main' }, [lockPause, lockPauseName, el('span', { class: 'lock__hint', text: 'tap' })]), lockSos]),
+    slide,
+  ]);
+
+  function paintLock(secs) {
+    if (lockPanel.hidden) return;
+    const next = nextKm(state.metres);
+    lockRing.setAttribute('stroke-dasharray', `${(RING * next.part).toFixed(1)} ${RING.toFixed(1)}`);
+    ringHolder.classList.toggle('lock__ring-svg--paused', !running());
+    lockState.textContent = running() ? 'RUNNING' : 'PAUSED';
+    lockKm.textContent = kmText(state.metres);
+    lockTime.textContent = timeText(secs);
+    lockPace.textContent = paceText(secs, state.metres);
+    const splits = kmSplits(state.marks);
+    lockLast.textContent = splits.length ? timeText(splits[splits.length - 1].seconds) : '–';
+    lockPauseName.textContent = running() ? 'PAUSE' : 'RESUME';
+    lockPause.classList.toggle('lock__btn--resume', !running());
+    lockPause.setAttribute('aria-label', running() ? 'Pause the run' : 'Resume the run');
+    lockNext.textContent = running() ? `Next voice update at ${next.km} km · ${next.metres} m to go` : 'Paused: time and distance are not counting';
+    lockNext.hidden = !prefs.voice && running();
+  }
+
+  function setLocked(on) {
+    lockPanel.hidden = !on;
+    document.body.classList.toggle('run-locked', on);
+    lockButton.hidden = on || !state.startedAt;
+    if (on) { keepAwake(); paintLock(seconds()); }
+  }
+  const lockButton = el('button', { type: 'button', class: 'button button--quiet rec__lock', text: 'Lock the screen' });
+  lockButton.addEventListener('click', () => setLocked(true));
+  lockPause.addEventListener('click', () => pause.click());
+  slide.addEventListener('click', () => setLocked(false));
 
   // ---- Share my location while I run: a buddy with the link sees me move.
   const { profile } = await loadViewer(session).catch(() => ({ profile: null }));
@@ -174,6 +284,45 @@ export async function renderRecord({ session, navigate }) {
           await startShare(userId, name);
           share = await myShare(userId);
           drawShare();
+  // ---- Voice coach and screen lock: two switches above Start, remembered on this phone.
+  function prefSwitch({ id, label, about, on, onChange }) {
+    const box = el('input', { type: 'checkbox', id, class: 'switch__box' });
+    box.checked = on;
+    box.addEventListener('change', () => onChange(box.checked));
+    return {
+      box,
+      node: el('label', { class: 'switch', for: id }, [
+        el('span', { class: 'switch__text' }, [el('b', { text: label }), el('span', { class: 'line__meta', text: about })]),
+        box,
+        el('span', { class: 'switch__track', 'aria-hidden': 'true' }, [el('i', { class: 'switch__knob' })]),
+      ]),
+    };
+  }
+  const SAMPLE = kmAnnouncement({ km: 5, seconds: 1690, lastKmSeconds: 331 });
+  const voiceSwitch = prefSwitch({
+    id: 'voice-coach', label: 'Voice coach', about: 'Speaks at every kilometre: distance, time and pace',
+    on: prefs.voice && voiceSupported(),
+    onChange: (on) => { prefs.voice = on; saveCoachPrefs(prefs); sample.hidden = !on; paintLock(seconds()); },
+  });
+  const hear = el('button', { type: 'button', class: 'button button--quiet button--small', text: 'Hear a sample' });
+  hear.addEventListener('click', () => { if (!speak(SAMPLE)) message.show('This phone cannot speak. The run still records, and your kilometres still show on the screen.'); });
+  const sample = el('div', { class: 'coach-sample' }, [
+    el('span', { class: 'coach-sample__tag', text: 'What you will hear' }),
+    el('p', { class: 'coach-sample__line', text: `“${SAMPLE}”` }),
+    hear,
+  ]);
+  sample.hidden = !voiceSwitch.box.checked;
+  const lockSwitch = prefSwitch({
+    id: 'lock-screen', label: 'Lock the screen while I run', about: 'Starts locked: a black screen with only Pause, End and SOS',
+    on: prefs.lock,
+    onChange: (on) => { prefs.lock = on; saveCoachPrefs(prefs); },
+  });
+  const coachBox = el('div', { class: 'coach' }, [
+    voiceSwitch.node,
+    ...(voiceSupported() ? [sample] : [el('p', { class: 'field__hint', text: 'This phone has no voice built in, so the voice coach cannot speak here. Everything else works.' })]),
+    lockSwitch.node,
+  ]);
+
           sendLive(here, true);
         } catch (e) { message.show(e?.code === 'location_off' ? e.message : friendlyAuthError(e)); }
       }));
@@ -198,6 +347,45 @@ export async function renderRecord({ session, navigate }) {
     );
   }
   drawShare();
+  // ---- Voice coach and screen lock: two switches above Start, remembered on this phone.
+  function prefSwitch({ id, label, about, on, onChange }) {
+    const box = el('input', { type: 'checkbox', id, class: 'switch__box' });
+    box.checked = on;
+    box.addEventListener('change', () => onChange(box.checked));
+    return {
+      box,
+      node: el('label', { class: 'switch', for: id }, [
+        el('span', { class: 'switch__text' }, [el('b', { text: label }), el('span', { class: 'line__meta', text: about })]),
+        box,
+        el('span', { class: 'switch__track', 'aria-hidden': 'true' }, [el('i', { class: 'switch__knob' })]),
+      ]),
+    };
+  }
+  const SAMPLE = kmAnnouncement({ km: 5, seconds: 1690, lastKmSeconds: 331 });
+  const voiceSwitch = prefSwitch({
+    id: 'voice-coach', label: 'Voice coach', about: 'Speaks at every kilometre: distance, time and pace',
+    on: prefs.voice && voiceSupported(),
+    onChange: (on) => { prefs.voice = on; saveCoachPrefs(prefs); sample.hidden = !on; paintLock(seconds()); },
+  });
+  const hear = el('button', { type: 'button', class: 'button button--quiet button--small', text: 'Hear a sample' });
+  hear.addEventListener('click', () => { if (!speak(SAMPLE)) message.show('This phone cannot speak. The run still records, and your kilometres still show on the screen.'); });
+  const sample = el('div', { class: 'coach-sample' }, [
+    el('span', { class: 'coach-sample__tag', text: 'What you will hear' }),
+    el('p', { class: 'coach-sample__line', text: `“${SAMPLE}”` }),
+    hear,
+  ]);
+  sample.hidden = !voiceSwitch.box.checked;
+  const lockSwitch = prefSwitch({
+    id: 'lock-screen', label: 'Lock the screen while I run', about: 'Starts locked: a black screen with only Pause, End and SOS',
+    on: prefs.lock,
+    onChange: (on) => { prefs.lock = on; saveCoachPrefs(prefs); },
+  });
+  const coachBox = el('div', { class: 'coach' }, [
+    voiceSwitch.node,
+    ...(voiceSupported() ? [sample] : [el('p', { class: 'field__hint', text: 'This phone has no voice built in, so the voice coach cannot speak here. Everything else works.' })]),
+    lockSwitch.node,
+  ]);
+
 
   let watchId = null;
   let wakeLock = null;
@@ -206,12 +394,18 @@ export async function renderRecord({ session, navigate }) {
     sendLive(p.coords);
     const point = { lat: p.coords.latitude, lng: p.coords.longitude, accuracy: p.coords.accuracy, t: p.timestamp || Date.now() };
     gps.textContent = `GPS ready · accurate to about ${Math.round(point.accuracy)} m`;
-    gps.classList.toggle('rec__gps--weak', point.accuracy > 35);
+    const weak = point.accuracy > 35;
+    gps.classList.toggle('rec__gps--weak', weak);
+    lockGps.classList.toggle('lock__chip--weak', weak);
+    lockGps.textContent = weak ? 'Weak GPS' : 'GPS';
     if (!running()) { state.last = null; return; } // no distance while paused
     const step = acceptPoint(state.last, point);
     if (!step.ok) return;
+    const before = state.metres;
     state.metres += step.metres;
     state.last = point;
+    // Every whole kilometre passed: the voice says the distance, time and pace.
+    for (const km of kmCrossed(before, state.metres)) if (km > spokenTo) sayKm(km, seconds());
     state.path.push([Math.round(point.lat * 1e5) / 1e5, Math.round(point.lng * 1e5) / 1e5]);
     state.marks.push({ metres: Math.round(state.metres), seconds: Math.round(seconds()) });
     if (state.path.length > 6000) state.path = thinPath(state.path, 3000);
@@ -234,6 +428,7 @@ export async function renderRecord({ session, navigate }) {
     wakeLock?.release?.().catch(() => {});
     document.removeEventListener('visibilitychange', onVisible);
     window.removeEventListener('hashchange', leave);
+    document.body.classList.remove('run-locked');
   }
   const onVisible = () => { if (document.visibilityState === 'visible' && state.startedAt) keepAwake(); };
   const leave = () => { if (!window.location.hash.startsWith('#/run/record')) stop(); };
@@ -242,6 +437,8 @@ export async function renderRecord({ session, navigate }) {
     state.startedAt = new Date().toISOString();
     state.resumedAt = Date.now();
     save(); paint(); keepAwake();
+    lockButton.hidden = false;
+    if (prefs.lock) setLocked(true);
   });
   pause.addEventListener('click', () => {
     if (running()) { state.moving = seconds(); state.resumedAt = null; } else { state.resumedAt = Date.now(); state.last = null; }
@@ -250,9 +447,9 @@ export async function renderRecord({ session, navigate }) {
   let armedDiscard = false;
   discard.addEventListener('click', () => {
     if (!armedDiscard) { armedDiscard = true; discard.textContent = 'Tap again to throw this run away'; setTimeout(() => { armedDiscard = false; if (discard.isConnected) discard.textContent = 'Discard this run'; }, 4000); return; }
-    stop(); stopSharing(); clearDraft(); navigate('#/run/activity');
+    setLocked(false); stop(); stopSharing(); clearDraft(); navigate('#/run/activity');
   });
-  const say = (text) => { message.show(text); message.node.scrollIntoView({ block: 'center', behavior: 'smooth' }); };
+  const say = (text) => { setLocked(false); message.show(text); message.node.scrollIntoView({ block: 'center', behavior: 'smooth' }); };
   finish.addEventListener('click', () => {
     const total = Math.round(seconds());
     if (total < MIN_RUN_SECONDS) { say(`Keep going: a run has to be at least ${MIN_RUN_SECONDS} seconds (you're at ${total}). Or discard it.`); return; }
@@ -271,7 +468,7 @@ export async function renderRecord({ session, navigate }) {
           source: 'gps',
           ...(wornId ? { shoe_id: wornId, ...demoTagMark(worn, state.startedAt) } : {}),
         }, userId);
-        stop(); await stopSharing(); clearDraft(); navigate(`#/run/activity/${id}`);
+        setLocked(false); stop(); await stopSharing(); clearDraft(); navigate(`#/run/activity/${id}`);
       } catch (e) { say(`${friendlyAuthError(e)} Your run is kept on this phone; press Finish again when you are online.`); }
     });
   });
@@ -283,6 +480,10 @@ export async function renderRecord({ session, navigate }) {
 
   watch();
   if (state.startedAt) keepAwake();
+  lockButton.hidden = !state.startedAt;
+  // A run in progress has already passed these kilometres: do not announce them again.
+  spokenTo = Math.floor(state.metres / 1000);
+  lastKmAt = seconds();
   const tick = setInterval(() => { if (!distance.isConnected) { stop(); return; } paint(); }, 1000);
   // Send at least every 15 seconds even when standing still, so the buddy knows the phone is on.
   const shareTick = setInterval(() => { if (latest && share) sendLive(latest, Date.now() - (lastSent?.sentAt ?? 0) >= SEND_EVERY_MS); }, SEND_EVERY_MS);
@@ -301,11 +502,14 @@ export async function renderRecord({ session, navigate }) {
       ]),
       gps,
       el('div', { class: 'rec__buttons' }, [start, pause, finish]),
+      lockButton,
       message.node,
       sos,
+      coachBox,
       shareBox,
       discard,
     ]),
+    lockPanel,
     ...(runExtrasOpen() ? [el('p', { class: startedWithTag(worn) ? 'message message--success' : 'field__hint' }, [
       startedWithTag(worn) ? `Tag tapped: this run counts for rewards, on ${worn.name}. Start within the hour. ` : wornId ? `This run counts its kilometres on ${worn.name}, but not for rewards: tap the shoe’s tag first. ` : 'Tap your shoe’s tag before you start, so the run counts for rewards. ',
       el('a', { href: '#/run/shoes', class: 'text-link', text: 'My shoes' }),

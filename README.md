@@ -400,3 +400,11 @@ Measured on the live site on 6 Dec 2026: the first open after a pause took about
   - The page is always asked for with the time in its address (`?sw=…` in `sw.js`, `?fresh=…` in `src/update.js`), so no saved copy in between can answer with an older page.
   - When a screen fails to load, the app first checks for a newer version and moves to it once (`reloadIfNewer` in `src/update.js`, used in `src/app.js`) instead of showing the error.
 - **Tested** with a real service worker behind a test host that hands out the old page: before the fix the app stayed on the old version; after it, it was on the new version within 2.5 seconds. On the live site, removing the extra copies by hand brought the test browser onto the new version at once.
+
+## Sprint 31 (branch `sprint-31-voice-and-lock`, not merged): voice coach and the locked run screen
+
+- **Voice coach** (`src/community/coach.js`): at every whole kilometre the phone says the distance, the total time, the last kilometre and the average pace, with its own built-in voice (South African English when the phone has it). A switch on the Start screen, on by default, with a "Hear a sample" button. A phone with no speech built in says so and records as usual.
+- **Locked run screen:** a black screen with a ring that fills through the current kilometre, the distance in the middle, time, average pace and last kilometre underneath, and three round controls: Pause or Resume (one tap), End and SOS (hold 2 seconds, with a filling ring). "Slide to unlock" brings the normal screen back. A run starts locked when the switch is on; "Lock the screen" locks it by hand at any time. Anything the runner must read unlocks it first.
+- **It is the app's own lock, not the phone's.** The screen stays on (dim and black) so GPS keeps recording: a web app cannot put buttons on the phone's real lock screen, and a phone with its screen truly off stops GPS. Buttons on the real lock screen need the store app, which is on the admin to-do list.
+- Both choices are remembered on the phone (`pluger.run.prefs`).
+- **Tests:** `docs/sprint-31-test-cases.md`, `tests/coach.test.js`.
