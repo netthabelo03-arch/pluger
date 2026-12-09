@@ -152,7 +152,7 @@ test('the launch checklist reads the live status', () => {
 test('the security policy allows each inline script by its hash and nothing inline otherwise', () => {
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const csp = cspContent(html);
-  assert.equal(inlineScriptHashes(html).length, 7, 'the run handover, theme, font loader, import map, the list of each screen’s files (data, not code), reload guard, start');
+  assert.equal(inlineScriptHashes(html).length, 8, 'the run handover, theme, font loader, import map, the list of each screen’s files (data, not code), reload guard, the too-old-browser notice, start');
   for (const hash of inlineScriptHashes(html)) assert.ok(csp.includes(hash));
   assert.doesNotMatch(csp, /unsafe-inline|unsafe-eval/);
   assert.match(csp, /object-src 'none'/);
@@ -231,3 +231,29 @@ test('orders count as delivered 3 days after sending; a slow parcel can still be
   assert.match(sql, /cron\.schedule\('pluger-auto-confirm', '15 \* \* \* \*'/);
   assert.match(sql, /so\.auto_confirmed and now\(\) - so\.delivered_at <= interval '14 days' then allowed := array_append\(allowed, 'not_arrived'\)/);
 });
+
+test('a browser too old to run Pluger is told so, instead of being left blank', () => {
+  // Without this the import map is ignored, every import fails and the page stays empty.
+  for (const page of ['../index.html', '../run/index.html']) {
+    const html = readFileSync(new URL(page, import.meta.url), 'utf8');
+    assert.ok(html.includes('This browser is too old for Pluger'), `${page}: says what is wrong`);
+    assert.ok(html.includes('Software Update'), `${page}: says how to fix it on an iPhone`);
+    assert.ok(html.includes('Play Store'), `${page}: and on Android`);
+    assert.match(html, /iOS 16\.4, Safari 16\.4, Chrome 111, Edge 111 or Firefox 121/, `${page}: names what is needed`);
+    // It must come before the app is asked for, or the page is blank by then.
+    assert.ok(html.indexOf('too old for Pluger') < html.indexOf("import '"), `${page}: before the app loads`);
+    // And it must be written in JavaScript old browsers can read, or it cannot run either.
+    const from = html.indexOf('var able = false;');
+    const body = html.slice(from, html.indexOf('</script>', from));
+    for (const modern of ['=>', '`', 'const ', 'let ', '?.', '??']) {
+      assert.ok(!body.includes(modern), `${page}: the notice itself avoids ${modern}`);
+    }
+    // Pluger's security policy has no 'unsafe-inline' for styles, so a style attribute is
+    // thrown away and the notice would come out unstyled. Styles are set the way el() does.
+    assert.ok(!body.includes('style="'), `${page}: the notice sets no style attributes`);
+    assert.ok(body.includes('.style.cssText'), `${page}: it styles through the CSSOM instead`);
+    const policy = html.match(/style-src[^;]*/)[0];
+    assert.ok(!policy.includes("'unsafe-inline'"), `${page}: and that is still why`);
+  }
+});
+

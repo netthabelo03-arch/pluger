@@ -44,7 +44,7 @@ still rendered and a run still started.
 | BC-07 | Degrading | A browser with none of the extras | Remove NDEFReader, wakeLock, share, canShare, mediaSession, MediaMetadata, speechSynthesis, SpeechSynthesisUtterance, PushManager and requestIdleCallback, then load 10 screens. | Every screen still works; no errors. | Pass. 10/10 rendered, 0 errors. |
 | BC-08 | Degrading | Recording a run with none of the extras | With all ten removed, log in and press Start. | The run starts and the app says what is missing. | Pass. The run started; the Start screen said "This phone cannot put the run on its own lock screen. Everything else works." |
 | BC-09 | Degrading | A shoe tag on a phone that cannot write one | Open My shoes, press Make a tag, on a phone without Web NFC. | The app offers the tag's link to copy, with instructions for that phone. | Pass (code read). iPhone gets NFC Tools instructions; other phones are told it needs Chrome on Android. |
-| BC-10 | Version floor | An old browser | Open on a browser with no import-map support (below iOS 16.4 / Chrome 89 / Firefox 108). | Something explaining the problem. | **Fail.** The page is blank. The only fallback on the page is `<noscript>`, which does not fire — scripts are on, they just cannot resolve. |
+| BC-10 | Version floor | An old browser | Open on a browser with no import-map support (below iOS 16.4 / Chrome 89 / Firefox 108). | Something explaining the problem. | **Fixed 9 December, now passes.** The page says "This browser is too old for Pluger" and how to update on an iPhone, on Android and on a computer. Retested with import-map support removed and every module blocked: the notice shows on both apps, and a modern browser never sees it. |
 | BC-11 | Lock screen | A real iPhone | Start a run, lock the phone, look at the lock screen. | Pluger Run with the run's distance and working buttons. | Pass, on Thabelo's own iPhone, 8 December. It appears as the music player's card, which is the only place iOS allows. |
 | BC-12 | Two apps | Opening the shop while a run records | On an iPhone, open the shop with a run going. | It hands over to Pluger Run on the run screen. | Pass, on Thabelo's own iPhone, 8 December. |
 | BC-13 | GPS with the screen off | iPhone | Run with the screen off, then unlock and compare the distance. | The distance keeps counting. | **Not run.** Needs a real iPhone. This is the biggest open question. |
@@ -73,9 +73,24 @@ support, not measured here.
 
 | ID | Where | What | Severity |
 | --- | --- | --- | --- |
-| BC-D1 | Both apps, any browser older than the floor | A blank page and no explanation. Someone on an older iPhone sees nothing and has no idea why. | Medium — small audience, but a bad first impression and impossible to support |
+| BC-D1 | Both apps, any browser older than the floor | A blank page and no explanation. Someone on an older iPhone sees nothing and has no idea why. | **Fixed 9 December.** Medium |
 | BC-D2 | Shop home, Studio, Run safe | Tap targets under 44 px: "See all" and "Start a crew" are 21 px tall, "Report" 26 px, the sort and filter chips 36 px, the category chips and vote buttons 40 px, the footer links (Terms, Returns, Privacy) 16 px. | Low to medium — harder to hit on a phone, and below the usual accessibility line |
 | BC-D3 | iPhone, not added to the home screen | Safari deletes a site's stored data after 7 days without a visit. A saved run draft, and possibly the login, would go. Adding Pluger to the home screen stops this. | Medium — nothing in the app tells an iPhone user this |
+
+## The fix for BC-D1
+
+A short script at the top of both pages, before the app is asked for. It checks
+`HTMLScriptElement.supports('importmap')` and, if that is missing or false, puts a plain
+notice on the page instead of leaving it blank.
+
+Two things it has to respect, both found by testing rather than by reading:
+
+1. **Old JavaScript only.** It runs on the browsers it exists to warn, so no arrow
+   functions, template strings, `const`, `let`, `?.` or `??`. A test checks this.
+2. **No style attributes.** Pluger's security policy is `style-src 'self'` with no
+   `'unsafe-inline'`, so a `style="…"` attribute in markup is thrown away — the first
+   version of the notice came out in Times New Roman because of it. Every style is now
+   set through `.style.cssText`, the way `el()` does it. A test checks this too.
 
 ## Still to test on real hardware
 

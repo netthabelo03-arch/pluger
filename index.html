@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net 'sha256-Bjb05wnKmHdjpdQw17bayDb/+GRW1DL1YhpChObJFe0=' 'sha256-AQgV/wqvdZfvTtoK/jdyK4v4GRokp+rSncyQeiqZ4MA=' 'sha256-tAWcbId9Mv9mlg3NmRZa3PCVgx6l3/8+asEMUOxv0Ts=' 'sha256-nq6lUfFZgINeWsKiuU9OGud/8H/iY4RrefyIYZ9oH6s=' 'sha256-NXLN9VKVLK+TTETmIoLw5t9r1KisAE6kEBAqZ6JUt+o=' 'sha256-Ilm9oGXW6RoEwojGg4KFMO3ZHve9XK1g6D01aR8dHck=' 'sha256-wShyH/Bvk/FLsxaJa4Hn8q1FIWXBOCazr5LjEH4P8l0='; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://*.supabase.co https://tile.openstreetmap.org; media-src 'self' blob: data: https://*.supabase.co; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://cdn.jsdelivr.net; frame-src https://www.openstreetmap.org; form-action 'self' https://www.payfast.co.za https://sandbox.payfast.co.za; base-uri 'self'; object-src 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net 'sha256-Bjb05wnKmHdjpdQw17bayDb/+GRW1DL1YhpChObJFe0=' 'sha256-AQgV/wqvdZfvTtoK/jdyK4v4GRokp+rSncyQeiqZ4MA=' 'sha256-tAWcbId9Mv9mlg3NmRZa3PCVgx6l3/8+asEMUOxv0Ts=' 'sha256-nq6lUfFZgINeWsKiuU9OGud/8H/iY4RrefyIYZ9oH6s=' 'sha256-NXLN9VKVLK+TTETmIoLw5t9r1KisAE6kEBAqZ6JUt+o=' 'sha256-Ilm9oGXW6RoEwojGg4KFMO3ZHve9XK1g6D01aR8dHck=' 'sha256-9qWfTteM/LYvp5unGbapOAIXtwpdJYar9xnZs/fsy/A=' 'sha256-wShyH/Bvk/FLsxaJa4Hn8q1FIWXBOCazr5LjEH4P8l0='; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://*.supabase.co https://tile.openstreetmap.org; media-src 'self' blob: data: https://*.supabase.co; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://cdn.jsdelivr.net; frame-src https://www.openstreetmap.org; form-action 'self' https://www.payfast.co.za https://sandbox.payfast.co.za; base-uri 'self'; object-src 'none'">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#FFFFFF">
@@ -225,6 +225,52 @@
 <body>
   <main id="app" class="app" tabindex="-1"></main>
   <noscript>Pluger needs JavaScript to run.</noscript>
+  <script>
+    /* Pluger loads its code through an import map. A browser too old to understand one
+       ignores it, every import then fails, and the page sits blank with nothing said --
+       the worst thing it could do, because the person has no way to know why. This runs
+       first and explains it instead.
+       Two things it has to respect: old JavaScript only, since it runs on the very
+       browsers it is here to warn; and no style attributes, which Pluger's own security
+       policy refuses, so every style is set the way the app sets its own. */
+    (function () {
+      var able = false;
+      try {
+        able = typeof window.HTMLScriptElement !== 'undefined'
+          && typeof window.HTMLScriptElement.supports === 'function'
+          && window.HTMLScriptElement.supports('importmap') === true;
+      } catch (e) { able = false; }
+      if (able) return;
+      var app = document.getElementById('app');
+      if (!app) return;
+      var FONT = 'font-family:system-ui,-apple-system,Arial,sans-serif;';
+      function make(tag, css, text) {
+        var n = document.createElement(tag);
+        n.style.cssText = css;
+        if (text) { n.appendChild(document.createTextNode(text)); }
+        return n;
+      }
+      function point(lead, rest) {
+        var li = make('li', FONT + 'margin-bottom:10px;font-size:17px;line-height:1.5;');
+        li.appendChild(make('b', '', lead));
+        li.appendChild(document.createTextNode(' ' + rest));
+        return li;
+      }
+      document.body.style.background = '#FFFFFF';
+      var wrap = make('div', FONT + 'max-width:30rem;margin:0 auto;padding:48px 24px;color:#0D0D0D;line-height:1.5;');
+      wrap.appendChild(make('p', FONT + 'font-size:22px;font-weight:700;margin:0 0 28px;', 'pluger'));
+      wrap.appendChild(make('h1', FONT + 'font-size:28px;margin:0 0 14px;line-height:1.25;', 'This browser is too old for Pluger'));
+      wrap.appendChild(make('p', FONT + 'margin:0 0 18px;font-size:17px;', 'Pluger cannot start on it. Updating is free and takes a few minutes.'));
+      var list = make('ul', 'margin:0 0 18px;padding-left:22px;');
+      list.appendChild(point('iPhone or iPad:', 'Settings, then General, then Software Update.'));
+      list.appendChild(point('Android:', 'open the Play Store and update Chrome.'));
+      list.appendChild(point('Computer:', 'update Chrome, Edge, Safari or Firefox.'));
+      wrap.appendChild(list);
+      wrap.appendChild(make('p', FONT + 'margin:0;font-size:15px;color:#52525B;', 'Pluger needs iOS 16.4, Safari 16.4, Chrome 111, Edge 111 or Firefox 121, or anything newer.'));
+      while (app.firstChild) { app.removeChild(app.firstChild); }
+      app.appendChild(wrap);
+    })();
+  </script>
   <script type="module">import './src/app.js';</script>
 </body>
 </html>
