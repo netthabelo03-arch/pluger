@@ -410,6 +410,17 @@ Measured on the live site on 6 Dec 2026: the first open after a pause took about
 - Both choices are remembered on the phone (`pluger.run.prefs`).
 - **Tests:** `docs/sprint-31-test-cases.md`, `tests/coach.test.js`.
 
+## Sprint 33 — walking and cycling
+
+- **Three activities, one recorder.** Run, Walk and Cycle sit above the Start circle and are picked before the countdown; the picker goes away once it is going, because the whole outing would otherwise land on the wrong board. The choice is remembered.
+- **Each has its own numbers** (`ACTIVITY_RULES` in `src/community/board.js`): run 2 km at 2:30–9:00 per km, capped at 42.2 km a day; walk 2 km at 9:00–20:00 per km, capped at 30 km; cycle 5 km at 10–60 km/h, capped at 160 km. The same three rows live in `activity_rule` in the migration, and a test fails if the two drift apart.
+- **A ride is read in km/h**, on the screen, on the locked screen and out loud. Nobody rides to a pace.
+- **Three boards, not one.** An hour on a bike covers three to four times an hour of running, so one shared board by kilometres would bury running and walking completely. Same season, same GPS rules, three ladders.
+- **Rewards do not change: only a run earns.** Pluger does not pay people to walk, and the shoe tag stays a running thing. It is said out loud in `reward_metres` rather than left to the pace window to imply it.
+- **Everything already recorded is a run.** `runs.activity` defaults to `'run'`, so no board position and no reward moves.
+- **SQL:** `supabase/062_walk_cycle.sql`. **Not yet applied.**
+- **Tests:** `docs/sprint-33-test-cases.md`, `tests/activities.test.js`.
+
 ## Sprint 32 (merged 8 Dec 2026): controls on the phone's own lock screen
 
 - **What this adds:** while a run records, the phone's own lock screen shows Pluger Run with the live distance and time, and its buttons run the run (`src/community/lockcontrols.js`):

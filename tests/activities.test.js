@@ -1,0 +1,128 @@
+// Sprint 33: walking and cycling. Each gets its own board; only running earns.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { ACTIVITY_RULES, ACTIVITIES, DEFAULT_ACTIVITY, activityOf, rulesFor, limitText, windowText, runCounts, whyNot, tally, seasonFor, createDemoBoard } from '../src/community/board.js';
+import { runCounts as earns } from '../src/community/rewards.js';
+import { kmAnnouncement, spokenSpeed, coachPrefs, saveCoachPrefs } from '../src/community/coach.js';
+import { speedText } from '../src/community/runs.js';
+
+const outing = (activity, km, minutes, extra = {}) => ({
+  activity, source: 'gps', distance_m: km * 1000, duration_s: minutes * 60, path: new Array(20), ...extra,
+});
+
+test('three activities, each with its own numbers', () => {
+  assert.deepEqual(ACTIVITIES, ['run', 'walk', 'cycle']);
+  assert.equal(DEFAULT_ACTIVITY, 'run');
+  assert.equal(ACTIVITY_RULES.cycle.shows, 'speed', 'nobody rides to a pace');
+  assert.equal(ACTIVITY_RULES.run.shows, 'pace');
+  // A ride has to go further to count, and its day holds more.
+  assert.ok(ACTIVITY_RULES.cycle.minMetres > ACTIVITY_RULES.run.minMetres);
+  assert.ok(ACTIVITY_RULES.cycle.dayCapM > ACTIVITY_RULES.run.dayCapM);
+  assert.ok(ACTIVITY_RULES.walk.dayCapM < ACTIVITY_RULES.run.dayCapM);
+  // The windows meet rather than overlap: 9:00 per km is where a run becomes a walk.
+  assert.equal(ACTIVITY_RULES.run.slowestPaceS, ACTIVITY_RULES.walk.fastestPaceS);
+});
+
+test('everything saved before this is a run, and still counts as one', () => {
+  assert.equal(activityOf({}), 'run');
+  assert.equal(activityOf({ activity: null }), 'run');
+  assert.equal(activityOf({ activity: 'nonsense' }), 'run');
+  assert.equal(activityOf({ activity: 'cycle' }), 'cycle');
+  assert.equal(runCounts({ source: 'gps', distance_m: 5000, duration_s: 1800, path: new Array(20) }), true);
+});
+
+test('each activity is judged by its own window', () => {
+  assert.equal(runCounts(outing('run', 5, 30)), true);
+  assert.equal(runCounts(outing('run', 5, 60)), false, '12:00 per km is a walk, not a run');
+  assert.equal(runCounts(outing('walk', 5, 60)), true);
+  assert.equal(runCounts(outing('walk', 5, 20)), false, '4:00 per km is a run, not a walk');
+  assert.equal(runCounts(outing('cycle', 20, 45)), true);
+  assert.equal(runCounts(outing('cycle', 3, 8)), false, 'a ride under 5 km never counts');
+  assert.equal(runCounts(outing('cycle', 20, 180)), false, '6.7 km/h is not a ride');
+});
+
+test('when it does not count, it says so in that activity’s own words', () => {
+  assert.match(whyNot(outing('run', 5, 60)), /slow for a run/);
+  assert.match(whyNot(outing('run', 5, 60)), /Save it as a walk/);
+  assert.match(whyNot(outing('walk', 5, 20)), /Save it as a run/);
+  assert.match(whyNot(outing('cycle', 3, 8)), /Shorter than 5 km/);
+  assert.match(whyNot(outing('cycle', 20, 180)), /10 km\/h/, 'a ride is told in km/h, not minutes per km');
+  assert.equal(limitText(540, 'pace'), '9:00 per km');
+  assert.equal(limitText(60, 'speed'), '60 km/h');
+  assert.equal(limitText(360, 'speed'), '10 km/h');
+  // A faster pace is fewer seconds but a bigger speed, so a ride reads slowest first.
+  assert.equal(windowText(ACTIVITY_RULES.cycle), '10 km/h and 60 km/h');
+  assert.equal(windowText(ACTIVITY_RULES.run), '2:30 per km and 9:00 per km');
+});
+
+test('a tally only counts the activity asked for, with that activity’s daily cap', () => {
+  const season = seasonFor(new Date('2026-06-15T09:00:00+02:00'));
+  const now = new Date('2026-06-15T09:00:00+02:00');
+  const when = (day) => `2026-06-${String(day).padStart(2, '0')}T06:00:00+02:00`;
+  const runs = [
+    { ...outing('run', 10, 55), started_at: when(10) },
+    { ...outing('walk', 8, 90), started_at: when(11) },
+    { ...outing('cycle', 40, 90), started_at: when(12) },
+  ];
+  assert.equal(tally(runs, season, now, 'run').metres, 10000);
+  assert.equal(tally(runs, season, now, 'walk').metres, 8000);
+  assert.equal(tally(runs, season, now, 'cycle').metres, 40000);
+  assert.equal(tally(runs, season, now).metres, 10000, 'no activity asked for means running');
+  // One enormous day of riding is capped at the cycling cap, not the running one.
+  const epic = [{ ...outing('cycle', 300, 600), started_at: when(13) }];
+  assert.equal(tally(epic, season, now, 'cycle').metres, ACTIVITY_RULES.cycle.dayCapM);
+});
+
+test('walking and cycling earn nothing: Pluger does not pay people to walk', () => {
+  const tagged = (activity) => ({ ...outing(activity, 5, 30), tagged: true });
+  assert.equal(earns(tagged('run')), true);
+  assert.equal(earns(tagged('walk')), false);
+  assert.equal(earns(tagged('cycle')), false);
+  assert.equal(earns({ ...outing(undefined, 5, 30), tagged: true }), true, 'an older run still earns');
+  // And the database agrees, which is the one that actually pays.
+  const sql = readFileSync(new URL('../supabase/062_walk_cycle.sql', import.meta.url), 'utf8');
+  assert.match(sql, /reward_metres[\s\S]*coalesce\(r\.activity, 'run'\) = 'run'/);
+});
+
+test('the voice talks in km/h on a bike and in pace on foot', () => {
+  assert.match(kmAnnouncement({ km: 5, seconds: 1690, lastKmSeconds: 331 }), /Average pace, .* per kilometre\./);
+  const ride = kmAnnouncement({ km: 20, seconds: 2700, lastKmSeconds: 130, shows: 'speed' });
+  assert.match(ride, /Average speed, 26\.7 kilometres an hour\./);
+  assert.match(ride, /Last kilometre at /);
+  assert.ok(!ride.includes('per kilometre'), 'nobody rides to a pace');
+  assert.equal(spokenSpeed(150), '24 kilometres an hour');
+  assert.equal(spokenSpeed(0), '');
+  assert.equal(speedText(2700, 20000), '26.7');
+});
+
+test('the activity picked last time is remembered', () => {
+  const mem = new Map();
+  const store = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v) };
+  assert.equal(coachPrefs(store).activity, 'run');
+  saveCoachPrefs({ voice: true, lock: true, phone: true, activity: 'cycle' }, store);
+  assert.equal(coachPrefs(store).activity, 'cycle');
+});
+
+test('the demo copy fills all three boards, and a ride board is the longest', async () => {
+  const board = createDemoBoard({ myRuns: async () => [], me: () => ({ id: 'me', name: 'You' }) });
+  const [run, walk, cycle] = await Promise.all([board.runnerBoard('run'), board.runnerBoard('walk'), board.runnerBoard('cycle')]);
+  for (const b of [run, walk, cycle]) assert.ok(b.rows.length >= 3, 'every board has people on it');
+  assert.ok(cycle.rows[0].metres > run.rows[0].metres, 'an hour on a bike covers more ground');
+  assert.notEqual(run.rows[0].metres, walk.rows[0].metres, 'the boards are not the same list');
+});
+
+test('the migration adds the column, drops the old shapes and keeps old rows as runs', () => {
+  const sql = readFileSync(new URL('../supabase/062_walk_cycle.sql', import.meta.url), 'utf8');
+  assert.match(sql, /add column if not exists activity text not null default 'run'/);
+  assert.match(sql, /check \(activity in \('run', 'walk', 'cycle'\)\)/);
+  // Both shapes alive at once would make a one-argument call ambiguous, and Postgres refuses it.
+  for (const gone of ['public.crew_board(uuid)', 'public.crew_board_runs(uuid, uuid)', 'public.runner_board()']) {
+    assert.ok(sql.includes(`drop function if exists ${gone};`), `drops ${gone}`);
+  }
+  // The numbers in the database must match the ones the screens show.
+  for (const [id, rule] of Object.entries(ACTIVITY_RULES)) {
+    const row = new RegExp(`'${id}',\\s*${rule.minMetres},\\s*${rule.fastestPaceS},\\s*${rule.slowestPaceS},\\s*${rule.dayCapM}`);
+    assert.match(sql, row, `${id}: the database and src/community/board.js agree`);
+  }
+});

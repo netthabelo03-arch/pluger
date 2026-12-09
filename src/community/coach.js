@@ -9,16 +9,16 @@ const PREFS_KEY = 'pluger.run.prefs';
 export const HOLD_MS = 2000; // End and SOS need a 2-second hold on the locked screen
 export const COUNT_FROM = 5; // Start counts down 5, 4, 3, 2, 1 before the run begins
 
-/** What the runner chose last time. All three are on until they turn one off. */
+/** What the runner chose last time: the three switches, and which activity they picked. */
 export function coachPrefs(storage = globalThis.localStorage) {
   try {
     const kept = JSON.parse(storage.getItem(PREFS_KEY) ?? 'null') ?? {};
-    return { voice: kept.voice !== false, lock: kept.lock !== false, phone: kept.phone !== false };
-  } catch { return { voice: true, lock: true, phone: true }; }
+    return { voice: kept.voice !== false, lock: kept.lock !== false, phone: kept.phone !== false, activity: kept.activity ?? 'run' };
+  } catch { return { voice: true, lock: true, phone: true, activity: 'run' }; }
 }
 
 export function saveCoachPrefs(prefs, storage = globalThis.localStorage) {
-  try { storage.setItem(PREFS_KEY, JSON.stringify({ voice: prefs.voice !== false, lock: prefs.lock !== false, phone: prefs.phone !== false })); } catch { /* fine */ }
+  try { storage.setItem(PREFS_KEY, JSON.stringify({ voice: prefs.voice !== false, lock: prefs.lock !== false, phone: prefs.phone !== false, activity: prefs.activity ?? 'run' })); } catch { /* fine */ }
 }
 
 /** "28 minutes 10", "1 hour 2 minutes 5", "45 seconds": a length of time, as spoken. */
@@ -41,18 +41,28 @@ export function spokenPace(secondsPerKm) {
   return spokenTime(secondsPerKm);
 }
 
+/** "26 kilometres an hour" — how a ride is said out loud, where a run gets its pace. */
+export function spokenSpeed(secondsPerKm) {
+  if (!Number.isFinite(secondsPerKm) || secondsPerKm <= 0) return '';
+  const kmh = 3600 / secondsPerKm;
+  if (kmh > 200) return '';
+  return `${kmh.toFixed(1).replace(/\.0$/, '')} kilometres an hour`;
+}
+
 /**
  * What the voice says at a whole kilometre.
  * "5 kilometres. Time, 28 minutes 10. Last kilometre, 5 minutes 31. Average pace, 5 minutes 38 per kilometre."
+ * On a bike it is speed instead: "Average speed, 26.2 kilometres an hour." Nobody rides to a pace.
  */
-export function kmAnnouncement({ km, seconds, lastKmSeconds = null }) {
-  const pace = spokenPace(seconds / km);
-  const last = km > 1 && lastKmSeconds ? spokenPace(lastKmSeconds) : '';
+export function kmAnnouncement({ km, seconds, lastKmSeconds = null, shows = 'pace' }) {
+  const speed = shows === 'speed';
+  const average = speed ? spokenSpeed(seconds / km) : spokenPace(seconds / km);
+  const last = km > 1 && lastKmSeconds ? (speed ? spokenSpeed(lastKmSeconds) : spokenPace(lastKmSeconds)) : '';
   return [
     `${km} kilometre${km === 1 ? '' : 's'}.`,
     `Time, ${spokenTime(seconds)}.`,
-    ...(last ? [`Last kilometre, ${last}.`] : []),
-    ...(pace ? [`Average pace, ${pace} per kilometre.`] : []),
+    ...(last ? [speed ? `Last kilometre at ${last}.` : `Last kilometre, ${last}.`] : []),
+    ...(average ? [speed ? `Average speed, ${average}.` : `Average pace, ${average} per kilometre.`] : []),
   ].join(' ');
 }
 

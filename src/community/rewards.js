@@ -13,7 +13,7 @@ export const DEFAULT_LEVELS = [{ km: 20, pct: 2 }, { km: 50, pct: 3 }, { km: 100
 export const MAX_PCT = 10;
 export const COMMISSION_PCT = 14;
 export const REWARDS_KEY = 'pluger.rewards.v1';
-// The same pace limits as the scoreboard (community/board.js): slower than 9:00 per km is a walk.
+// Running's pace limits, the same ones the scoreboard uses for a run (community/board.js).
 export const FASTEST_PACE_S = 150;
 export const SLOWEST_PACE_S = 540;
 const SAST = 2 * 3600000;
@@ -25,8 +25,14 @@ export function monthStart(now = new Date(), back = 0) {
 }
 export const monthName = (start) => new Date(new Date(start).getTime() + SAST).toLocaleDateString('en-ZA', { month: 'long', timeZone: 'UTC' });
 
-/** Does this run count? Started with the shoe's tag, GPS, at least 1 km, at running pace (9:00 per km or faster on average: a walk earns nothing), saved within a day of finishing. */
+/**
+ * Does this run earn? Only a run: walking and cycling are on their own boards but earn
+ * nothing, because Pluger does not pay people to walk. Beyond that: started with the
+ * shoe's tag, GPS, at least 1 km, at running pace (2:30 to 9:00 per km on average),
+ * saved within a day of finishing.
+ */
 export function runCounts(run) {
+  if (run.activity !== undefined && run.activity !== null && run.activity !== 'run') return false;
   if (!run.tagged) return false; // started by tapping the shoe's tag (the pair's tracker)
   if (run.source !== 'gps' || (run.distance_m ?? 0) < 1000) return false;
   const pace = run.duration_s / (run.distance_m / 1000);

@@ -32,6 +32,14 @@ export function acceptPoint(last, next, { maxAccuracy = 35, maxSpeed = 10, minMo
 }
 
 /** "5:32" per km from seconds and metres; "–" when too short to say. */
+/** "26.2" — kilometres an hour, how a ride is read. '–' when there is not enough to say. */
+export function speedText(seconds, metres) {
+  if (!metres || metres < 50 || !seconds) return '–';
+  const kmh = (metres / 1000) / (seconds / 3600);
+  if (!Number.isFinite(kmh) || kmh <= 0 || kmh > 200) return '–';
+  return kmh.toFixed(1);
+}
+
 export function paceText(seconds, metres) {
   if (!metres || metres < 50 || !seconds) return '–';
   const perKm = seconds / (metres / 1000);
@@ -147,12 +155,12 @@ export function runName(startedAt) {
 
 // ---------------------------------------------------------------- storage
 
-const RUN_COLUMNS = 'id, title, note, feel, started_at, duration_s, distance_m, path, splits, source, created_at, shoe_id';
+const RUN_COLUMNS = 'id, title, note, feel, started_at, duration_s, distance_m, path, splits, source, created_at, shoe_id, activity';
 
 const supabaseRuns = {
   async list() {
     const client = await getClient();
-    const { data, error } = await client.from('runs').select('id, title, note, feel, started_at, duration_s, distance_m, source, created_at, shoe_id').order('started_at', { ascending: false }).limit(500);
+    const { data, error } = await client.from('runs').select('id, title, note, feel, started_at, duration_s, distance_m, source, created_at, shoe_id, activity').order('started_at', { ascending: false }).limit(500);
     if (error) throw error;
     return data;
   },
@@ -189,7 +197,7 @@ export function createDemoRuns(store = globalThis.localStorage) {
     async get(id, userId) { return load(userId).find((r) => r.id === id) ?? null; },
     async save(run, userId) {
       const id = crypto.randomUUID();
-      put(userId, [{ id, title: '', note: '', path: [], splits: [], source: 'gps', ...run, created_at: new Date().toISOString() }, ...load(userId)]);
+      put(userId, [{ id, title: '', note: '', path: [], splits: [], source: 'gps', activity: 'run', ...run, created_at: new Date().toISOString() }, ...load(userId)]);
       return id;
     },
     async rename(id, title, note, userId, feel = null) { put(userId, load(userId).map((r) => (r.id === id ? { ...r, title, note, feel } : r))); },

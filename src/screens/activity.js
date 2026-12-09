@@ -7,12 +7,13 @@
 import { wornNow, demoTagMark, startedWithTag, runExtrasOpen } from '../community/shoes.js';
 import { whyNot } from '../community/board.js';
 import {
-  acceptPoint, paceText, kmText, timeText, thinPath, kmSplits, totals, weeklyKm, personalBests, runName,
+  acceptPoint, paceText, speedText, kmText, timeText, thinPath, kmSplits, totals, weeklyKm, personalBests, runName,
   weekStart, FEELS, feelName, listRuns, getRun, saveRun, renameRun, deleteRun,
 } from '../community/runs.js';
 import { screenHead, needLogin } from '../community/ui.js';
 import { lockScreenControls, primeLockAudio } from '../community/lockcontrols.js';
-import { coachPrefs, saveCoachPrefs, kmAnnouncement, kmCrossed, nextKm, speak, voiceSupported, countWord, HOLD_MS, COUNT_FROM } from '../community/coach.js';
+import { ACTIVITY_RULES, ACTIVITIES, DEFAULT_ACTIVITY, rulesFor, windowText } from '../community/board.js';
+import { coachPrefs, saveCoachPrefs, kmAnnouncement, kmCrossed, nextKm, speak, voiceSupported, countWord, spokenSpeed, spokenPace, spokenTime, HOLD_MS, COUNT_FROM } from '../community/coach.js';
 import { routeMap } from '../community/runmap.js';
 import { sosButton, SOS_NOW_KEY } from '../community/sos-button.js';
 import { startShare, myShare, sendLocation, endShare } from '../community/api.js';
@@ -104,7 +105,7 @@ export async function renderRecord({ session, navigate }) {
   // A run in progress survives a reload or the phone locking.
   let state = (() => { try { return JSON.parse(localStorage.getItem(DRAFT_KEY) ?? 'null'); } catch { return null; } })();
   if (state && state.userId !== userId) state = null;
-  state ??= { userId, startedAt: null, moving: 0, resumedAt: null, metres: 0, path: [], marks: [{ metres: 0, seconds: 0 }], last: null };
+  state ??= { userId, startedAt: null, moving: 0, resumedAt: null, metres: 0, path: [], marks: [{ metres: 0, seconds: 0 }], last: null, activity: DEFAULT_ACTIVITY };
   // savedAt is how the rest of Pluger knows a run is going right now (community/inprogress.js).
   const save = () => { state.savedAt = Date.now(); try { localStorage.setItem(DRAFT_KEY, JSON.stringify(state)); } catch { /* full: keep going */ } };
   const clearDraft = () => localStorage.removeItem(DRAFT_KEY);
@@ -114,17 +115,43 @@ export async function renderRecord({ session, navigate }) {
   const distance = el('b', { class: 'rec__km', text: '0.00' });
   const time = el('b', { text: '0:00' });
   const pace = el('b', { text: '–' });
+  const paceLabel = el('span', { text: 'avg pace /km' });
+
+  // Run, walk or ride. The person says which before they start; it decides which board the
+  // distance lands on, whether it can earn (running only), and whether the screen and the
+  // voice talk in minutes per kilometre or in kilometres an hour.
+  if (!ACTIVITY_RULES[state.activity]) state.activity = DEFAULT_ACTIVITY;
+  const rules = () => rulesFor(state.activity);
+  const movedFast = (s) => (rules().shows === 'speed' ? speedText(s, state.metres) : paceText(s, state.metres));
 
   // What the runner chose last time: voice at every kilometre, and the black locked screen.
   const prefs = coachPrefs();
+  if (state.startedAt === null && ACTIVITY_RULES[prefs.activity]) state.activity = prefs.activity;
   let spokenTo = 0; // the last whole kilometre the voice has announced
   let lastKmAt = 0; // the time at that kilometre, for "last kilometre"
   function sayKm(km, atSeconds) {
     const lastKmSeconds = km > 1 ? Math.round(atSeconds - lastKmAt) : null;
     lastKmAt = atSeconds;
     spokenTo = km;
-    if (prefs.voice) speak(kmAnnouncement({ km, seconds: Math.round(atSeconds), lastKmSeconds }));
+    if (prefs.voice) speak(kmAnnouncement({ km, seconds: Math.round(atSeconds), lastKmSeconds, shows: rules().shows }));
   }
+  // The three activities, above Start. Hidden once a run is going: you cannot change
+  // halfway through, because the whole of it would land on the wrong board.
+  const counts = el('p', { class: 'field__hint rec__counts' });
+  const pickers = ACTIVITIES.map((id) => {
+    const rule = ACTIVITY_RULES[id];
+    const button = el('button', { type: 'button', class: 'pick', text: rule.name });
+    button.setAttribute('aria-pressed', String(state.activity === id));
+    button.addEventListener('click', () => {
+      state.activity = id;
+      saveCoachPrefs({ ...prefs, activity: id });
+      for (const other of pickers) other.setAttribute('aria-pressed', String(other === button));
+      paint();
+    });
+    return button;
+  });
+  const pickRow = el('div', { class: 'picks' }, pickers);
+
   const gps = el('p', { class: 'rec__gps', role: 'status' });
   const message = messageBox();
   const start = el('button', { type: 'button', class: 'rec__btn rec__btn--go', text: 'Start' });
@@ -136,7 +163,14 @@ export async function renderRecord({ session, navigate }) {
     const s = seconds();
     distance.textContent = kmText(state.metres);
     time.textContent = timeText(s);
-    pace.textContent = paceText(s, state.metres);
+    pace.textContent = movedFast(s);
+    paceLabel.textContent = rules().shows === 'speed' ? 'avg km/h' : 'avg pace /km';
+    const rule = rules();
+    pickRow.hidden = Boolean(state.startedAt);
+    counts.hidden = Boolean(state.startedAt);
+    counts.textContent = `Counts on the ${rule.name} board: at least ${rule.minMetres / 1000} km, `
+      + `between ${windowText(rule)}.`
+      + (state.activity === 'run' ? '' : ' Rewards are for running only.');
     start.hidden = Boolean(state.startedAt);
     pause.hidden = !state.startedAt;
     finish.hidden = !state.startedAt;
@@ -222,10 +256,10 @@ export async function renderRecord({ session, navigate }) {
     const next = nextKm(state.metres);
     lockRing.setAttribute('stroke-dasharray', `${(RING * next.part).toFixed(1)} ${RING.toFixed(1)}`);
     ringHolder.classList.toggle('lock__ring-svg--paused', !running());
-    lockState.textContent = running() ? 'RUNNING' : 'PAUSED';
+    lockState.textContent = running() ? rules().name.toUpperCase() + 'NING' : 'PAUSED';
     lockKm.textContent = kmText(state.metres);
     lockTime.textContent = timeText(secs);
-    lockPace.textContent = paceText(secs, state.metres);
+    lockPace.textContent = movedFast(secs);
     const splits = kmSplits(state.marks);
     lockLast.textContent = splits.length ? timeText(splits[splits.length - 1].seconds) : '–';
     lockPauseName.textContent = running() ? 'PAUSE' : 'RESUME';
@@ -467,7 +501,13 @@ export async function renderRecord({ session, navigate }) {
       onEnd: () => finish.click(),
       onSos: () => { try { sessionStorage.setItem(SOS_NOW_KEY, '1'); } catch { /* still opens */ } speak('S O S. Alerting your people.'); navigate('#/run/live'); },
       onSosArmed: () => speak('Press again for S O S.'),
-      onSpeak: () => speak(`${kmText(state.metres)} kilometres. Time, ${timeText(Math.round(seconds()))}. Pace, ${paceText(seconds(), state.metres)} per kilometre.`),
+      onSpeak: () => {
+        const perKm = state.metres > 50 ? seconds() / (state.metres / 1000) : 0;
+        const how = rules().shows === 'speed'
+          ? (spokenSpeed(perKm) ? `Speed, ${spokenSpeed(perKm)}.` : '')
+          : (spokenPace(perKm) ? `Pace, ${spokenPace(perKm)} per kilometre.` : '');
+        speak(`${kmText(state.metres)} kilometres. Time, ${spokenTime(Math.round(seconds()))}. ${how}`.trim());
+      },
     });
     paintPhoneLock();
   }
@@ -524,6 +564,7 @@ export async function renderRecord({ session, navigate }) {
           path: route,
           splits: route.length >= 2 ? kmSplits(state.marks) : [],
           source: 'gps',
+          activity: state.activity,
           ...(wornId ? { shoe_id: wornId, ...demoTagMark(worn, state.startedAt) } : {}),
         }, userId);
         setLocked(false); stop(); await stopSharing(); clearDraft(); navigate(`#/run/activity/${id}`);
@@ -555,10 +596,12 @@ export async function renderRecord({ session, navigate }) {
       distance,
       el('span', { class: 'rec__unit', text: 'kilometres' }),
       el('div', { class: 'rec__row' }, [
-        el('div', { class: 'rec__cell' }, [pace, el('span', { text: 'avg pace /km' })]),
+        el('div', { class: 'rec__cell' }, [pace, paceLabel]),
         el('div', { class: 'rec__cell' }, [time, el('span', { text: 'time' })]),
       ]),
       gps,
+      pickRow,
+      counts,
       el('div', { class: 'rec__buttons' }, [start, pause, finish]),
       lockButton,
       message.node,

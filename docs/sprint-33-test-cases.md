@@ -1,0 +1,25 @@
+# Sprint 33 — walking and cycling
+
+Three activities, one recorder, three boards. Rewards stay running only.
+
+| ID | Test Scenario | Test Case Description | Test Steps | Expected Result | Actual Result |
+| --- | --- | --- | --- | --- | --- |
+| S33-01 | Recorder | Pick what you are doing | 1. Open Run. | Run, Walk and Cycle above the Start circle, Run chosen. | Pass (demo copy) |
+| S33-02 | Recorder | What counts for the one chosen | 1. Tap Cycle. 2. Read the line under the picker. | "Counts on the Cycle board: at least 5 km, between 10 km/h and 60 km/h. Rewards are for running only." | Pass (demo copy) |
+| S33-03 | Recorder | A ride is read in km/h | 1. Tap Cycle. 2. Look at the stat beside the time. | "avg km/h", not "avg pace /km". A run and a walk keep the pace. | Pass (demo copy) |
+| S33-04 | Recorder | The speed window reads the right way round | 1. Read the Cycle line. | "between 10 km/h and 60 km/h". A faster pace is fewer seconds but a bigger speed, so a ride reads slowest first. | Pass (defect found and fixed in this sprint) |
+| S33-05 | Recorder | The choice is remembered | 1. Tap Walk. 2. Leave and come back. | Walk is still chosen. | Pass (demo copy) |
+| S33-06 | Recorder | You cannot change halfway | 1. Start a run. | The picker goes away until the run is finished: the whole of it would land on the wrong board. | Pass (demo copy) |
+| S33-07 | Rules | Each activity by its own window | 1. 5 km in 30 min as a run. 2. The same as a walk. 3. 5 km in 60 min as each. | The run counts and the walk does not; the walk counts and the run does not. | Pass (unit test) |
+| S33-08 | Rules | A ride has to be longer | 1. 3 km ride. | Does not count: under 5 km. | Pass (unit test) |
+| S33-09 | Rules | Told in the right words | 1. A slow run. 2. A slow ride. | "slow for a run… Save it as a walk and it counts on the Walk board." The ride is told in km/h. | Pass (unit test) |
+| S33-10 | Rules | The daily cap is that activity's | 1. A 300 km day of riding. | Capped at 160 km, not at the runner's 42.2 km. | Pass (unit test) |
+| S33-11 | Scoreboard | Three boards | 1. Open the scoreboard. | Run, Walk and Cycle tabs; each its own ladder in the same season. | Pass (demo copy) |
+| S33-12 | Scoreboard | They are different ladders | 1. Compare the top of Run and Cycle. | Different totals: an hour on a bike covers three to four times an hour of running. | Pass (demo copy and unit test) |
+| S33-13 | Rewards | Walking and cycling earn nothing | 1. A tagged 5 km walk. 2. A tagged 20 km ride. | Neither earns. A run still does. | Pass (unit test) |
+| S33-14 | Rewards | The database agrees | 1. Read `reward_metres` in 062. | `coalesce(r.activity, 'run') = 'run'`. | Pass (unit test on the SQL) |
+| S33-15 | Voice | A bike is told in km/h | 1. Ride a kilometre with the coach on. | "Average speed, 26.7 kilometres an hour." Never "per kilometre". | Pass (unit test) |
+| S33-16 | Old data | Everything already recorded is a run | 1. A row with no activity. | Counts as a run, on the Run board, and still earns. The column defaults to run. | Pass (unit test) |
+| S33-17 | Migration | The old function shapes go | 1. Read 062. | `crew_board(uuid)`, `crew_board_runs(uuid, uuid)` and `runner_board()` are dropped. Both shapes alive at once makes a one-argument call ambiguous and Postgres refuses it. | Pass (defect found while writing it) |
+| S33-18 | Migration | One set of numbers | 1. Compare `activity_rule` in 062 with ACTIVITY_RULES in `src/community/board.js`. | The same three rows. A test fails if they drift apart. | Pass (unit test) |
+| S33-19 | Live database | The migration applied | 1. Run 062 on Supabase. | — | **Not run.** Waiting to be told. |

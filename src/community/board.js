@@ -3,18 +3,41 @@
 // nobody may read another runner's runs; the rules here are the same ones, for showing and
 // for the demo copy.
 //
-//   * A run counts when it was recorded with GPS, is at least 2 km, was run (2:30 to 9:00 per
-//     km on average, so walks do not count), and was saved within a day. At most 42.2 km a day.
+//   * A run, walk or ride counts when it was recorded with GPS, is long enough, moved at a
+//     believable speed for what it says it is, and was saved within a day. Each activity has
+//     its own numbers (ACTIVITY_RULES) and its own board: an hour on a bike covers three to
+//     four times an hour of running, so one shared board by kilometres would bury the rest.
 //   * A season is a year. Its winner is shown on 30 and 31 December, so the season closes at
 //     the end of 29 December and runs on 30 and 31 December count toward the next season.
 
 import { getClient } from '../auth/client.js';
 import { isConfigured } from '../config.js';
 
-export const FASTEST_PACE_S = 150; // 2:30 per km
-export const SLOWEST_PACE_S = 540; // 9:00 per km: slower than this is a walk
-export const MIN_RUN_M = 2000; // a run shorter than 2 km never counts
-export const DAY_CAP_M = 42200;
+/**
+ * What counts, per activity. The person says which one they are doing before they start;
+ * these numbers only check that the movement is believable for that choice.
+ *   minMetres   anything shorter never counts
+ *   fastest/slowestPaceS   seconds per kilometre, the window the average must fall in
+ *   dayCapM     the most one day can add, so nobody banks a whole holiday in one go
+ *   shows       'pace' for minutes per kilometre, 'speed' for km/h: nobody says 2:17 per km on a bike
+ */
+export const ACTIVITY_RULES = {
+  run: { minMetres: 2000, fastestPaceS: 150, slowestPaceS: 540, dayCapM: 42200, shows: 'pace', name: 'Run', doing: 'run' },
+  walk: { minMetres: 2000, fastestPaceS: 540, slowestPaceS: 1200, dayCapM: 30000, shows: 'pace', name: 'Walk', doing: 'walk' },
+  cycle: { minMetres: 5000, fastestPaceS: 60, slowestPaceS: 360, dayCapM: 160000, shows: 'speed', name: 'Cycle', doing: 'ride' },
+};
+export const ACTIVITIES = Object.keys(ACTIVITY_RULES);
+export const DEFAULT_ACTIVITY = 'run';
+
+/** The activity a row claims to be. Everything saved before this existed is a run. */
+export const activityOf = (run) => (ACTIVITY_RULES[run?.activity] ? run.activity : DEFAULT_ACTIVITY);
+export const rulesFor = (activity) => ACTIVITY_RULES[activity] ?? ACTIVITY_RULES[DEFAULT_ACTIVITY];
+
+// Running's numbers keep their old names: the rest of Pluger, and the database, still use them.
+export const FASTEST_PACE_S = ACTIVITY_RULES.run.fastestPaceS; // 2:30 per km
+export const SLOWEST_PACE_S = ACTIVITY_RULES.run.slowestPaceS; // 9:00 per km: slower than this is a walk
+export const MIN_RUN_M = ACTIVITY_RULES.run.minMetres; // a run shorter than 2 km never counts
+export const DAY_CAP_M = ACTIVITY_RULES.run.dayCapM;
 export const BOARD_TOP = 50;
 const SAST = 2 * 3600000;
 const DAY = 86400000;
@@ -46,24 +69,50 @@ export function weekStartOf(now = new Date()) {
   return sastMidnight(year, month, day - weekday);
 }
 
-/** Does this run count for the scoreboard? */
+/** Does this run, walk or ride count for its own board? */
 export function runCounts(run) {
-  if (run.source !== 'gps' || (run.distance_m ?? 0) < MIN_RUN_M) return false;
+  const rule = rulesFor(activityOf(run));
+  if (run.source !== 'gps' || (run.distance_m ?? 0) < rule.minMetres) return false;
   const pace = run.duration_s / (run.distance_m / 1000);
-  if (!(pace >= FASTEST_PACE_S && pace <= SLOWEST_PACE_S)) return false;
+  if (!(pace >= rule.fastestPaceS && pace <= rule.slowestPaceS)) return false;
   if (Array.isArray(run.path) && run.path.length < 10) return false;
   if (run.created_at && new Date(run.created_at).getTime() > new Date(run.started_at).getTime() + run.duration_s * 1000 + DAY) return false;
   return true;
 }
 
-/** Why a run does not count, in words for the runner, or '' when it does. */
+/** A pace in seconds per km as the person reads it: "9:00 per km", or "60 km/h" for a ride. */
+export function limitText(seconds, shows) {
+  if (shows === 'speed') return `${Math.round(3600 / seconds)} km/h`;
+  return `${Math.floor(seconds / 60)}:${String(Math.round(seconds % 60)).padStart(2, '0')} per km`;
+}
+
+/**
+ * The believable window, in the order a person reads it. A faster pace is a smaller number
+ * of seconds but a BIGGER speed, so a ride reads slowest first: "between 10 km/h and 60 km/h".
+ */
+export function windowText(rule) {
+  return rule.shows === 'speed'
+    ? `${limitText(rule.slowestPaceS, 'speed')} and ${limitText(rule.fastestPaceS, 'speed')}`
+    : `${limitText(rule.fastestPaceS, 'pace')} and ${limitText(rule.slowestPaceS, 'pace')}`;
+}
+
+/** Why it does not count, in words, or '' when it does. */
 export function whyNot(run) {
   if (runCounts(run)) return '';
+  const activity = activityOf(run);
+  const rule = rulesFor(activity);
+  const what = rule.doing;
   if (run.source !== 'gps') return 'Typed in by hand, so it is not on the scoreboard.';
-  if ((run.distance_m ?? 0) < MIN_RUN_M) return 'Shorter than 2 km, so it is not on the scoreboard.';
+  if ((run.distance_m ?? 0) < rule.minMetres) return `Shorter than ${rule.minMetres / 1000} km, so it is not on the scoreboard.`;
   const pace = run.duration_s / (run.distance_m / 1000);
-  if (pace > SLOWEST_PACE_S) return 'Slower than 9:00 per km on average, which counts as a walk, so it is not on the scoreboard.';
-  if (pace < FASTEST_PACE_S) return 'Faster than 2:30 per km on average, so it is not on the scoreboard.';
+  if (pace > rule.slowestPaceS) {
+    const slower = activity === 'run' ? ' Save it as a walk and it counts on the Walk board.' : '';
+    return `Slower than ${limitText(rule.slowestPaceS, rule.shows)} on average, which is slow for a ${what}, so it is not on the scoreboard.${slower}`;
+  }
+  if (pace < rule.fastestPaceS) {
+    const faster = activity === 'walk' ? ' Save it as a run and it counts on the Run board.' : '';
+    return `Faster than ${limitText(rule.fastestPaceS, rule.shows)} on average, so it is not on the scoreboard.${faster}`;
+  }
   return 'Not on the scoreboard.';
 }
 
@@ -71,17 +120,21 @@ export function whyNot(run) {
  * A runner's counted runs in a season, and their total: at most 42.2 km a day.
  * week_m and week_s are the distance and time of the counted runs since Monday (of `now`).
  */
-export function tally(runs, season = seasonFor(), now = new Date()) {
+export function tally(runs, season = seasonFor(), now = new Date(), activity = DEFAULT_ACTIVITY) {
   const from = season.startsAt.getTime();
   const to = season.endsAt.getTime();
-  const counted = (runs ?? []).filter((r) => { const t = new Date(r.started_at).getTime(); return t >= from && t < to && runCounts(r); });
+  const counted = (runs ?? []).filter((r) => {
+    const t = new Date(r.started_at).getTime();
+    return t >= from && t < to && activityOf(r) === activity && runCounts(r);
+  });
   const days = new Map();
   for (const r of counted) {
     const key = sastDate(r.started_at).join('-');
     days.set(key, (days.get(key) ?? 0) + r.distance_m);
   }
+  const cap = rulesFor(activity).dayCapM;
   let metres = 0;
-  for (const m of days.values()) metres += Math.min(m, DAY_CAP_M);
+  for (const m of days.values()) metres += Math.min(m, cap);
   const sorted = [...counted].sort((a, b) => String(b.started_at).localeCompare(String(a.started_at)));
   const week = weekStartOf(now).getTime();
   const thisWeek = counted.filter((r) => new Date(r.started_at).getTime() >= week);
@@ -157,21 +210,21 @@ export function seasonLine(season, now = new Date()) {
 const fromDb = (data) => ({ ...data, startsAt: new Date(data.starts_at), endsAt: new Date(data.ends_at) });
 
 const real = {
-  async crewBoard(crewId) {
+  async crewBoard(crewId, activity = DEFAULT_ACTIVITY) {
     const client = await getClient();
-    const { data, error } = await client.rpc('crew_board', { crew: crewId });
+    const { data, error } = await client.rpc('crew_board', { crew: crewId, doing: activity });
     if (error) throw error;
     return { ...fromDb(data), rows: ranked(data.rows.map((r) => ({ ...r, metres: Number(r.metres), runs: Number(r.runs) }))) }; // week_m and week_s ride along
   },
-  async crewBoardRuns(crewId, runnerId) {
+  async crewBoardRuns(crewId, runnerId, activity = DEFAULT_ACTIVITY) {
     const client = await getClient();
-    const { data, error } = await client.rpc('crew_board_runs', { crew: crewId, runner: runnerId });
+    const { data, error } = await client.rpc('crew_board_runs', { crew: crewId, runner: runnerId, doing: activity });
     if (error) throw error;
     return data ?? [];
   },
-  async runnerBoard() {
+  async runnerBoard(activity = DEFAULT_ACTIVITY) {
     const client = await getClient();
-    const { data, error } = await client.rpc('runner_board');
+    const { data, error } = await client.rpc('runner_board', { doing: activity });
     if (error) throw error;
     return { ...fromDb(data), rows: (data.rows ?? []).map((r) => ({ ...r, metres: Number(r.metres), runs: Number(r.runs) })) };
   },
@@ -187,23 +240,30 @@ const SAMPLES = [
   ['s7', 'Thabo Radebe', null, 10.4, 5], ['s8', 'Ayanda Sithole', 'Vaal Road Runners', 6.3, 9],
 ];
 
-/** A sample runner's runs this season: one every `gap` days, each `km` long, at 5:40 per km. */
-function sampleRuns(km, gap, season, now) {
+/** Seconds per kilometre a sample mover keeps, believable for what they are doing. */
+const SAMPLE_PACE = { run: 340, walk: 780, cycle: 150 };
+
+/** A sample person's outings this season: one every `gap` days, each `km` long. */
+function sampleRuns(km, gap, season, now, activity = DEFAULT_ACTIVITY) {
   const runs = [];
+  const far = activity === 'cycle' ? km * 3 : activity === 'walk' ? km * 0.6 : km; // a ride covers more ground, a walk less
   const end = Math.min(new Date(now).getTime(), season.endsAt.getTime() - 1);
   for (let t = end - 6 * 3600000; t >= season.startsAt.getTime() && runs.length < 400; t -= gap * DAY) {
-    runs.push({ started_at: new Date(t).toISOString(), distance_m: Math.round(km * 1000), duration_s: Math.round(km * 340), source: 'gps' });
+    runs.push({
+      started_at: new Date(t).toISOString(), distance_m: Math.round(far * 1000),
+      duration_s: Math.round(far * SAMPLE_PACE[activity]), source: 'gps', activity,
+    });
   }
   return runs;
 }
 
 export function createDemoBoard({ myRuns, me, clock = () => new Date(), hidden = () => false } = {}) {
-  async function everyone() {
+  async function everyone(activity = DEFAULT_ACTIVITY) {
     const now = clock();
     const season = seasonFor(now);
-    const mine = tally(await myRuns(), season, now);
+    const mine = tally(await myRuns(), season, now, activity);
     const rows = SAMPLES.map(([id, name, crew, km, gap]) => {
-      const t = tally(sampleRuns(km, gap, season, now), season, now);
+      const t = tally(sampleRuns(km, gap, season, now, activity), season, now, activity);
       return { user_id: id, name, crew, metres: t.metres, runs: t.runs, last_run: t.last_run, week_m: t.week_m, week_s: t.week_s, list: t.list, me: false };
     });
     rows.push({ user_id: me().id, name: me().name, username: me().username || null, crew: 'Soweto Striders', metres: mine.metres, runs: mine.runs, last_run: mine.last_run, week_m: mine.week_m, week_s: mine.week_s, list: mine.list, me: true });
@@ -211,18 +271,18 @@ export function createDemoBoard({ myRuns, me, clock = () => new Date(), hidden =
   }
   const head = (season) => ({ season: season.season, startsAt: season.startsAt, endsAt: season.endsAt, final: season.final });
   return {
-    async crewBoard() {
-      const { season, rows } = await everyone();
+    async crewBoard(_crewId, activity = DEFAULT_ACTIVITY) {
+      const { season, rows } = await everyone(activity);
       // The demo crew: the person and the three sample runners of Soweto Striders and friends.
       const crew = rows.filter((r) => r.me || ['s1', 's2', 's3'].includes(r.user_id));
       return { ...head(season), rows: ranked(crew.map(({ list: _l, crew: _c, username, ...r }) => ({ ...r, name: username ?? r.name }))) };
     },
-    async crewBoardRuns(_crewId, runnerId) {
-      const { rows } = await everyone();
+    async crewBoardRuns(_crewId, runnerId, activity = DEFAULT_ACTIVITY) {
+      const { rows } = await everyone(activity);
       return (rows.find((r) => r.user_id === runnerId)?.list ?? []).slice(0, 200).map(({ started_at, distance_m, duration_s }) => ({ started_at, distance_m, duration_s }));
     },
-    async runnerBoard() {
-      const { season, rows } = await everyone();
+    async runnerBoard(activity = DEFAULT_ACTIVITY) {
+      const { season, rows } = await everyone(activity);
       const isHidden = Boolean(hidden());
       const all = ranked(rows.filter((r) => r.metres > 0 && !(r.me && isHidden)).map(({ list: _l, username, ...r }) => ({ ...r, name: username ?? shortName(r.name) })));
       const mine = all.find((r) => r.me);
@@ -244,6 +304,6 @@ function use() {
   demo ??= createDemoBoard(demoSetup ?? { myRuns: async () => [], me: () => ({ id: 'me', name: 'You' }) });
   return demo;
 }
-export const crewBoard = (crewId) => use().crewBoard(crewId);
-export const crewBoardRuns = (crewId, runnerId) => use().crewBoardRuns(crewId, runnerId);
-export const runnerBoard = () => use().runnerBoard();
+export const crewBoard = (crewId, activity = DEFAULT_ACTIVITY) => use().crewBoard(crewId, activity);
+export const crewBoardRuns = (crewId, runnerId, activity = DEFAULT_ACTIVITY) => use().crewBoardRuns(crewId, runnerId, activity);
+export const runnerBoard = (activity = DEFAULT_ACTIVITY) => use().runnerBoard(activity);
