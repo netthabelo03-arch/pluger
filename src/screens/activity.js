@@ -11,6 +11,7 @@ import {
   weekStart, FEELS, feelName, listRuns, getRun, saveRun, renameRun, deleteRun,
 } from '../community/runs.js';
 import { screenHead, needLogin, activityIcon } from '../community/ui.js';
+import { safariMayClear } from '../mode.js';
 import { lockScreenControls, primeLockAudio } from '../community/lockcontrols.js';
 import { ACTIVITY_RULES, ACTIVITIES, DEFAULT_ACTIVITY, rulesFor, shortWindow } from '../community/board.js';
 import { coachPrefs, saveCoachPrefs, kmAnnouncement, kmCrossed, nextKm, speak, voiceSupported, countWord, spokenSpeed, spokenPace, spokenTime, HOLD_MS, COUNT_FROM } from '../community/coach.js';
@@ -614,9 +615,10 @@ export async function renderRecord({ session, navigate }) {
         // No signal passes on its own. Anything else is Pluger's fault, so do not send the
         // runner off to look for a signal they already have.
         const offline = globalThis.navigator?.onLine === false;
-        say(offline
+        say((offline
           ? 'No signal. Your run is kept on this phone; press Finish again when you are online.'
-          : `Your run could not be saved: ${friendlyAuthError(e)} It is kept on this phone; press Finish to try again.`);
+          : `Your run could not be saved: ${friendlyAuthError(e)} It is kept on this phone; press Finish to try again.`)
+          + (safariMayClear() ? ' In Safari, iPhone can clear it after 7 days: add Pluger Run to your Home Screen to keep it.' : ''));
       }
     });
   });

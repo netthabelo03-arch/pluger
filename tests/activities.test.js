@@ -266,3 +266,18 @@ test('a save that fails says so truthfully: only no signal asks the runner to ge
   assert.match(recorder, /`Your run could not be saved: \$\{friendlyAuthError\(e\)\} It is kept on this phone; press Finish to try again\.`/);
 });
 
+test('everything a thumb presses is at least 44 px tall', () => {
+  const css = readFileSync(new URL('../src/app.css', import.meta.url), 'utf8');
+  const rule = (selector) => css.split('\n').find((line) => line.startsWith(`${selector} {`)) ?? '';
+  // The compatibility test measured these under 44 px on every phone (BC-D2).
+  for (const selector of ['.seg__tab', '.chip-link--small', '.brand', '.footer-links a', '.link-row a', '.text-link', '.see-all', '.save-button', '.vote', '.back-link', '.text-button']) {
+    assert.match(rule(selector), /min-height: 44px/, `${selector} is 44 px tall`);
+  }
+  assert.match(css, /\.chip-link \{\n  flex: none; display: inline-flex; align-items: center; min-height: 44px;/);
+  assert.match(rule('.shop-actions .button'), /min-height: 44px; height: 44px/);
+  assert.match(rule('.stepper__button'), /width: 44px; height: 44px/);
+  assert.match(rule('.card-heart'), /width: 44px; height: 44px/);
+  // A link in the middle of a sentence stays part of the line.
+  assert.match(css, /p > \.text-link, b > \.text-link, span > \.text-link, li > \.text-link, \.field__hint \.text-link \{ display: inline; min-height: 0;/);
+});
+

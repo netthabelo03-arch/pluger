@@ -28,5 +28,11 @@ export const runAddress = (loc = globalThis.location) => (loc?.origin ? `${loc.o
 
 /** Is this page running as an installed app (opened from the home screen)? */
 export const isInstalled = (win = globalThis.window) => Boolean(win?.navigator?.standalone) || Boolean(win?.matchMedia?.('(display-mode: standalone)').matches);
+/**
+ * Open in a browser tab on an iPhone or iPad, not from the Home Screen. There the phone may
+ * clear everything a site has kept (a run that has not saved yet, the log in) once seven days
+ * of browser use pass without a visit. Opened from the Home Screen, it is kept.
+ */
+export const safariMayClear = (win = globalThis.window) => isIos(win?.navigator) && !isInstalled(win);
 /** iPhone or iPad (iPads say "Macintosh" but have touch). */
 export const isIos = (nav = globalThis.navigator) => /iPhone|iPad|iPod/.test(nav?.userAgent ?? '') || (/Macintosh/.test(nav?.userAgent ?? '') && (nav?.maxTouchPoints ?? 0) > 1);

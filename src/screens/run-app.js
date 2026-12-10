@@ -12,6 +12,9 @@ if (typeof window !== 'undefined') {
   window.addEventListener('appinstalled', () => { offered = null; });
 }
 
+// Why it matters on an iPhone, in one line. Nothing told an iPhone user this before.
+export const IPHONE_WHY = 'In Safari, iPhone can clear a run that has not saved, and your log in, after 7 days without a visit. From the Home Screen they stay.';
+
 /** What to tell this phone. null when there is nothing to say (already installed, dismissed, or not a phone). */
 export function installAdvice({ runApp = isRunApp(), installed = isInstalled(), ios = isIos(), canPrompt = Boolean(offered), dismissed = false, userAgent = globalThis.navigator?.userAgent ?? '' } = {}) {
   if (!runApp || installed || dismissed) return null;
@@ -19,8 +22,8 @@ export function installAdvice({ runApp = isRunApp(), installed = isInstalled(), 
     // Only Safari can add to the home screen on older iPhones; other browsers there open Safari first.
     const safari = /Safari/.test(userAgent) && !/CriOS|FxiOS|EdgiOS/.test(userAgent);
     return safari
-      ? { kind: 'ios', title: 'Put Pluger Run on your iPhone', steps: ['Tap the three dots (•••) at the bottom right of Safari, then tap Share. On an older iPhone, tap the Share button (the square with an arrow) at the bottom.', 'Scroll down the list and tap “Add to Home Screen”. If it is not there, scroll to the end, tap “Edit Actions” and add it.', 'Leave “Open as Web App” on and tap “Add”. Open Pluger Run from your home screen and log in once.'] }
-      : { kind: 'ios-other', title: 'Put Pluger Run on your iPhone', steps: ['Open this page in Safari: this browser cannot add it to the home screen. Copy the address, open Safari and paste it.', 'In Safari tap the three dots (•••), then Share, then “Add to Home Screen”, then “Add”.'] };
+      ? { kind: 'ios', title: 'Put Pluger Run on your iPhone', why: IPHONE_WHY, steps: ['Tap the three dots (•••) at the bottom right of Safari, then tap Share. On an older iPhone, tap the Share button (the square with an arrow) at the bottom.', 'Scroll down the list and tap “Add to Home Screen”. If it is not there, scroll to the end, tap “Edit Actions” and add it.', 'Leave “Open as Web App” on and tap “Add”. Open Pluger Run from your home screen and log in once.'] }
+      : { kind: 'ios-other', title: 'Put Pluger Run on your iPhone', why: IPHONE_WHY, steps: ['Open this page in Safari: this browser cannot add it to the home screen. Copy the address, open Safari and paste it.', 'In Safari tap the three dots (•••), then Share, then “Add to Home Screen”, then “Add”.'] };
   }
   // A laptop gets no card: the steps are for phones, and running needs the phone.
   if (!/Android|Mobile/i.test(userAgent)) return null;
@@ -50,6 +53,7 @@ export function installCard() {
     });
     box.replaceChildren(
       el('b', { class: 'share-card__title', text: now.title }),
+      ...(now.why ? [el('span', { class: 'line__meta', text: now.why })] : []),
       now.steps.length > 1 ? el('ol', { class: 'install-card__steps' }, now.steps.map((text) => el('li', { text }))) : el('span', { text: now.steps[0] }),
       el('div', { class: 'link-row' }, [...(now.kind === 'android' ? [install] : []), later]),
     );

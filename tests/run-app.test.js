@@ -232,3 +232,33 @@ test('the handover runs before anything else on the page, in both apps', () => {
   assert.match(shop, /window\.location\.replace\(window\.location\.pathname\.replace\(\/\(index\\\.html\)\?\$\/, ''\) \+ 'run\/#\/run\/record'\)/);
 });
 
+test('an iPhone in Safari is told its saved data can be cleared, and only there', async () => {
+  const { safariMayClear } = await import('../src/mode.js');
+  const { IPHONE_WHY } = await import('../src/screens/run-app.js');
+  const LAPTOP = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+  const tab = (userAgent, { standalone = false, installed = false, maxTouchPoints = 5 } = {}) => ({ navigator: { userAgent, standalone, maxTouchPoints }, matchMedia: () => ({ matches: installed }) });
+  // In a Safari tab on an iPhone: at risk. From the Home Screen: not.
+  assert.equal(safariMayClear(tab(IPHONE)), true);
+  assert.equal(safariMayClear(tab(IPHONE, { standalone: true })), false);
+  assert.equal(safariMayClear(tab(IPHONE, { installed: true })), false);
+  // Chrome on an iPhone is the same engine and the same rule.
+  assert.equal(safariMayClear(tab(IPHONE_CHROME)), true);
+  // Android and laptops are not told: the rule is Apple's.
+  assert.equal(safariMayClear(tab(ANDROID)), false);
+  assert.equal(safariMayClear(tab(LAPTOP, { maxTouchPoints: 0 })), false);
+
+  // The install card says why on an iPhone, in one line, and nowhere else.
+  assert.equal(installAdvice({ runApp: true, installed: false, ios: true, userAgent: IPHONE }).why, IPHONE_WHY);
+  assert.equal(installAdvice({ runApp: true, installed: false, ios: true, userAgent: IPHONE_CHROME }).why, IPHONE_WHY);
+  assert.equal(installAdvice({ runApp: true, installed: false, ios: false, canPrompt: true, userAgent: ANDROID }).why, undefined);
+  assert.match(IPHONE_WHY, /7 days/);
+  assert.ok(IPHONE_WHY.length < 160, 'one line, not a lecture');
+
+  // A run that could not save is what would be lost, so the warning rides on that message too.
+  const recorder = readFileSync(new URL('../src/screens/activity.js', import.meta.url), 'utf8');
+  assert.match(recorder, /safariMayClear\(\) \? ' In Safari, iPhone can clear it after 7 days: add Pluger Run to your Home Screen to keep it\.' : ''/);
+  // The phone is asked to keep the data, on iPhone only (Firefox elsewhere would ask the person).
+  const app = readFileSync(new URL('../src/app.js', import.meta.url), 'utf8');
+  assert.match(app, /if \(isIos\(\)\) globalThis\.navigator\?\.storage\?\.persist\?\.\(\)/);
+});
+

@@ -12,7 +12,7 @@ import { el, brand } from './dom.js';
 import { watchForUpdates, reloadIfNewer } from './update.js';
 import { preloadScreen, watchLinks, saveForLater } from './speed.js';
 import { tidyAddress } from './share.js';
-import { isRunApp, runAppRoute, isRunOnly, runAddress } from './mode.js';
+import { isRunApp, runAppRoute, isRunOnly, runAddress, isIos } from './mode.js';
 
 // Each screen's code is fetched the first time that screen is opened, so the first visit
 // only downloads what Home needs. [file in src/screens, the function that draws the screen]
@@ -174,6 +174,9 @@ async function show() {
 
 async function start() {
   followSystem(); // light or dark with the phone, from the first moment
+  // Ask an iPhone to keep what Pluger stores on it. The phone decides (it says yes to Home Screen
+  // apps). iPhone only: elsewhere Firefox would put a permission question in front of the person.
+  try { if (isIos()) globalThis.navigator?.storage?.persist?.()?.catch?.(() => {}); } catch { /* not offered */ }
   document.documentElement.classList.toggle('low-data', isLowData());
   root.replaceChildren(...loadingScreen());
   try {

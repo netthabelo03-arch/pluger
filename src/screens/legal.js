@@ -1,7 +1,7 @@
 // Terms, Seller terms, Returns and refunds, and Privacy. The words live in
 // legal/content.js; this file only lays them out.
 
-import { el, brand, linkTo } from '../dom.js';
+import { el, brand } from '../dom.js';
 import { COMPANY, LEGAL_PAGES } from '../legal/content.js';
 
 const LINKS = [['#/terms', 'Terms'], ['#/seller-terms', 'Seller terms'], ['#/returns', 'Returns'], ['#/privacy', 'Privacy']];
@@ -26,7 +26,7 @@ function page(key) {
           el('ul', { class: 'plain-list' }, s.points.map((text) => el('li', { text }))),
         ]),
     ]),
-    linkTo('#/', 'Back to Home'),
+    el('a', { href: '#/', class: 'back-link', text: 'Back to Home' }),
   ];
 }
 

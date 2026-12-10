@@ -93,3 +93,23 @@ Fixed by migration 063. The run was never lost: it stays on the phone until it s
 | S33-57 | Finish | A failed save tells the truth | 1. Make the save fail while online. | "Your run could not be saved: ... It is kept on this phone; press Finish to try again." Only with no signal does it say to press Finish again when you are online. | Pass (unit test) |
 | S33-58 | Regression | A new column cannot be forgotten again | 1. Remove migration 063 and run the tests. | The test "everything the recorder saves with a run, the database lets a signed-in person save" fails, naming runs.activity. | Pass (tried: fails without 063, passes with it) |
 
+## Two defects from the compatibility test: small controls and the iPhone warning (10 December 2026)
+
+BC-D2 (controls under 44 px) and BC-D3 (nothing tells an iPhone user that Safari can clear saved data).
+The compatibility test itself stays on its own branch, unmerged.
+
+| ID | Test Scenario | Test Case Description | Test Steps | Expected Result | Actual Result |
+| --- | --- | --- | --- | --- | --- |
+| S33-59 | Tap targets | Nothing a thumb presses is under 44 px | 1. At 390 px wide, measure every link, button and switch on 30 screens of the shop and Pluger Run, logged in and out. | None under 44 px tall. Links in the middle of a sentence are left alone. | Pass. Before: 165 controls of 19 kinds under 44 px (footer links 16 px, See all 21 px, Save 22 px, Report 26 px, chips 36 and 40 px). After: 0 |
+| S33-60 | Tap targets | The screens look the same | 1. Compare Home, a product, a shop, Studio, the profile and Run safe before and after. | Same layout; chips and buttons a few pixels taller. The heart on a product card keeps its 36 px white disc inside a 44 px button. | Pass (side by side, looked at) |
+| S33-61 | Tap targets | Save on a product page | 1. Open a product. | Save is a proper rounded button, 44 px tall. It was a bare browser button, 22 px tall. | Pass (demo copy, looked at) |
+| S33-62 | Tap targets | Links inside a sentence | 1. Open More options on the Run screen; read the shoe tag line. | "My shoes" sits in the line of text as before; the line is not pushed apart. | Pass (demo copy) |
+| S33-63 | iPhone | The install card says why | 1. Open Pluger Run in Safari on an iPhone, not from the Home Screen. | Under "Put Pluger Run on your iPhone": "In Safari, iPhone can clear a run that has not saved, and your log in, after 7 days without a visit. From the Home Screen they stay." | Pass (demo copy with an iPhone identity). To be confirmed on a real iPhone |
+| S33-64 | iPhone | Android is not told | 1. Open Pluger Run on Android. | The install card has no such line: the rule is Apple's. | Pass (demo copy with an Android identity) |
+| S33-65 | iPhone | A run that could not save | 1. In Safari on an iPhone, make Finish fail. | The message ends: "In Safari, iPhone can clear it after 7 days: add Pluger Run to your Home Screen to keep it." On Android it does not. | Pass (demo copy, save made to fail) |
+| S33-66 | iPhone | From the Home Screen nothing is said | 1. Open Pluger Run from its Home Screen icon. | No install card and no warning. | Pass (unit test) |
+| S33-67 | iPhone | The phone is asked to keep the data | 1. Open Pluger on an iPhone. | Pluger asks the phone to keep what it stores; the phone decides. Not asked on other phones, where Firefox would show a permission question. | Pass (unit test). Not measurable here: no Safari to test with |
+
+Not measured for S33-59: the seller's own screens with a shop open (orders, wallet, product edit),
+checkout, one order, one booking and Admin. They use the same buttons and chips, but were not opened.
+
