@@ -198,3 +198,34 @@ test('the Run screen is clean: a switch is a name and a switch, and the explaini
   assert.match(screen, /buttons\.hidden = !going;/);
 });
 
+test('the home Start button starts what you did last, with Run, Walk and Cycle under it', () => {
+  const home = readFileSync(new URL('../src/screens/run.js', import.meta.url), 'utf8');
+  const board = readFileSync(new URL('../src/screens/board.js', import.meta.url), 'utf8');
+  const recorder = readFileSync(new URL('../src/screens/activity.js', import.meta.url), 'utf8');
+  const ui = readFileSync(new URL('../src/community/ui.js', import.meta.url), 'utf8');
+  const css = readFileSync(new URL('../src/app.css', import.meta.url), 'utf8');
+  // One saved choice, shared with the recorder, so the home and the recorder cannot disagree.
+  assert.match(home, /let doing = ACTIVITY_RULES\[coachPrefs\(\)\.activity\] \? coachPrefs\(\)\.activity : DEFAULT_ACTIVITY;/);
+  assert.match(home, /saveCoachPrefs\(\{ \.\.\.coachPrefs\(\), activity: id \}\);/);
+  // The button says what it starts, to the eye and to a screen reader.
+  assert.match(home, /circle\.setAttribute\('aria-label', `Start my \$\{thing\}`\);/);
+  assert.match(home, /el\('span', \{ text: `my \$\{thing\}` \}\)/);
+  assert.match(home, /class: 'start-pick', role: 'group', 'aria-label': 'What are you doing\?'/);
+  // The scoreboard under it is that activity's board, and the full scoreboard opens on it too.
+  assert.match(home, /boardSlot\.replaceChildren\(boardPreview\(\{ session, activity: doing \}\)\);/);
+  assert.match(board, /export function boardPreview\(\{ session = null, activity = DEFAULT_ACTIVITY \} = \{\}\)/);
+  assert.match(board, /return runnerBoard\(activity\);/);
+  assert.match(board, /let activity = ACTIVITY_RULES\[coachPrefs\(\)\.activity\] \? coachPrefs\(\)\.activity : DEFAULT_ACTIVITY;/);
+  // One set of pictures for both screens.
+  assert.match(ui, /export function activityIcon\(activity, size = 26\)/);
+  assert.match(home, /activityIcon\(doing, 46\)/);
+  assert.match(recorder, /button\.append\(activityIcon\(id\), el\('span', \{ text: rule\.name \}\)\);/);
+  assert.doesNotMatch(recorder, /PICK_ICON/);
+  assert.doesNotMatch(home, /function startIcon/);
+  // A full thumb's height each, and gone on a laptop, where a run cannot be recorded.
+  assert.match(css, /\.start-pick__choice \{[^}]*min-height: 44px;/);
+  assert.match(css, /@media \(min-width: 1024px\) \{ \.start-circle, \.start-circle__note, \.start-pick \{ display: none; \}/);
+  // On black, the strip at the foot of the scoreboard card is readable.
+  assert.match(css, /:root\[data-theme="dark"\] \.board-preview__mine \{ background: var\(--color-surface\); color: var\(--color-text\); \}/);
+});
+

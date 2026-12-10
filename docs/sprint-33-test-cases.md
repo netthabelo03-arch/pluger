@@ -63,3 +63,17 @@ Three activities, one recorder, three boards. Rewards stay running only.
 | S33-42 | Run screen | No gap where Pause and Finish will be | 1. Before a run, look between the card and Voice coach. | One even space; the empty Pause and Finish row is hidden until the run starts. | Pass (demo copy, measured) |
 | S33-43 | Run screen | Clean in both lights | 1. Open Run on a light phone and on a dark phone. | The same screen in each, the switch knob dark on gold in both. | Pass (demo copy, looked at) |
 
+## The home Start button, for all three (10 December 2026)
+
+| ID | Test Scenario | Test Case Description | Test Steps | Expected Result | Actual Result |
+| --- | --- | --- | --- | --- | --- |
+| S33-44 | Home | The button and the three choices | 1. Open Run safe on a phone. | The gold circle says START my run with the runner picture. Under it: Run, Walk, Cycle, with Run chosen. | Pass (demo copy) |
+| S33-45 | Home | Choosing changes the button | 1. Tap Cycle. 2. Tap Walk. | START my ride with the bicycle, then START my walk with the walker. The line under it says "Records your ride" / "Records your walk". | Pass (demo copy) |
+| S33-46 | Home | The scoreboard follows | 1. Tap Cycle. | The card under the button becomes "Cycle board · season 2026" with the top three cyclists. | Pass (demo copy: 3 288.6 km at the top, against 1 096.2 km on the Run board) |
+| S33-47 | Home | Start opens on your choice | 1. Tap Cycle. 2. Tap the circle. | The Run screen opens with Cycle already chosen and "Counts on the Cycle board". | Pass (demo copy) |
+| S33-48 | Home | It remembers | 1. On the Run screen choose Walk. 2. Go back to Run safe. | The circle says START my walk and Walk is chosen: one saved choice for both screens. | Pass (demo copy) |
+| S33-49 | Scoreboard | Opens on the same activity | 1. With Walk chosen, tap Open scoreboard. | The scoreboard opens on the Walk board. Looking at another board there does not change what Start does. | Pass (demo copy) |
+| S33-50 | Home | Thumb-sized | 1. Measure the three choices at 390 px wide. | Each 111 by 44 px. | Pass (measured) |
+| S33-51 | Home | Laptop | 1. Open Run safe 1280 px wide. | No circle and no choices, only "Recording a run needs a phone"; the scoreboard card still shows. | Pass (demo copy) |
+| S33-52 | Home | Both lights | 1. Open Run safe on a dark and a light phone. | The chosen one is gold-edged in both, deep gold words on cream in light. The strip at the foot of the scoreboard card is a grey card on black (it was near-white with faint gold words). | Pass (demo copy, looked at) |
+

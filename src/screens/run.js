@@ -7,7 +7,9 @@ import { crewBoardPanel, boardPreview } from './board.js';
 import { listCrews, requestCrew, leaveCrew, crewPeople, decideCrew, createCrew, listRoutes, rateRoute, addRoute, crewMessages, sendCrewMessage, removeCrewMessage, crewUnread, markCrewChatRead } from '../community/api.js';
 import { crewSchedule, feltSafe, checkCrew, checkRoute, WEEKDAYS, mostJoinedFirst, crewJoinState, checkCrewNote, CREW_NOTE_MAX, checkChatMessage, chatTime, CHAT_MAX } from '../community/rules.js';
 import { cleanPoint, nearestFirst, routeStart, crewMeet, awayText, directionsLink, crewCalendar, checkMeetPoint } from '../community/safety.js';
-import { needLogin, reportControl, screenHead } from '../community/ui.js';
+import { needLogin, reportControl, screenHead, activityIcon } from '../community/ui.js';
+import { ACTIVITY_RULES, ACTIVITIES, DEFAULT_ACTIVITY } from '../community/board.js';
+import { coachPrefs, saveCoachPrefs } from '../community/coach.js';
 import { input, showErrors, sampleNote } from '../market/ui.js';
 import { isDemo } from '../auth/api.js';
 import { friendlyAuthError } from '../auth/errors.js';
@@ -65,12 +67,6 @@ function calendarLink(crew) {
     setTimeout(() => URL.revokeObjectURL(url), 10000);
   });
   return a;
-}
-
-function startIcon() {
-  const holder = el('span', { class: 'start-circle__icon', 'aria-hidden': 'true' });
-  holder.innerHTML = '<svg width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="14" cy="4.5" r="2"></circle><path d="M6 21l4-5 3 2v4M10 9l4-1 3 3 3 1M10 9l-3 4"></path></svg>';
-  return holder;
 }
 
 export async function renderRun({ session, navigate }) {
@@ -384,19 +380,46 @@ export async function renderRun({ session, navigate }) {
   area.addEventListener('change', draw);
   draw();
 
+  // The Start button. What the person chose last is remembered with the recorder's own
+  // choice (the same saved setting), so the two can never disagree.
+  let doing = ACTIVITY_RULES[coachPrefs().activity] ? coachPrefs().activity : DEFAULT_ACTIVITY;
+  const circleInner = el('span', { class: 'start-circle__inner' });
+  const circle = el('a', { href: '#/run/record', class: 'start-circle' }, [circleInner]);
+  const note = el('p', { class: 'line__meta start-circle__note' });
+  const boardSlot = el('div', { class: 'board-slot' });
+  const choices = ACTIVITIES.map((id) => {
+    const button = el('button', { type: 'button', class: 'start-pick__choice' }, [activityIcon(id, 18), el('span', { text: ACTIVITY_RULES[id].name })]);
+    button.addEventListener('click', () => {
+      if (id === doing) return;
+      doing = id;
+      saveCoachPrefs({ ...coachPrefs(), activity: id });
+      drawStart();
+    });
+    return { id, button };
+  });
+  function drawStart() {
+    const thing = ACTIVITY_RULES[doing].doing; // run, walk, ride
+    circle.setAttribute('aria-label', `Start my ${thing}`);
+    circleInner.replaceChildren(activityIcon(doing, 46), el('b', { text: 'Start' }), el('span', { text: `my ${thing}` }));
+    note.textContent = `Records your ${thing}. Share your live location from there.`;
+    for (const c of choices) c.button.setAttribute('aria-pressed', String(c.id === doing));
+    boardSlot.replaceChildren(boardPreview({ session, activity: doing }));
+  }
+  drawStart();
+
   return [
     screenHead('Run safe'),
     ...installCard(),
     ...reward,
-    // One thing to do here: start a run. Sharing a live location is on the Start screen, past
-    // runs are on the My runs tab, emergency contacts on the SOS tab.
-    el('a', { href: '#/run/record', class: 'start-circle', 'aria-label': 'Start my run' }, [
-      el('span', { class: 'start-circle__inner' }, [startIcon(), el('b', { text: 'Start' }), el('span', { text: 'my run' })]),
-    ]),
-    el('p', { class: 'line__meta start-circle__note', text: 'Records your run. You can share your live location from there.' }),
+    // One thing to do here: start. The button starts what the person did last; Run, Walk and
+    // Cycle sit under it. Sharing a live location is on the Start screen, past runs are on
+    // the My runs tab, emergency contacts on the SOS tab.
+    circle,
+    el('div', { class: 'start-pick', role: 'group', 'aria-label': 'What are you doing?' }, choices.map((c) => c.button)),
+    note,
     el('p', { class: 'line__meta start-circle__laptop', text: 'Recording a run needs a phone: open Pluger Run on your phone to start one.' }),
-    // The top three of all runners, right under the Start button.
-    boardPreview({ session }),
+    // The top three of that activity's board, right under the Start button.
+    boardSlot,
     el('div', { class: 'filters' }, [area, near]),
     nearNote,
     el('div', { class: 'section-head' }, [el('h2', { class: 'section-title', text: areaFilter ? `Crews in ${areaFilter}` : 'Crews' }), el('a', { href: '#/run/crew', class: 'see-all', text: 'Start a crew' })]),

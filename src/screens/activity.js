@@ -10,7 +10,7 @@ import {
   acceptPoint, paceText, speedText, kmText, timeText, thinPath, kmSplits, totals, weeklyKm, personalBests, runName,
   weekStart, FEELS, feelName, listRuns, getRun, saveRun, renameRun, deleteRun,
 } from '../community/runs.js';
-import { screenHead, needLogin } from '../community/ui.js';
+import { screenHead, needLogin, activityIcon } from '../community/ui.js';
 import { lockScreenControls, primeLockAudio } from '../community/lockcontrols.js';
 import { ACTIVITY_RULES, ACTIVITIES, DEFAULT_ACTIVITY, rulesFor, shortWindow } from '../community/board.js';
 import { coachPrefs, saveCoachPrefs, kmAnnouncement, kmCrossed, nextKm, speak, voiceSupported, countWord, spokenSpeed, spokenPace, spokenTime, HOLD_MS, COUNT_FROM } from '../community/coach.js';
@@ -150,17 +150,11 @@ export async function renderRecord({ session, navigate }) {
   const countsTitle = el('b');
   const countsLine = el('span');
   const counts = el('div', { class: 'rec__counts' }, [countsTitle, countsLine]);
-  const PICK_ICON = {
-    run: '<circle cx="15" cy="4" r="2"></circle><path d="M9 21l2-5 3-2-1-5-4 2-1 3"></path><path d="M13 14l3 3 1 4"></path><path d="M13 7l4 2 3-1"></path>',
-    walk: '<circle cx="13" cy="4" r="2"></circle><path d="M10 21l2-6 2-2-1-5-3 2-1 3"></path><path d="M14 13l2 4v4"></path>',
-    cycle: '<circle cx="5" cy="17" r="3.5"></circle><circle cx="19" cy="17" r="3.5"></circle><circle cx="14" cy="4" r="1.6"></circle><path d="M5 17l4-6h5l-3-3"></path><path d="M14 11l5 6"></path>',
-  };
   const pickers = ACTIVITIES.map((id) => {
     const rule = ACTIVITY_RULES[id];
     const button = el('button', { type: 'button', class: 'pick' });
     // el() cannot build an SVG, so the icon goes in as markup.
-    button.innerHTML = `<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${PICK_ICON[id]}</svg>`;
-    button.append(el('span', { text: rule.name }));
+    button.append(activityIcon(id), el('span', { text: rule.name }));
     button.setAttribute('aria-pressed', String(state.activity === id));
     button.addEventListener('click', () => {
       state.activity = id;

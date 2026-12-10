@@ -10,6 +10,7 @@ import { isDemo } from '../auth/api.js';
 import { friendlyAuthError } from '../auth/errors.js';
 import { sampleNote } from '../market/ui.js';
 import { tabBar, displayName } from '../shell.js';
+import { coachPrefs } from '../community/coach.js';
 import { el } from '../dom.js';
 
 const rulesLine = (activity) => {
@@ -139,20 +140,21 @@ export function crewBoardPanel(crew, { session = null, profile = null, activity 
  * The scoreboard on the Run home page, under the Start button: the top three of all runners,
  * the person's own place, and the way in. On 30 and 31 December it shows the season's winners.
  */
-export function boardPreview({ session = null } = {}) {
+export function boardPreview({ session = null, activity = DEFAULT_ACTIVITY } = {}) {
+  const rule = rulesFor(activity);
   const open = () => el('span', { class: 'board-preview__open', text: 'Open scoreboard ›' });
-  const card = el('a', { href: '#/run/board', class: 'board-preview', 'aria-label': 'Scoreboard: the top three of all runners. Open the scoreboard' }, [
-    el('span', { class: 'board-preview__head' }, [el('span', { class: 'season__tag', text: 'Scoreboard' })]),
+  const card = el('a', { href: '#/run/board', class: 'board-preview', 'aria-label': `${rule.name} board: the top three. Open the scoreboard` }, [
+    el('span', { class: 'board-preview__head' }, [el('span', { class: 'season__tag', text: `${rule.name} board` })]),
     el('span', { class: 'line__meta', role: 'status', text: session ? 'Loading the top three…' : 'Log in to see who has run the most kilometres this season.' }),
     ...(session ? [] : [el('span', { class: 'board-preview__mine' }, [el('span', { text: 'All runners and your crews' }), open()])]),
   ]);
   if (!session) return card;
-  loadViewer(session).then(({ profile }) => { demoSetup(session, profile); return runnerBoard(); }).then((board) => {
+  loadViewer(session).then(({ profile }) => { demoSetup(session, profile); return runnerBoard(activity); }).then((board) => {
     const top = board.rows.slice(0, 3);
     const mine = board.me;
     card.replaceChildren(
       el('span', { class: 'board-preview__head' }, [
-        el('span', { class: 'season__tag', text: board.final ? `Season ${board.season} winners` : `Scoreboard · season ${board.season}` }),
+        el('span', { class: 'season__tag', text: board.final ? `${rule.name} · season ${board.season} winners` : `${rule.name} board · season ${board.season}` }),
         el('span', { class: 'board-preview__left', text: board.final ? 'Final result' : seasonLine(board) }),
       ]),
       ...(top.length
@@ -161,7 +163,7 @@ export function boardPreview({ session = null } = {}) {
           el('span', { class: 'board__who' }, [el('b', { text: r.me ? `${r.name} (you)` : r.name }), el('span', { class: 'line__meta', text: r.crew ?? 'No crew' })]),
           el('b', { class: 'board__km', text: boardKm(r.metres) }),
         ])))]
-        : [el('span', { class: 'line__meta', text: 'Nobody is on the board yet this season. Record a run of 2 km or more to be the first.' })]),
+        : [el('span', { class: 'line__meta', text: `Nobody is on the ${rule.name} board yet this season. Record a ${rule.doing} of ${rule.minMetres / 1000} km or more to be the first.` })]),
       el('span', { class: 'board-preview__mine' }, [
         el('span', {}, board.hidden ? ['You are not on this board'] : mine ? ['You are ', el('b', { text: placeText(mine.place) }), ` · ${boardKm(mine.metres)}`] : ['You are not on the board yet']),
         open(),
@@ -187,7 +189,8 @@ export async function renderRunBoard({ session }) {
 
   // Run, Walk and Cycle each have their own ladder: an hour on a bike covers three to four
   // times an hour of running, so one shared board by kilometres would bury the other two.
-  let activity = DEFAULT_ACTIVITY;
+  // It opens on what the person last chose to do, so the home's Start button and the board agree.
+  let activity = ACTIVITY_RULES[coachPrefs().activity] ? coachPrefs().activity : DEFAULT_ACTIVITY;
   const doingTabs = ACTIVITIES.map((id) => {
     const b = el('button', { type: 'button', class: 'pick', text: ACTIVITY_RULES[id].name });
     b.setAttribute('aria-pressed', String(id === activity));
