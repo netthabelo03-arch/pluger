@@ -116,6 +116,16 @@ export async function renderRecord({ session, navigate }) {
   const time = el('b', { text: '0:00' });
   const pace = el('b', { text: '–' });
   const paceLabel = el('span', { text: 'avg pace /km' });
+  // The numbers only mean something once the run is going: before Start the screen asks
+  // what you are doing instead, which is the one thing it needs from you.
+  const numbers = el('div', { class: 'rec__numbers' }, [
+    distance,
+    el('span', { class: 'rec__unit', text: 'kilometres' }),
+    el('div', { class: 'rec__row' }, [
+      el('div', { class: 'rec__cell' }, [pace, paceLabel]),
+      el('div', { class: 'rec__cell' }, [time, el('span', { text: 'time' })]),
+    ]),
+  ]);
 
   // Run, walk or ride. The person says which before they start; it decides which board the
   // distance lands on, whether it can earn (running only), and whether the screen and the
@@ -138,9 +148,17 @@ export async function renderRecord({ session, navigate }) {
   // The three activities, above Start. Hidden once a run is going: you cannot change
   // halfway through, because the whole of it would land on the wrong board.
   const counts = el('p', { class: 'field__hint rec__counts' });
+  const PICK_ICON = {
+    run: '<circle cx="15" cy="4" r="2"></circle><path d="M9 21l2-5 3-2-1-5-4 2-1 3"></path><path d="M13 14l3 3 1 4"></path><path d="M13 7l4 2 3-1"></path>',
+    walk: '<circle cx="13" cy="4" r="2"></circle><path d="M10 21l2-6 2-2-1-5-3 2-1 3"></path><path d="M14 13l2 4v4"></path>',
+    cycle: '<circle cx="5" cy="17" r="3.5"></circle><circle cx="19" cy="17" r="3.5"></circle><circle cx="14" cy="4" r="1.6"></circle><path d="M5 17l4-6h5l-3-3"></path><path d="M14 11l5 6"></path>',
+  };
   const pickers = ACTIVITIES.map((id) => {
     const rule = ACTIVITY_RULES[id];
-    const button = el('button', { type: 'button', class: 'pick', text: rule.name });
+    const button = el('button', { type: 'button', class: 'pick' });
+    // el() cannot build an SVG, so the icon goes in as markup.
+    button.innerHTML = `<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${PICK_ICON[id]}</svg>`;
+    button.append(el('span', { text: rule.name }));
     button.setAttribute('aria-pressed', String(state.activity === id));
     button.addEventListener('click', () => {
       state.activity = id;
@@ -152,7 +170,16 @@ export async function renderRecord({ session, navigate }) {
   });
   const pickRow = el('div', { class: 'picks' }, pickers);
 
-  const gps = el('p', { class: 'rec__gps', role: 'status' });
+  const askLabel = el('p', { class: 'rec__ask', text: 'WHAT ARE YOU DOING?' });
+  const gps = el('span', { class: 'rec__gps', role: 'status' });
+  const gpsNote = el('p', { class: 'field__hint rec__gps-note' });
+  gpsNote.hidden = true;
+  /** Short in the head, in full underneath only when something is wrong. */
+  function sayGps(short, note = '') {
+    gps.textContent = short;
+    gpsNote.textContent = note;
+    gpsNote.hidden = !note;
+  }
   const message = messageBox();
   const start = el('button', { type: 'button', class: 'rec__btn rec__btn--go', text: 'Start' });
   const pause = el('button', { type: 'button', class: 'rec__btn', text: 'Pause' });
@@ -166,8 +193,11 @@ export async function renderRecord({ session, navigate }) {
     pace.textContent = movedFast(s);
     paceLabel.textContent = rules().shows === 'speed' ? 'avg km/h' : 'avg pace /km';
     const rule = rules();
-    pickRow.hidden = Boolean(state.startedAt);
-    counts.hidden = Boolean(state.startedAt);
+    const going = Boolean(state.startedAt);
+    numbers.hidden = !going;
+    askLabel.hidden = going;
+    pickRow.hidden = going;
+    counts.hidden = going;
     counts.textContent = `Counts on the ${rule.name} board: at least ${rule.minMetres / 1000} km, `
       + `between ${windowText(rule)}.`
       + (state.activity === 'run' ? '' : ' Rewards are for running only.');
@@ -406,7 +436,7 @@ export async function renderRecord({ session, navigate }) {
   const voiceSwitch = prefSwitch({
     id: 'voice-coach', label: 'Voice coach', about: 'Speaks at every kilometre: distance, time and pace',
     on: prefs.voice && voiceSupported(),
-    onChange: (on) => { prefs.voice = on; saveCoachPrefs(prefs); sample.hidden = !on; paintLock(seconds()); },
+    onChange: (on) => { prefs.voice = on; saveCoachPrefs(prefs); sample.hidden = !on; if (on) more.open = true; paintLock(seconds()); },
   });
   const hear = el('button', { type: 'button', class: 'button button--quiet button--small', text: 'Hear a sample' });
   hear.addEventListener('click', () => { if (!speak(SAMPLE)) message.show('This phone cannot speak. The run still records, and your kilometres still show on the screen.'); });
@@ -432,13 +462,25 @@ export async function renderRecord({ session, navigate }) {
   // Says what the phone's own lock screen is doing, so a run never leaves you guessing.
   const phoneStatus = el('p', { class: 'field__hint coach__status', role: 'status' });
   phoneStatus.hidden = true;
+  // Two switches on the screen; the rest folded away, the way the voice sample is.
   const coachBox = el('div', { class: 'coach' }, [
     voiceSwitch.node,
-    ...(voiceSupported() ? [sample] : [el('p', { class: 'field__hint', text: 'This phone has no voice built in, so the voice coach cannot speak here. Everything else works.' })]),
-    lockSwitch.node,
     phoneSwitch.node,
     phoneStatus,
-    el('p', { class: 'field__hint', text: 'On your phone’s own lock screen: play or pause runs the run, stop ends it, next track twice calls SOS, and previous track says your distance and pace out loud. Pluger Run takes the place of your music player there, and some phones pause the music while it does.' }),
+  ]);
+  const more = el('details', { class: 'more' }, [
+    el('summary', { class: 'more__head', text: 'More options' }),
+    el('div', { class: 'more__body' }, [
+      ...(voiceSupported() ? [sample] : [el('p', { class: 'field__hint', text: 'This phone has no voice built in, so the voice coach cannot speak here. Everything else works.' })]),
+      lockSwitch.node,
+      el('p', { class: 'field__hint', text: 'On your phone’s own lock screen: play or pause runs the run, stop ends it, next track twice calls SOS, and previous track says your distance and pace out loud. Pluger Run takes the place of your music player there, and some phones pause the music while it does.' }),
+      shareBox,
+      ...(runExtrasOpen() ? [el('p', { class: startedWithTag(worn) ? 'message message--success' : 'field__hint' }, [
+        startedWithTag(worn) ? `Tag tapped: this run counts for rewards, on ${worn.name}. Start within the hour. ` : wornId ? `This run counts its kilometres on ${worn.name}, but not for rewards: tap the shoe’s tag first. ` : 'Tap your shoe’s tag before you start, so the run counts for rewards. ',
+        el('a', { href: '#/run/shoes', class: 'text-link', text: 'My shoes' }),
+      ])] : []),
+      el('p', { class: 'field__hint', text: 'Keep this screen open while you run: phones stop GPS for closed screens. Your route stays private to you. When you share your location, your buddy sees you only until you finish or stop sharing.' }),
+    ]),
   ]);
 
 
@@ -449,8 +491,8 @@ export async function renderRecord({ session, navigate }) {
     latest = p.coords;
     sendLive(p.coords);
     const point = { lat: p.coords.latitude, lng: p.coords.longitude, accuracy: p.coords.accuracy, t: p.timestamp || Date.now() };
-    gps.textContent = `GPS ready · accurate to about ${Math.round(point.accuracy)} m`;
     const weak = point.accuracy > 35;
+    sayGps(weak ? 'GPS weak' : 'GPS ready', weak ? `Accurate to about ${Math.round(point.accuracy)} m. Move to an open area for a better fix.` : '');
     gps.classList.toggle('rec__gps--weak', weak);
     lockGps.classList.toggle('lock__chip--weak', weak);
     lockGps.textContent = weak ? 'Weak GPS' : 'GPS';
@@ -469,10 +511,11 @@ export async function renderRecord({ session, navigate }) {
     paint();
   }
   function watch() {
-    if (!('geolocation' in navigator)) { gps.textContent = 'This browser cannot use GPS. Open Pluger in Chrome or Safari on your phone, or add the run by hand.'; return; }
-    gps.textContent = 'Finding GPS…';
+    if (!('geolocation' in navigator)) { sayGps('No GPS', 'This browser cannot use GPS. Open Pluger in Chrome or Safari on your phone, or add the run by hand.'); return; }
+    sayGps('Finding GPS…');
     watchId = navigator.geolocation.watchPosition(onPosition, (error) => {
-      gps.textContent = error.code === 1 ? 'Location is blocked. Allow location for Pluger in your browser settings, then reopen this screen.' : 'Finding GPS… Move to an open area if this takes long.';
+      if (error.code === 1) sayGps('Location blocked', 'Allow location for Pluger in your browser settings, then reopen this screen.');
+      else sayGps('Finding GPS…', 'Move to an open area if this takes long.');
     }, { enableHighAccuracy: true, maximumAge: 0, timeout: 30000 });
   }
   async function keepAwake() { try { wakeLock = await navigator.wakeLock?.request('screen'); } catch { /* not allowed: fine */ } }
@@ -591,32 +634,24 @@ export async function renderRecord({ session, navigate }) {
   paint();
 
   return [
-    screenHead('Run', '#/run/activity'),
+    screenHead('Run', '#/run/activity', gps),
     el('section', { class: 'rec' }, [
-      distance,
-      el('span', { class: 'rec__unit', text: 'kilometres' }),
-      el('div', { class: 'rec__row' }, [
-        el('div', { class: 'rec__cell' }, [pace, paceLabel]),
-        el('div', { class: 'rec__cell' }, [time, el('span', { text: 'time' })]),
-      ]),
-      gps,
+      numbers,
+      gpsNote,
+      askLabel,
       pickRow,
+      el('div', { class: 'rec__go' }, [start]),
       counts,
-      el('div', { class: 'rec__buttons' }, [start, pause, finish]),
+      el('div', { class: 'rec__buttons' }, [pause, finish]),
       lockButton,
       message.node,
       sos,
       coachBox,
-      shareBox,
+      more,
       discard,
     ]),
     lockPanel,
     countPanel,
-    ...(runExtrasOpen() ? [el('p', { class: startedWithTag(worn) ? 'message message--success' : 'field__hint' }, [
-      startedWithTag(worn) ? `Tag tapped: this run counts for rewards, on ${worn.name}. Start within the hour. ` : wornId ? `This run counts its kilometres on ${worn.name}, but not for rewards: tap the shoe’s tag first. ` : 'Tap your shoe’s tag before you start, so the run counts for rewards. ',
-      el('a', { href: '#/run/shoes', class: 'text-link', text: 'My shoes' }),
-    ])] : []),
-    el('p', { class: 'field__hint', text: 'Keep this screen open while you run: phones stop GPS for closed screens. Your route stays private to you. When you share your location, your buddy sees you only until you finish or stop sharing.' }),
   ];
 }
 

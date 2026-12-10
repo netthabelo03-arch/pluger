@@ -418,7 +418,9 @@ Measured on the live site on 6 Dec 2026: the first open after a pause took about
 - **Three boards, not one.** An hour on a bike covers three to four times an hour of running, so one shared board by kilometres would bury running and walking completely. Same season, same GPS rules, three ladders.
 - **Rewards do not change: only a run earns.** Pluger does not pay people to walk, and the shoe tag stays a running thing. It is said out loud in `reward_metres` rather than left to the pace window to imply it.
 - **Everything already recorded is a run.** `runs.activity` defaults to `'run'`, so no board position and no reward moves.
-- **SQL:** `supabase/062_walk_cycle.sql`. **Not yet applied.**
+- **The Start screen asks one thing (10 Dec 2026).** Before a run it is the question, the three choices with their icons, the Start circle and what counts — 940 px instead of 1619, so it fits a phone without scrolling. The numbers wait until there is something to count. Two switches stay on the screen (the voice coach, and the controls on the phone's own lock screen); the app's own lock screen, the voice sample, sharing, the shoe-tag note and the long hints fold into "More options", the way the sample already folded. Turning the voice on opens the fold so the sample it reveals is seen. Sharing stays reachable while running, because that is when it is wanted.
+- **The recorder paints its own colours.** It is black whatever theme the rest of Pluger is in, so the new cards and the picker set their own rather than using `--color-surface`, which is white in the light theme. A test holds that.
+- **SQL:** `supabase/062_walk_cycle.sql`. **Applied 9 Dec 2026.**
 - **Tests:** `docs/sprint-33-test-cases.md`, `tests/activities.test.js`.
 
 ## Sprint 32 (merged 8 Dec 2026): controls on the phone's own lock screen

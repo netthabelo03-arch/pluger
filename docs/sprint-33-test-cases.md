@@ -23,3 +23,17 @@ Three activities, one recorder, three boards. Rewards stay running only.
 | S33-17 | Migration | The old function shapes go | 1. Read 062. | `crew_board(uuid)`, `crew_board_runs(uuid, uuid)` and `runner_board()` are dropped. Both shapes alive at once makes a one-argument call ambiguous and Postgres refuses it. | Pass (defect found while writing it) |
 | S33-18 | Migration | One set of numbers | 1. Compare `activity_rule` in 062 with ACTIVITY_RULES in `src/community/board.js`. | The same three rows. A test fails if they drift apart. | Pass (unit test) |
 | S33-19 | Live database | The migration applied | 1. Run 062 on Supabase. | — | **Not run.** Waiting to be told. |
+
+## The Start screen, cleaned up (10 December 2026)
+
+| ID | Test Scenario | Test Case Description | Test Steps | Expected Result | Actual Result |
+| --- | --- | --- | --- | --- | --- |
+| S33-20 | Start screen | One screen, not a scroll | 1. Open Run on a 390 × 844 phone. | Everything fits: 940 px, down from 1619. | Pass (demo copy) |
+| S33-21 | Start screen | The question comes first | 1. Look at the screen before starting. | "WHAT ARE YOU DOING?", the three choices with their icons, the Start circle, then what counts. No 0.00 and no empty pace. | Pass (demo copy) |
+| S33-22 | Start screen | Two switches, the rest folded | 1. Count the switches. | Voice coach and the phone's lock screen controls. The app's own lock screen, the voice sample, sharing, the shoe-tag note and the long hints are under "More options". | Pass (demo copy) |
+| S33-23 | Start screen | Turning the voice on shows the sample | 1. Turn Voice coach on. | The fold opens, so the sample it reveals is actually seen. | Pass (unit test) |
+| S33-24 | Running | The numbers take over | 1. Press Start and wait out the countdown. | Distance, pace and time appear; the question, the choices and Start go. Pause, Finish, Lock and SOS show. | Pass (demo copy) |
+| S33-25 | Running | Sharing stays reachable | 1. While running, open More options. | Share my location is still there: it is wanted most during a run. | Pass (unit test) |
+| S33-26 | Start screen | GPS in the head | 1. Watch the top right. | "GPS ready", "GPS weak", "Finding GPS…" or "Location blocked". The long explanation appears under the choices only when something is wrong. | Pass (demo copy) |
+| S33-27 | Start screen | The recorder is dark in either theme | 1. Look at the cards and the unpicked choices. | Dark. Styling them with the theme's surface token painted them white on black — found and fixed. | Pass (defect found and fixed) |
+

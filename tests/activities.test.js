@@ -126,3 +126,37 @@ test('the migration adds the column, drops the old shapes and keeps old rows as 
     assert.match(sql, row, `${id}: the database and src/community/board.js agree`);
   }
 });
+
+// The Start screen (10 Dec 2026): the question and Start, nothing else.
+test('before a run the screen asks what you are doing; the numbers wait', () => {
+  const screen = readFileSync(new URL('../src/screens/activity.js', import.meta.url), 'utf8');
+  // The numbers mean nothing before the run, so they are one block that waits.
+  assert.match(screen, /const numbers = el\('div', \{ class: 'rec__numbers' \}/);
+  assert.match(screen, /numbers\.hidden = !going;/);
+  assert.match(screen, /askLabel\.hidden = going;/);
+  // Two switches on the screen; the rest folded away, the way the voice sample is.
+  assert.match(screen, /const coachBox = el\('div', \{ class: 'coach' \}, \[\s*voiceSwitch\.node,\s*phoneSwitch\.node,\s*phoneStatus,\s*\]\);/);
+  assert.match(screen, /const more = el\('details', \{ class: 'more' \}/);
+  for (const folded of ['lockSwitch.node', 'shareBox']) {
+    const body = screen.slice(screen.indexOf("const more = el('details'"), screen.indexOf('  let watchId'));
+    assert.ok(body.includes(folded), `${folded} is inside the fold`);
+  }
+  // Sharing is wanted most while running, so the fold stays reachable the whole time.
+  assert.ok(!screen.includes('more.hidden = going'), 'the fold is not taken away mid-run');
+  // Turning the voice on opens the fold, so the sample it reveals is actually seen.
+  assert.match(screen, /if \(on\) more\.open = true;/);
+  // GPS is a word in the head, with the long version only when something is wrong.
+  assert.match(screen, /screenHead\('Run', '#\/run\/activity', gps\)/);
+  assert.match(screen, /sayGps\('Finding GPS…'\)/);
+});
+
+test('the recorder sets its own colours, because it is dark in either theme', () => {
+  const css = readFileSync(new URL('../src/app.css', import.meta.url), 'utf8');
+  const block = css.slice(css.indexOf('/* Run, walk or ride:'), css.indexOf('.more__body'));
+  // --color-surface is white in the light theme, and the recorder is always black:
+  // using the token painted the cards and the picker white on black.
+  assert.ok(!block.includes('var(--color-surface)'), 'no theme surface inside the recorder');
+  assert.ok(!block.includes('var(--color-line)'), 'no theme line inside the recorder');
+  assert.match(block, /\.rec__go \.rec__btn--go \{ width: 182px; height: 182px;/);
+  assert.match(block, /\.rec__numbers \{ display: flex; flex-direction: column;/);
+});

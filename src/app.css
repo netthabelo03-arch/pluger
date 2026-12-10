@@ -881,11 +881,23 @@ button, .button, .switch, .lock__slide, .lock__btn, .tabbar__tab, .seg__tab, .bo
 .running-banner__text span { opacity: .75; font-size: 13px; }
 .running-banner__go { margin-left: auto; font-weight: 700; color: var(--color-accent); white-space: nowrap; }
 @media (prefers-reduced-motion: reduce) { .running-banner__dot--live { animation: none; } }
-/* Run, walk or ride: the three choices above Start. */
-.picks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 4px 0 10px; }
-.pick { min-height: 48px; border-radius: 14px; border: 2px solid var(--color-line); background: var(--color-surface); color: var(--color-text); font: inherit; font-weight: 600; cursor: pointer; }
-.pick[aria-pressed="true"] { border-color: var(--color-accent); background: var(--color-accent); color: var(--color-on-accent); font-weight: 700; }
-.rec__counts { margin: 0 0 12px; }
+/* Run, walk or ride: the three choices above Start. The recorder is dark whatever theme
+   the rest of Pluger is in, so these set their own colours rather than the theme's. */
+.rec__numbers { display: flex; flex-direction: column; align-items: center; width: 100%; }
+.rec__ask { margin: 2px 0 10px; font-size: 13px; letter-spacing: 0.08em; color: #b3b3b3; }
+.picks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; width: 100%; max-width: 360px; margin: 0 0 22px; }
+.pick { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-height: 92px; border-radius: 16px; border: 2px solid #2a2a2a; background: #161616; color: #fff; font: inherit; font-weight: 600; font-size: 15px; cursor: pointer; }
+.pick[aria-pressed="true"] { border-color: var(--color-accent); background: var(--color-accent); color: #0E0E0E; font-weight: 700; }
+/* The Start circle: the one thing the screen is for. */
+.rec__go { display: flex; justify-content: center; margin: 0 0 22px; }
+.rec__go .rec__btn--go { width: 182px; height: 182px; font-size: 26px; }
+.rec__counts { width: 100%; max-width: 360px; margin: 0 0 16px; padding: 14px 16px; box-sizing: border-box; border-radius: 16px; background: #161616; border: 1px solid #2a2a2a; color: #d9d9d9; }
+.rec__gps { font-size: 13px; color: #6ee7a8; white-space: nowrap; }
+.rec__gps-note { margin: 0 0 12px; color: #b3b3b3; }
+/* Everything else, folded away the way the voice sample is. */
+.more { width: 100%; max-width: 360px; margin: 14px 0 0; border-top: 1px solid #2a2a2a; padding-top: 4px; text-align: left; }
+.more__head { min-height: 44px; display: flex; align-items: center; font-weight: 600; cursor: pointer; color: #d9d9d9; }
+.more__body { display: flex; flex-direction: column; gap: 12px; padding-top: 6px; }
 .coach__status { margin: -4px 0 0; }
 .coach-sample { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 12px 14px; border-radius: 14px; background: rgba(206, 162, 42, .12); border: 1px solid var(--color-accent); }
 .coach-sample__tag { font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--color-accent); }
