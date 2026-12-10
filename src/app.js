@@ -6,6 +6,7 @@ import { currentSession, onAuthChange } from './auth/api.js';
 import { saveNext, takeNext } from './next.js';
 import { forgetViewer, loadViewer } from './viewer.js';
 import { sideNav, runningBanner, runInProgress, wantsShop } from './shell.js';
+import { followSystem } from './theme.js';
 import { isLowData } from './settings.js';
 import { el, brand } from './dom.js';
 import { watchForUpdates, reloadIfNewer } from './update.js';
@@ -172,6 +173,7 @@ async function show() {
 }
 
 async function start() {
+  followSystem(); // light or dark with the phone, from the first moment
   document.documentElement.classList.toggle('low-data', isLowData());
   root.replaceChildren(...loadingScreen());
   try {

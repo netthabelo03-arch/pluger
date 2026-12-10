@@ -37,3 +37,17 @@ Three activities, one recorder, three boards. Rewards stay running only.
 | S33-26 | Start screen | GPS in the head | 1. Watch the top right. | "GPS ready", "GPS weak", "Finding GPS…" or "Location blocked". The long explanation appears under the choices only when something is wrong. | Pass (demo copy) |
 | S33-27 | Start screen | The recorder is dark in either theme | 1. Look at the cards and the unpicked choices. | Dark. Styling them with the theme's surface token painted them white on black — found and fixed. | Pass (defect found and fixed) |
 
+## Light and dark with the phone (10 December 2026)
+
+| ID | Test Scenario | Test Case Description | Test Steps | Expected Result | Actual Result |
+| --- | --- | --- | --- | --- | --- |
+| S33-28 | Theme | Pluger follows the phone | 1. Set the phone to dark. 2. Open Pluger with nothing chosen. | Pluger is dark. Set the phone to light: Pluger is light. | Pass (demo copy, both settings) |
+| S33-29 | Theme | It changes while open | 1. With Pluger open, switch the phone from light to dark. | Pluger changes there and then, mid-run included. | Pass (demo copy) |
+| S33-30 | Theme | The button flips it for now | 1. Phone dark. 2. Press the light/dark button. 3. Reload. | Light, and still light after the reload. | Pass (unit test) |
+| S33-31 | Theme | A flip ends when the phone next changes | 1. After S33-30, let the phone go to light and back to dark. | Pluger follows the phone again; the flip is forgotten. | Pass (unit test) |
+| S33-32 | Theme | Old choices no longer count | 1. A phone with "light" saved from before this change, set to dark. | Dark: everyone starts out following their phone. | Pass (unit test) |
+| S33-33 | Recorder | Light on a light phone | 1. Phone light. 2. Open Run. | White ground, grey cards, black text; the big number in deep gold. It used to be black whatever the phone said. | Pass (demo copy, looked at) |
+| S33-34 | Recorder | Dark on a dark phone | 1. Phone dark. 2. Open Run. | Black ground, as it was. | Pass (demo copy, looked at) |
+| S33-35 | Recorder | Finish is always the opposite of the ground | 1. Start a run in each setting. | Black button on white, white button on black. | Pass (demo copy, looked at) |
+| S33-36 | Lock | The app's own locked screen stays black | 1. Lock the screen during a run on a light phone. | Black: it is black on purpose, for the battery and the pocket. | Pass (unchanged) |
+

@@ -446,6 +446,10 @@ function themeButton({ top = false } = {}) {
     button.setAttribute('aria-pressed', String(dark));
   };
   button.addEventListener('click', () => { toggleTheme(); draw(); });
+  // The phone can change under the button (sunset, or the person's own settings): redraw
+  // then too, and stop listening once this button is off the page.
+  const onTheme = () => { if (button.isConnected) draw(); else document.removeEventListener('pluger:theme', onTheme); };
+  document.addEventListener('pluger:theme', onTheme);
   draw();
   return button;
 }

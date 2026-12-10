@@ -150,13 +150,18 @@ test('before a run the screen asks what you are doing; the numbers wait', () => 
   assert.match(screen, /sayGps\('Finding GPS…'\)/);
 });
 
-test('the recorder sets its own colours, because it is dark in either theme', () => {
+test('the recorder is light or dark with the phone, like every other screen', () => {
   const css = readFileSync(new URL('../src/app.css', import.meta.url), 'utf8');
-  const block = css.slice(css.indexOf('/* Run, walk or ride:'), css.indexOf('.more__body'));
-  // --color-surface is white in the light theme, and the recorder is always black:
-  // using the token painted the cards and the picker white on black.
-  assert.ok(!block.includes('var(--color-surface)'), 'no theme surface inside the recorder');
-  assert.ok(!block.includes('var(--color-line)'), 'no theme line inside the recorder');
-  assert.match(block, /\.rec__go \.rec__btn--go \{ width: 182px; height: 182px;/);
-  assert.match(block, /\.rec__numbers \{ display: flex; flex-direction: column;/);
+  // It used to be painted black by hand, so it stayed black on a white phone. Every rule of
+  // the recorder now takes its colours from the theme; only the white knob of a switch is fixed.
+  const rules = css.split('\n').filter((line) => /^\.(rec|coach|switch|pick\b|pick\[|more|rec-share|count)/.test(line));
+  assert.ok(rules.length > 30, 'the recorder rules are found');
+  const painted = rules.filter((line) => /#[0-9a-fA-F]{3,6}\b|rgba?\(/.test(line) && !line.startsWith('.switch__knob'));
+  assert.deepEqual(painted, [], 'no hand-painted colours left in the recorder');
+  // The big number is the deep gold on white and gold on black: plain gold on white is too faint.
+  assert.match(css, /\.rec__km \{[^}]*color: var\(--color-link\)/);
+  // Finish is the opposite of the ground in either light.
+  assert.match(css, /\.rec__btn--stop \{ background: var\(--color-text\); border-color: var\(--color-text\); color: var\(--color-panel\); \}/);
+  assert.match(css, /\.rec__go \.rec__btn--go \{ width: 182px; height: 182px;/);
+  assert.match(css, /\.rec__numbers \{ display: flex; flex-direction: column;/);
 });

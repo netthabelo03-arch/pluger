@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { savedTheme, applyTheme, toggleTheme, THEME_KEY } from '../src/theme.js';
+import { THEME_KEY, savedTheme, chosenTheme, systemTheme, applyTheme, toggleTheme, followSystem } from '../src/theme.js';
 import { createDemoTodos, checkTodo, sortTodos } from '../src/admin-todos.js';
 
 function memory() {
@@ -14,19 +14,65 @@ function fakeDoc() {
   return { documentElement: { dataset: {} }, querySelector: () => meta, meta };
 }
 
-test('white is the default; dark is remembered on this phone', () => {
+test('Pluger follows the phone; a flip holds until the phone next changes', () => {
+  const phone = (dark) => ({ matchMedia: () => ({ matches: dark }) });
   const storage = memory();
-  assert.equal(savedTheme(storage), 'light');
+  // Nothing chosen: whatever the phone is set to.
+  assert.equal(savedTheme(storage, phone(false)), 'light');
+  assert.equal(savedTheme(storage, phone(true)), 'dark');
+  assert.equal(systemTheme({}), 'light', 'a browser that cannot say is light');
+
+  // The button flips it for now, and remembers what the phone was set to at the time.
   const doc = fakeDoc();
-  applyTheme(savedTheme(storage), doc);
-  assert.equal(doc.documentElement.dataset.theme, 'light');
-  assert.equal(doc.meta.content, '#FFFFFF');
-  assert.equal(toggleTheme(storage, doc), 'dark');
-  assert.equal(storage.getItem(THEME_KEY), 'dark');
+  applyTheme(savedTheme(storage, phone(true)), doc);
+  assert.equal(doc.documentElement.dataset.theme, 'dark');
   assert.equal(doc.meta.content, '#000000');
-  assert.equal(savedTheme(storage), 'dark');
-  assert.equal(toggleTheme(storage, doc), 'light');
-  assert.equal(savedTheme({ getItem() { throw new Error('private mode'); } }), 'light');
+  assert.equal(toggleTheme(storage, doc, phone(true)), 'light');
+  assert.equal(storage.getItem(THEME_KEY), 'light@dark');
+  assert.equal(doc.meta.content, '#FFFFFF');
+  assert.equal(savedTheme(storage, phone(true)), 'light', 'the flip survives a reload');
+
+  // The phone itself changes (dawn): the flip is over, Pluger follows the phone again.
+  assert.equal(chosenTheme(storage, phone(false)), null);
+  assert.equal(savedTheme(storage, phone(false)), 'light');
+  storage.setItem(THEME_KEY, 'dark@light');
+  assert.equal(savedTheme(storage, phone(true)), 'dark', 'a flip made against another setting no longer counts');
+
+  // Flipping back to what the phone says is simply following the phone again.
+  storage.setItem(THEME_KEY, 'light@dark');
+  doc.documentElement.dataset.theme = 'light';
+  assert.equal(toggleTheme(storage, doc, phone(true)), 'dark');
+  assert.equal(storage.getItem(THEME_KEY), null);
+
+  // A choice from before Pluger followed the phone no longer counts: everyone starts by following.
+  storage.setItem(THEME_KEY, 'light');
+  assert.equal(savedTheme(storage, phone(true)), 'dark');
+  assert.equal(savedTheme({ getItem() { throw new Error('private mode'); } }, phone(false)), 'light');
+});
+
+test('when the phone changes while Pluger is open, Pluger changes there and then', () => {
+  let dark = false;
+  let onChange = null;
+  const win = { matchMedia: () => ({ get matches() { return dark; }, addEventListener: (_n, fn) => { onChange = fn; }, removeEventListener: () => { onChange = null; } }) };
+  const storage = memory();
+  const doc = fakeDoc();
+  const stop = followSystem(win, doc, storage);
+  assert.equal(doc.documentElement.dataset.theme, 'light', 'starts as the phone is');
+  toggleTheme(storage, doc, win); // the person flips to dark at midday
+  assert.equal(doc.documentElement.dataset.theme, 'dark');
+  dark = true; onChange(); // sunset: the phone goes dark itself
+  assert.equal(doc.documentElement.dataset.theme, 'dark');
+  assert.equal(storage.getItem(THEME_KEY), null, 'and the flip is forgotten');
+  dark = false; onChange(); // morning
+  assert.equal(doc.documentElement.dataset.theme, 'light');
+  stop();
+  assert.equal(onChange, null);
+  // The page's own first paint follows the same rule, so it never flashes the wrong way.
+  for (const page of ['../index.html', '../run/index.html']) {
+    const html = readFileSync(new URL(page, import.meta.url), 'utf8');
+    assert.match(html, /prefers-color-scheme: dark/, `${page}: asks the phone`);
+    assert.match(html, /kept\[1\] === phone/, `${page}: a flip only while the phone has not changed`);
+  }
 });
 
 test('both themes define every colour, and pink links are readable on white', () => {
