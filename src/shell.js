@@ -61,6 +61,16 @@ export function displayName(profile, session) {
   return emailName || 'there';
 }
 
+/**
+ * The name in the greeting on Home: the first name when Pluger has one, else just the person's
+ * initial (the letter in their round account button). Never the name part of their email.
+ */
+export function greetName(profile, session) {
+  const first = String(profile?.full_name ?? '').trim().split(/\s+/)[0];
+  if (first) return first;
+  return String(session?.user?.email ?? '').trim().charAt(0).toUpperCase();
+}
+
 /** The letter in the round account button. */
 export function initial(profile, session) {
   return displayName(profile, session).charAt(0).toUpperCase() || '?';

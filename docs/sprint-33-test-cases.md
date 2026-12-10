@@ -113,3 +113,13 @@ The compatibility test itself stays on its own branch, unmerged.
 Not measured for S33-59: the seller's own screens with a shop open (orders, wallet, product edit),
 checkout, one order, one booking and Admin. They use the same buttons and chips, but were not opened.
 
+## The greeting shows an initial, not the email name (10 December 2026)
+
+| ID | Test Scenario | Test Case Description | Test Steps | Expected Result | Actual Result |
+| --- | --- | --- | --- | --- | --- |
+| S33-68 | Greeting | No name on the profile | 1. Log in with teethabelo.test@example.com, no name saved. 2. Open Home. | The greeting ends with the initial: "Goeiemiddag, T." It used to end with the name part of the email. | Pass (demo copy) |
+| S33-69 | Greeting | Same letter as the account button | 1. Compare the greeting with the round button at the top right. | Both show T. | Pass (demo copy) |
+| S33-70 | Greeting | A name on the profile | 1. Save "Thabelo Netsianda" on the profile. 2. Open Home. | The greeting uses the first name: "..., Thabelo." | Pass (demo copy) |
+| S33-71 | Greeting | Salons tab | 1. Open Salons with no name saved. | The same initial. | Pass (demo copy) |
+| S33-72 | Greeting | Logged out | 1. Open Home logged out. | The greeting with no name. | Pass (demo copy) |
+

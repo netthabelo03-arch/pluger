@@ -1,6 +1,6 @@
 // The greeting line at the top of the Shop and Salons pages.
 
-import { displayName } from '../shell.js';
+import { greetName } from '../shell.js';
 import { greeting as greetingFor, nextTurn, GREETING_EVERY_MS } from '../greetings.js';
 import { el } from '../dom.js';
 
@@ -10,7 +10,7 @@ import { el } from '../dom.js';
  * Only the Tshivenḓa greeting is signed: "Ndi matsheloni @ (stick) Masigwena".
  */
 export function greetingLine(session, profile) {
-  const who = session ? displayName(profile, session) : '';
+  const who = session ? greetName(profile, session) : '';
   const helloBox = el('p', { class: 'greet', 'aria-live': 'off' });
   const showHello = (turn) => {
     const hello = greetingFor({ name: who, turn });

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parseRoute, resolveRoute, hashFor, PROTECTED_SCREENS, GUEST_SCREENS } from '../src/router.js';
 import { isSafeNext } from '../src/next.js';
-import { tabs, displayName, initial } from '../src/shell.js';
+import { tabs, displayName, initial, greetName } from '../src/shell.js';
 import { featureCards, emptyState } from '../src/screens/home.js';
 
 test('each named address opens its screen; anything else goes Home', () => {
@@ -117,3 +117,14 @@ test('salons tab: the next booking is the soonest one still to come', async () =
   assert.equal(nextBooking([], now), null);
   assert.match(dayText('2026-12-08T07:00:00Z'), /Tue.*8.*Dec/);
 });
+
+test('the greeting uses a first name, else just the initial, never the email name', () => {
+  const session = { user: { email: 'teethabelo305@gmail.com' } };
+  assert.equal(greetName({ full_name: 'Thabelo Netsianda' }, session), 'Thabelo');
+  assert.equal(greetName({ full_name: '  ' }, session), 'T', 'no name: the initial, as in the round account button');
+  assert.equal(greetName(null, session), 'T');
+  assert.equal(greetName(null, { user: { email: 'zanele@example.com' } }), 'Z');
+  assert.equal(greetName(null, null), '', 'signed out: no name at all');
+  assert.equal(greetName({ full_name: '' }, session), initial({ full_name: '' }, session), 'the same letter as the account button');
+});
+
