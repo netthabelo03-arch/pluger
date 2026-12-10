@@ -77,3 +77,19 @@ Three activities, one recorder, three boards. Rewards stay running only.
 | S33-51 | Home | Laptop | 1. Open Run safe 1280 px wide. | No circle and no choices, only "Recording a run needs a phone"; the scoreboard card still shows. | Pass (demo copy) |
 | S33-52 | Home | Both lights | 1. Open Run safe on a dark and a light phone. | The chosen one is gold-edged in both, deep gold words on cream in light. The strip at the foot of the scoreboard card is a grey card on black (it was near-white with faint gold words). | Pass (demo copy, looked at) |
 
+## Defect: Finish did not save the run (10 December 2026)
+
+Found by Thabelo on the live app. Since walking and cycling went in on 9 December, every Finish
+was refused with "You are not allowed to do that": the recorder sends what the run was
+(`activity`), and migration 062 added that column without letting a signed-in person save it.
+Fixed by migration 063. The run was never lost: it stays on the phone until it saves.
+
+| ID | Test Scenario | Test Case Description | Test Steps | Expected Result | Actual Result |
+| --- | --- | --- | --- | --- | --- |
+| S33-53 | Finish | The database allows what the recorder sends | 1. On the live database, list the columns of `runs` a signed-in person may insert. | Includes `activity`. | Before 063: distance_m, duration_s, note, path, shoe_id, source, splits, started_at, title, and no activity (checked live, 10 Dec). After 063: to be filled in once applied |
+| S33-54 | Finish | A run saves | 1. Log in on the live app. 2. Start a run, wait a few seconds, press Finish twice. | The run ends and its page opens. | To be done by Thabelo on the live app after 063 |
+| S33-55 | Finish | A walk and a ride save as what they are | 1. Record a walk, then a ride. | Each saves, and My runs shows it as a walk or a ride. | To be done on the live app after 063 |
+| S33-56 | Finish | The run that was stuck saves | 1. Open Pluger Run with the stuck run still on the screen. 2. Press Finish. | It saves. | To be done on the live app after 063 |
+| S33-57 | Finish | A failed save tells the truth | 1. Make the save fail while online. | "Your run could not be saved: ... It is kept on this phone; press Finish to try again." Only with no signal does it say to press Finish again when you are online. | Pass (unit test) |
+| S33-58 | Regression | A new column cannot be forgotten again | 1. Remove migration 063 and run the tests. | The test "everything the recorder saves with a run, the database lets a signed-in person save" fails, naming runs.activity. | Pass (tried: fails without 063, passes with it) |
+

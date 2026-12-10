@@ -1,7 +1,7 @@
 // Sprint 33: walking and cycling. Each gets its own board; only running earns.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { ACTIVITY_RULES, ACTIVITIES, DEFAULT_ACTIVITY, activityOf, rulesFor, limitText, windowText, runCounts, whyNot, tally, seasonFor, createDemoBoard } from '../src/community/board.js';
 import { runCounts as earns } from '../src/community/rewards.js';
 import { kmAnnouncement, spokenSpeed, coachPrefs, saveCoachPrefs } from '../src/community/coach.js';
@@ -227,5 +227,42 @@ test('the home Start button starts what you did last, with Run, Walk and Cycle u
   assert.match(css, /@media \(min-width: 1024px\) \{ \.start-circle, \.start-circle__note, \.start-pick \{ display: none; \}/);
   // On black, the strip at the foot of the scoreboard card is readable.
   assert.match(css, /:root\[data-theme="dark"\] \.board-preview__mine \{ background: var\(--color-surface\); color: var\(--color-text\); \}/);
+});
+
+// The runs table lets a signed-in person insert only the columns named one by one. 062 added
+// runs.activity and the recorder began sending it, but nothing named it, so every Finish was
+// refused. This reads the grants out of the migrations and holds the recorder to them.
+function mayInsert(table) {
+  const dir = new URL('../supabase/', import.meta.url);
+  const allowed = new Set();
+  for (const file of readdirSync(dir).filter((f) => f.endsWith('.sql')).sort()) {
+    const sql = readFileSync(new URL(file, dir), 'utf8').replace(/--[^\n]*/g, '');
+    for (const grant of sql.matchAll(/grant\s+([^;]*?)\s+on\s+(?:table\s+)?public\.(\w+)\s+to\s+([\w, ]+);/gis)) {
+      if (grant[2] !== table || !/authenticated/.test(grant[3])) continue;
+      for (const part of grant[1].matchAll(/insert\s*\(([^)]*)\)/gi)) for (const col of part[1].split(',')) allowed.add(col.trim());
+    }
+  }
+  return allowed;
+}
+
+test('everything the recorder saves with a run, the database lets a signed-in person save', () => {
+  const allowed = mayInsert('runs');
+  const recorder = readFileSync(new URL('../src/screens/activity.js', import.meta.url), 'utf8');
+  const start = recorder.indexOf('await saveRun({');
+  const sent = recorder.slice(start, recorder.indexOf('}, userId);', start));
+  const columns = [...sent.matchAll(/^\s*(?:\.\.\.\(wornId \? \{ )?([a-z_]+):/gm)].map((m) => m[1]);
+  assert.ok(columns.includes('activity') && columns.includes('started_at') && columns.includes('shoe_id'), `read the columns: ${columns}`);
+  for (const column of columns) assert.ok(allowed.has(column), `runs.${column} is sent on Finish but no migration grants insert on it`);
+  // Insert only: what a run was cannot be changed afterwards.
+  const grant = readFileSync(new URL('../supabase/063_run_activity_grant.sql', import.meta.url), 'utf8').replace(/--[^\n]*/g, '');
+  assert.match(grant, /grant insert \(activity\) on public\.runs to authenticated;/);
+  assert.doesNotMatch(grant, /update/i);
+});
+
+test('a save that fails says so truthfully: only no signal asks the runner to get online', () => {
+  const recorder = readFileSync(new URL('../src/screens/activity.js', import.meta.url), 'utf8');
+  assert.match(recorder, /const offline = globalThis\.navigator\?\.onLine === false;/);
+  assert.match(recorder, /'No signal\. Your run is kept on this phone; press Finish again when you are online\.'/);
+  assert.match(recorder, /`Your run could not be saved: \$\{friendlyAuthError\(e\)\} It is kept on this phone; press Finish to try again\.`/);
 });
 

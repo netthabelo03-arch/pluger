@@ -610,7 +610,14 @@ export async function renderRecord({ session, navigate }) {
           ...(wornId ? { shoe_id: wornId, ...demoTagMark(worn, state.startedAt) } : {}),
         }, userId);
         setLocked(false); stop(); await stopSharing(); clearDraft(); navigate(`#/run/activity/${id}`);
-      } catch (e) { say(`${friendlyAuthError(e)} Your run is kept on this phone; press Finish again when you are online.`); }
+      } catch (e) {
+        // No signal passes on its own. Anything else is Pluger's fault, so do not send the
+        // runner off to look for a signal they already have.
+        const offline = globalThis.navigator?.onLine === false;
+        say(offline
+          ? 'No signal. Your run is kept on this phone; press Finish again when you are online.'
+          : `Your run could not be saved: ${friendlyAuthError(e)} It is kept on this phone; press Finish to try again.`);
+      }
     });
   });
 
