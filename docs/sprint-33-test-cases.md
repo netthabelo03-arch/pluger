@@ -86,7 +86,7 @@ Fixed by migration 063. The run was never lost: it stays on the phone until it s
 
 | ID | Test Scenario | Test Case Description | Test Steps | Expected Result | Actual Result |
 | --- | --- | --- | --- | --- | --- |
-| S33-53 | Finish | The database allows what the recorder sends | 1. On the live database, list the columns of `runs` a signed-in person may insert. | Includes `activity`. | Before 063: distance_m, duration_s, note, path, shoe_id, source, splits, started_at, title, and no activity (checked live, 10 Dec). After 063: to be filled in once applied |
+| S33-53 | Finish | The database allows what the recorder sends | 1. On the live database, list the columns of `runs` a signed-in person may insert. | Includes `activity`. | Before 063: distance_m, duration_s, note, path, shoe_id, source, splits, started_at, title, and no activity (checked live, 10 Dec). After 063, applied 10 Dec: activity, distance_m, duration_s, note, path, shoe_id, source, splits, started_at, title; activity may be inserted and may not be updated (checked live). Pass |
 | S33-54 | Finish | A run saves | 1. Log in on the live app. 2. Start a run, wait a few seconds, press Finish twice. | The run ends and its page opens. | To be done by Thabelo on the live app after 063 |
 | S33-55 | Finish | A walk and a ride save as what they are | 1. Record a walk, then a ride. | Each saves, and My runs shows it as a walk or a ride. | To be done on the live app after 063 |
 | S33-56 | Finish | The run that was stuck saves | 1. Open Pluger Run with the stuck run still on the screen. 2. Press Finish. | It saves. | To be done on the live app after 063 |

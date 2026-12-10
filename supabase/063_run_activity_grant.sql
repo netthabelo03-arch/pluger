@@ -1,4 +1,4 @@
--- 063: let a runner save what a run was (run, walk or cycle).
+-- 063: let a runner save what a run was (run, walk or cycle). Applied 10 December 2026.
 --
 -- 062 added runs.activity, and the recorder has sent it with every run since. But a
 -- signed-in person may only insert the columns of public.runs that are named one by one
