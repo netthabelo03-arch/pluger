@@ -165,3 +165,36 @@ test('the recorder is light or dark with the phone, like every other screen', ()
   assert.match(css, /\.rec__go \.rec__btn--go \{ width: 182px; height: 182px;/);
   assert.match(css, /\.rec__numbers \{ display: flex; flex-direction: column;/);
 });
+
+test('the rule is said in few words: the unit once, not twice', async () => {
+  const { shortWindow, ACTIVITY_RULES } = await import('../src/community/board.js');
+  assert.equal(shortWindow(ACTIVITY_RULES.run), '2:30 and 9:00 per km');
+  assert.equal(shortWindow(ACTIVITY_RULES.walk), '9:00 and 20:00 per km');
+  assert.equal(shortWindow(ACTIVITY_RULES.cycle), '10 and 60 km/h');
+});
+
+test('the Run screen is clean: a switch is a name and a switch, and the explaining is folded away', () => {
+  const screen = readFileSync(new URL('../src/screens/activity.js', import.meta.url), 'utf8');
+  const css = readFileSync(new URL('../src/app.css', import.meta.url), 'utf8');
+  // No sentence under a switch any more, and the row is named as in the design.
+  assert.doesNotMatch(screen, /prefSwitch\(\{[^}]*about:/);
+  assert.match(screen, /el\('span', \{ class: 'switch__text', text: label \}\)/);
+  assert.match(screen, /id: 'phone-lock', label: 'Lock screen controls',/);
+  assert.match(screen, /id: 'voice-coach', label: 'Voice coach',/);
+  // No card round a row.
+  const row = css.split('\n').find((line) => line.startsWith('.switch {'));
+  assert.doesNotMatch(row, /border/);
+  assert.match(row, /min-height: 52px/); // still a full thumb's height
+  // What the switches do is still said, once, under More options.
+  const fold = screen.slice(screen.indexOf("const more = el('details'"));
+  assert.match(fold, /Lock screen controls put Pause, End and SOS on your phone’s own lock screen/);
+  assert.match(fold, /some phones pause the music/);
+  // The card is a title and one line.
+  assert.match(screen, /countsTitle\.textContent = `Counts on the \$\{rule\.name\} board`/);
+  assert.match(screen, /Rewards are for running only\./);
+  // A working lock screen says nothing during a run; a line shows only when the runner must act.
+  assert.match(screen, /phoneStatus\.hidden = !prefs\.phone \|\| !state\.startedAt \|\| where === 'on'/);
+  // The empty Pause and Finish row is hidden before a run, so it holds no gap open.
+  assert.match(screen, /buttons\.hidden = !going;/);
+});
+

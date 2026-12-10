@@ -51,3 +51,15 @@ Three activities, one recorder, three boards. Rewards stay running only.
 | S33-35 | Recorder | Finish is always the opposite of the ground | 1. Start a run in each setting. | Black button on white, white button on black. | Pass (demo copy, looked at) |
 | S33-36 | Lock | The app's own locked screen stays black | 1. Lock the screen during a run on a light phone. | Black: it is black on purpose, for the battery and the pocket. | Pass (unchanged) |
 
+## A clean Run screen (10 December 2026)
+
+| ID | Test Scenario | Test Case Description | Test Steps | Expected Result | Actual Result |
+| --- | --- | --- | --- | --- | --- |
+| S33-37 | Run screen | Only what the design shows | 1. Open Run before a run. | In order: What are you doing?, Run / Walk / Cycle, Start, the Counts card, Voice coach, Lock screen controls, More options. Nothing else, and the page fits one screen (844 px tall phone). | Pass (demo copy, measured 844 px) |
+| S33-38 | Run screen | A switch is a name and a switch | 1. Look at Voice coach and Lock screen controls. | No sentence under either, and no card round them. Each row is 52 px tall, a full thumb. | Pass (demo copy, measured) |
+| S33-39 | Run screen | The card is a title and one line | 1. Pick Run, then Walk, then Cycle. | "Counts on the Run board" with "At least 2 km, between 2:30 and 9:00 per km. Slower is a walk: switch to Walk and it counts there instead." Walk: "between 9:00 and 20:00 per km. Rewards are for running only." Cycle: "At least 5 km, between 10 and 60 km/h. Rewards are for running only." | Pass (demo copy) |
+| S33-40 | Run screen | The explaining is still there, folded | 1. Press More options. | The voice sample, Lock the screen while I run, what the lock screen controls do (and that some phones pause the music), sharing, the shoe tag and keeping the screen open. | Pass (demo copy, looked at) |
+| S33-41 | During a run | No line when the lock screen works | 1. Start a run with Lock screen controls on. | Nothing is written under the switches. A line appears only if the phone needs a Pause and Resume, or cannot show the run. | Pass (demo copy: hidden while working) |
+| S33-42 | Run screen | No gap where Pause and Finish will be | 1. Before a run, look between the card and Voice coach. | One even space; the empty Pause and Finish row is hidden until the run starts. | Pass (demo copy, measured) |
+| S33-43 | Run screen | Clean in both lights | 1. Open Run on a light phone and on a dark phone. | The same screen in each, the switch knob dark on gold in both. | Pass (demo copy, looked at) |
+

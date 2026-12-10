@@ -96,6 +96,13 @@ export function windowText(rule) {
     : `${limitText(rule.fastestPaceS, 'pace')} and ${limitText(rule.slowestPaceS, 'pace')}`;
 }
 
+/** The same window with its unit said once: "2:30 and 9:00 per km", "10 and 60 km/h". */
+export function shortWindow(rule) {
+  const unit = rule.shows === 'speed' ? ' km/h' : ' per km';
+  const [from, to] = windowText(rule).split(' and ');
+  return `${from.replace(unit, '')} and ${to}`;
+}
+
 /** Why it does not count, in words, or '' when it does. */
 export function whyNot(run) {
   if (runCounts(run)) return '';

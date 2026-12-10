@@ -12,7 +12,7 @@ import {
 } from '../community/runs.js';
 import { screenHead, needLogin } from '../community/ui.js';
 import { lockScreenControls, primeLockAudio } from '../community/lockcontrols.js';
-import { ACTIVITY_RULES, ACTIVITIES, DEFAULT_ACTIVITY, rulesFor, windowText } from '../community/board.js';
+import { ACTIVITY_RULES, ACTIVITIES, DEFAULT_ACTIVITY, rulesFor, shortWindow } from '../community/board.js';
 import { coachPrefs, saveCoachPrefs, kmAnnouncement, kmCrossed, nextKm, speak, voiceSupported, countWord, spokenSpeed, spokenPace, spokenTime, HOLD_MS, COUNT_FROM } from '../community/coach.js';
 import { routeMap } from '../community/runmap.js';
 import { sosButton, SOS_NOW_KEY } from '../community/sos-button.js';
@@ -147,7 +147,9 @@ export async function renderRecord({ session, navigate }) {
   }
   // The three activities, above Start. Hidden once a run is going: you cannot change
   // halfway through, because the whole of it would land on the wrong board.
-  const counts = el('p', { class: 'field__hint rec__counts' });
+  const countsTitle = el('b');
+  const countsLine = el('span');
+  const counts = el('div', { class: 'rec__counts' }, [countsTitle, countsLine]);
   const PICK_ICON = {
     run: '<circle cx="15" cy="4" r="2"></circle><path d="M9 21l2-5 3-2-1-5-4 2-1 3"></path><path d="M13 14l3 3 1 4"></path><path d="M13 7l4 2 3-1"></path>',
     walk: '<circle cx="13" cy="4" r="2"></circle><path d="M10 21l2-6 2-2-1-5-3 2-1 3"></path><path d="M14 13l2 4v4"></path>',
@@ -185,6 +187,8 @@ export async function renderRecord({ session, navigate }) {
   const pause = el('button', { type: 'button', class: 'rec__btn', text: 'Pause' });
   const finish = el('button', { type: 'button', class: 'rec__btn rec__btn--stop', text: 'Finish' });
   const discard = el('button', { type: 'button', class: 'text-button', text: 'Discard this run' });
+  // Pause and Finish share a row; before a run the empty row must not hold a gap open.
+  const buttons = el('div', { class: 'rec__buttons' }, [pause, finish]);
 
   function paint() {
     const s = seconds();
@@ -198,9 +202,10 @@ export async function renderRecord({ session, navigate }) {
     askLabel.hidden = going;
     pickRow.hidden = going;
     counts.hidden = going;
-    counts.textContent = `Counts on the ${rule.name} board: at least ${rule.minMetres / 1000} km, `
-      + `between ${windowText(rule)}.`
-      + (state.activity === 'run' ? '' : ' Rewards are for running only.');
+    buttons.hidden = !going;
+    countsTitle.textContent = `Counts on the ${rule.name} board`;
+    countsLine.textContent = `At least ${rule.minMetres / 1000} km, between ${shortWindow(rule)}. `
+      + (state.activity === 'run' ? 'Slower is a walk: switch to Walk and it counts there instead.' : 'Rewards are for running only.');
     start.hidden = Boolean(state.startedAt);
     pause.hidden = !state.startedAt;
     finish.hidden = !state.startedAt;
@@ -419,14 +424,14 @@ export async function renderRecord({ session, navigate }) {
   drawShare();
   // ---- Three switches above Start: the voice coach, the app's screen lock, and the
   // controls on the phone's own lock screen. All three are remembered on this phone.
-  function prefSwitch({ id, label, about, on, onChange }) {
+  function prefSwitch({ id, label, on, onChange }) {
     const box = el('input', { type: 'checkbox', id, class: 'switch__box' });
     box.checked = on;
     box.addEventListener('change', () => onChange(box.checked));
     return {
       box,
       node: el('label', { class: 'switch', for: id }, [
-        el('span', { class: 'switch__text' }, [el('b', { text: label }), el('span', { class: 'line__meta', text: about })]),
+        el('span', { class: 'switch__text', text: label }),
         box,
         el('span', { class: 'switch__track', 'aria-hidden': 'true' }, [el('i', { class: 'switch__knob' })]),
       ]),
@@ -434,7 +439,7 @@ export async function renderRecord({ session, navigate }) {
   }
   const SAMPLE = kmAnnouncement({ km: 5, seconds: 1690, lastKmSeconds: 331 });
   const voiceSwitch = prefSwitch({
-    id: 'voice-coach', label: 'Voice coach', about: 'Speaks at every kilometre: distance, time and pace',
+    id: 'voice-coach', label: 'Voice coach',
     on: prefs.voice && voiceSupported(),
     onChange: (on) => { prefs.voice = on; saveCoachPrefs(prefs); sample.hidden = !on; if (on) more.open = true; paintLock(seconds()); },
   });
@@ -447,7 +452,7 @@ export async function renderRecord({ session, navigate }) {
   ]);
   sample.hidden = !voiceSwitch.box.checked;
   const phoneSwitch = prefSwitch({
-    id: 'phone-lock', label: 'Controls on my phone’s lock screen', about: 'Pause, end and SOS without unlocking. It may pause your music.',
+    id: 'phone-lock', label: 'Lock screen controls',
     on: prefs.phone,
     onChange: (on) => {
       prefs.phone = on; saveCoachPrefs(prefs);
@@ -455,14 +460,14 @@ export async function renderRecord({ session, navigate }) {
     },
   });
   const lockSwitch = prefSwitch({
-    id: 'lock-screen', label: 'Lock the screen while I run', about: 'Starts locked: a black screen with only Pause, End and SOS',
+    id: 'lock-screen', label: 'Lock the screen while I run',
     on: prefs.lock,
     onChange: (on) => { prefs.lock = on; saveCoachPrefs(prefs); },
   });
   // Says what the phone's own lock screen is doing, so a run never leaves you guessing.
   const phoneStatus = el('p', { class: 'field__hint coach__status', role: 'status' });
   phoneStatus.hidden = true;
-  // Two switches on the screen; the rest folded away, the way the voice sample is.
+  // Two switches on the screen, each just a name; what they do is said under More options.
   const coachBox = el('div', { class: 'coach' }, [
     voiceSwitch.node,
     phoneSwitch.node,
@@ -473,7 +478,8 @@ export async function renderRecord({ session, navigate }) {
     el('div', { class: 'more__body' }, [
       ...(voiceSupported() ? [sample] : [el('p', { class: 'field__hint', text: 'This phone has no voice built in, so the voice coach cannot speak here. Everything else works.' })]),
       lockSwitch.node,
-      el('p', { class: 'field__hint', text: 'On your phone’s own lock screen: play or pause runs the run, stop ends it, next track twice calls SOS, and previous track says your distance and pace out loud. Pluger Run takes the place of your music player there, and some phones pause the music while it does.' }),
+      el('p', { class: 'field__hint', text: 'Starts the run locked: a black screen with only Pause, End and SOS, so a pocket cannot press anything.' }),
+      el('p', { class: 'field__hint', text: 'Lock screen controls put Pause, End and SOS on your phone’s own lock screen. Play or pause runs the run, stop ends it, next track twice calls SOS, and previous track says your distance and pace. It takes the place of your music player there, and some phones pause the music while it does.' }),
       shareBox,
       ...(runExtrasOpen() ? [el('p', { class: startedWithTag(worn) ? 'message message--success' : 'field__hint' }, [
         startedWithTag(worn) ? `Tag tapped: this run counts for rewards, on ${worn.name}. Start within the hour. ` : wornId ? `This run counts its kilometres on ${worn.name}, but not for rewards: tap the shoe’s tag first. ` : 'Tap your shoe’s tag before you start, so the run counts for rewards. ',
@@ -556,12 +562,11 @@ export async function renderRecord({ session, navigate }) {
   }
   function paintPhoneLock() {
     phoneLock?.update({ km: kmText(state.metres), time: timeText(seconds()), running: running(), seconds: seconds() });
-    phoneStatus.hidden = !prefs.phone || !state.startedAt;
-    if (phoneStatus.hidden) return;
     const where = phoneLock?.state?.() ?? 'off';
-    phoneStatus.textContent = where === 'on'
-      ? 'Your phone’s lock screen is showing this run now.'
-      : where === 'waiting'
+    // Working is the quiet case: a line appears only when the runner has to do something.
+    phoneStatus.hidden = !prefs.phone || !state.startedAt || where === 'on';
+    if (phoneStatus.hidden) return;
+    phoneStatus.textContent = where === 'waiting'
         ? 'Tap Pause and then Resume once, so your phone’s lock screen can show the run.'
         : 'This phone cannot put the run on its own lock screen. Everything else works.';
   }
@@ -642,7 +647,7 @@ export async function renderRecord({ session, navigate }) {
       pickRow,
       el('div', { class: 'rec__go' }, [start]),
       counts,
-      el('div', { class: 'rec__buttons' }, [pause, finish]),
+      buttons,
       lockButton,
       message.node,
       sos,
